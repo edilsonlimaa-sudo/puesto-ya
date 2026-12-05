@@ -44,29 +44,40 @@ rodar("docker", [
   IMAGEM,
   "/dados/venezuela-latest.osm.pbf",
   "/dados/maturin",
-  "--bbox",
-  BBOX,
+  // com "=": a bbox começa com "-" e o argparse a tomaria por opção
+  `--bbox=${BBOX}`,
 ]);
 
 console.log("3/3 carregando no banco local");
 for (const f of ["cruzamentos.csv", "ruas.csv"]) {
   rodar("docker", ["cp", join(DADOS, "maturin", f), `${BANCO}:/tmp/${f}`]);
 }
-rodar("docker", [
-  "exec",
-  BANCO,
-  "psql",
-  "-U",
-  "postgres",
-  "-v",
-  "ON_ERROR_STOP=1",
-  "-q",
-  "-c",
-  "begin; truncate public.cruzamentos, public.ruas; " +
-    "copy public.cruzamentos (id, geo, rua_1, rua_2) from '/tmp/cruzamentos.csv' with (format csv); " +
-    "copy public.ruas (id, geo, nome) from '/tmp/ruas.csv' with (format csv); " +
-    "analyze public.cruzamentos; analyze public.ruas; commit;",
-]);
+// \copy lê o arquivo pelo psql do contêiner: o COPY do servidor exige superusuário
+rodar(
+  "docker",
+  [
+    "exec",
+    "-i",
+    BANCO,
+    "psql",
+    "-U",
+    "postgres",
+    "-v",
+    "ON_ERROR_STOP=1",
+    "-q",
+    "-1",
+  ],
+  {
+    input: [
+      "truncate public.cruzamentos, public.ruas;",
+      "\\copy public.cruzamentos (id, geo, rua_1, rua_2) from '/tmp/cruzamentos.csv' with (format csv)",
+      "\\copy public.ruas (id, geo, nome) from '/tmp/ruas.csv' with (format csv)",
+      "analyze public.cruzamentos;",
+      "analyze public.ruas;",
+    ].join("\n"),
+    stdio: ["pipe", "inherit", "inherit"],
+  },
+);
 rodar("docker", [
   "exec",
   BANCO,

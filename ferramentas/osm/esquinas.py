@@ -14,6 +14,8 @@ Dados © OpenStreetMap contributors (ODbL).
 import argparse
 import csv
 import os
+import re
+import unicodedata
 
 import osmium
 
@@ -24,6 +26,16 @@ CLASSES = [
     "unclassified", "residential", "living_street", "road", "pedestrian",
 ]
 PRIORIDADE = {c: i for i, c in enumerate(CLASSES)}
+# Nomes que não ajudam a achar a esquina.
+GENERICOS = {"retorno"}
+PALAVRAS_VAZIAS = {"a", "al", "de", "del", "la", "las", "el", "los", "y"}
+
+
+def chave(nome):
+    """'Via a Rincón de Monagas' e 'Via Rincon de Monagas' são a mesma via."""
+    sem_acento = unicodedata.normalize("NFKD", nome).encode("ascii", "ignore").decode()
+    palavras = re.findall(r"[a-z0-9]+", sem_acento.lower())
+    return " ".join(p for p in palavras if p not in PALAVRAS_VAZIAS)
 
 
 class Vias(osmium.SimpleHandler):
@@ -42,8 +54,9 @@ class Vias(osmium.SimpleHandler):
     def way(self, w):
         classe = w.tags.get("highway")
         nome = (w.tags.get("name") or "").strip()
-        if classe not in PRIORIDADE or not nome:
+        if classe not in PRIORIDADE or not nome or chave(nome) in GENERICOS:
             return
+        k = chave(nome)
         pontos = []
         for no in w.nodes:
             if not no.location.valid():
@@ -51,10 +64,11 @@ class Vias(osmium.SimpleHandler):
             lon, lat = no.location.lon, no.location.lat
             pontos.append((lon, lat))
             if self.dentro(lon, lat):
+                # por nó: chave da via -> (prioridade, nome mostrado)
                 reg = self.nos.setdefault(no.ref, [lon, lat, {}])
-                anterior = reg[2].get(nome)
-                if anterior is None or PRIORIDADE[classe] < anterior:
-                    reg[2][nome] = PRIORIDADE[classe]
+                anterior = reg[2].get(k)
+                if anterior is None or PRIORIDADE[classe] < anterior[0]:
+                    reg[2][k] = (PRIORIDADE[classe], nome)
         if len(pontos) >= 2 and any(self.dentro(x, y) for x, y in pontos):
             linha = ", ".join(f"{x:.7f} {y:.7f}" for x, y in pontos)
             self.ruas.append((w.id, f"SRID=4326;LINESTRING({linha})", nome))
@@ -78,7 +92,7 @@ def main():
         for no_id, (lon, lat, nomes) in h.nos.items():
             if len(nomes) < 2:
                 continue
-            r1, r2 = sorted(nomes, key=lambda n: (nomes[n], n))[:2]
+            (_, r1), (_, r2) = sorted(nomes.values())[:2]
             out.writerow([no_id, f"SRID=4326;POINT({lon:.7f} {lat:.7f})", r1, r2])
             n_cruz += 1
     with open(os.path.join(a.saida, "ruas.csv"), "w", newline="", encoding="utf-8") as f:
