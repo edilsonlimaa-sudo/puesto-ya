@@ -26,7 +26,10 @@ INSERT INTO permitidas (funcao, papel) VALUES
   ('public.deixar_de_rodar', 'authenticated'),
   -- PY-064
   ('public.sugerir_pontas', 'authenticated'),
-  ('public.rodando_ahora', 'authenticated');
+  ('public.rodando_ahora', 'authenticated'),
+  -- PY-081, PY-082
+  ('public.esquina_mais_proxima', 'authenticated'),
+  ('public.criar_busca', 'authenticated');
 
 -- Funções nossas: esquemas do app, sem as que pertencem a extensões (pgTAP, etc.)
 CREATE TEMP VIEW nossas AS
