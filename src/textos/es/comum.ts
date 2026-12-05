@@ -142,7 +142,9 @@ export const c5 = {
 };
 
 export const c6 = {
+  titulo: "Mi cuenta",
   cambiar: "Cambiar",
+  tuCarroRotulo: "Tu carro:",
   tuCarro: (modeloCor: string, placaFormatada: string) =>
     `Tu carro: ${modeloCor} · ${placaFormatada}`,
   reportarViaje: "Reportar un viaje de hoy",

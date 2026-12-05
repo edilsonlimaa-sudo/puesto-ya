@@ -26,6 +26,13 @@ const DESENHOS = {
       <Path d="M12 10v4.5M12 17.4v.1" />
     </>
   ),
+  // sair: desenho da c6-mi-cuenta-chofer.html
+  sair: (
+    <>
+      <Path d="M14 4H6v16h8" />
+      <Path d="M11 12h10M17.5 8.5L21 12l-3.5 3.5" />
+    </>
+  ),
   // bateria e voz: desenhos da c5-prepara-chofer.html
   bateria: (
     <>
