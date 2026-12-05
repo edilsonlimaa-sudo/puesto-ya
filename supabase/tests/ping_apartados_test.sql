@@ -24,8 +24,8 @@ CREATE FUNCTION pg_temp.dist() RETURNS jsonb LANGUAGE sql AS $$
 CREATE TEMP TABLE r1 AS SELECT pg_temp.ping('c1', 400) AS r;
 SELECT is(pg_temp.dist(), '[400, 400]'::jsonb, 'ping atualiza a distância do apartado');
 SELECT is((SELECT r -> 'distancias' FROM r1),
-  jsonb_build_array(jsonb_build_object('apartado_id', (SELECT id FROM ap), 'nome', 'María', 'distancia_m', 400, 'estado', 'ativo')),
-  'apartados no retorno (nome e estado para a notificação fixa)');
+  jsonb_build_array(jsonb_build_object('apartado_id', (SELECT id FROM ap), 'nome', 'María', 'distancia_m', 400, 'estado', 'perto')),
+  'apartados no retorno (nome e estado para a notificação fixa; a 400 m já é perto)');
 SELECT is((SELECT r ->> 'proximo_intervalo' FROM r1), '10', 'com apartado ativo: 10 s');
 SELECT ok(EXISTS (SELECT 1 FROM realtime.messages WHERE topic = 'usuario:' || pg_temp.u('a1') AND event = 'posicao'
                     AND (payload ->> 'distancia_m')::int = 400),
