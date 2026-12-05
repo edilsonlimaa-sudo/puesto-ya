@@ -1,5 +1,5 @@
 // Ícones de linha do kit v4 (telas/versao-4/_fonte/kit.js, ICONS): 24×24, traço 2,2.
-import Svg, { Circle, Path } from "react-native-svg";
+import Svg, { Circle, Path, Rect } from "react-native-svg";
 
 import { cor as cores } from "./tema";
 
@@ -14,6 +14,32 @@ const DESENHOS = {
   ),
   plus: <Path d="M12 5v14M5 12h14" />,
   minus: <Path d="M5 12h14" />,
+  bell: (
+    <>
+      <Path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z" />
+      <Path d="M10 20.5a2 2 0 0 0 4 0" />
+    </>
+  ),
+  warn: (
+    <>
+      <Path d="M12 4l9 16H3z" />
+      <Path d="M12 10v4.5M12 17.4v.1" />
+    </>
+  ),
+  // bateria e voz: desenhos da c5-prepara-chofer.html
+  bateria: (
+    <>
+      <Rect x="3" y="7" width="16" height="10" rx="2.5" />
+      <Path d="M21 10.5v3" />
+      <Path d="M6.5 10.2v3.6M9.5 10.2v3.6" />
+    </>
+  ),
+  voz: (
+    <>
+      <Path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />
+      <Path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" />
+    </>
+  ),
 } as const;
 
 export type NomeIcone = keyof typeof DESENHOS;

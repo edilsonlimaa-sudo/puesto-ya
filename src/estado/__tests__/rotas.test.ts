@@ -184,4 +184,9 @@ describe("podeFicar", () => {
     expect(podeFicar("/cuenta/reportar", "/rodando")).toBe(true);
     expect(podeFicar("/letrero", "/rodando")).toBe(false);
   });
+  it("o chofer volta à C5 para arrumar uma permissão", () => {
+    expect(podeFicar("/prepara", "/letrero")).toBe(true);
+    expect(podeFicar("/prepara", "/rodando")).toBe(true);
+    expect(podeFicar("/prepara", "/destino")).toBe(false);
+  });
 });

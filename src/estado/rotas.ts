@@ -89,9 +89,10 @@ const CONTA: Rota[] = ["/cuenta", "/cuenta/carro", "/cuenta/reportar"];
 const PERMITIDAS: Partial<Record<Rota, Rota[]>> = {
   "/numero": ["/numero", "/codigo"],
   "/destino": ["/destino", "/esquina", "/carros", ...CONTA],
-  "/letrero": ["/letrero", ...CONTA],
+  // CH1 "Falta permissão" e CH3 "Perdimos tu ubicación" abrem a C5 (spec CH1, CH3).
+  "/letrero": ["/letrero", "/prepara", ...CONTA],
   "/apartado": ["/apartado", "/cuenta/reportar"],
-  "/rodando": ["/rodando", "/cuenta/reportar"],
+  "/rodando": ["/rodando", "/prepara", "/cuenta/reportar"],
 };
 
 export function podeFicar(atual: string, destino: Rota): boolean {

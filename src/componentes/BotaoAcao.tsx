@@ -25,6 +25,8 @@ interface Props {
   desligado?: boolean;
   /** Texto enquanto a ação corre (ex.: "Enviando…" na C1); sem ele, um indicador. */
   tituloOcupado?: string;
+  /** Ação só no aparelho (ex.: [Listo] da C5): não desliga sem sinal. */
+  local?: boolean;
   /** Fundo escuro (telas do chofer). */
   escuro?: boolean;
   estilo?: ViewStyle;
@@ -37,13 +39,18 @@ export function BotaoAcao({
   variante = "primario",
   desligado,
   tituloOcupado,
+  local,
   escuro,
   estilo,
   testID,
 }: Props) {
   const online = useLocal((s) => s.online);
   const [ocupado, setOcupado] = useState(false);
-  const { ativo, aviso } = estadoBotao({ online, ocupado, desligado });
+  const { ativo, aviso } = estadoBotao({
+    online: local ? true : online,
+    ocupado,
+    desligado,
+  });
 
   const tocar = async () => {
     if (!ativo) return;
