@@ -36,7 +36,9 @@ INSERT INTO permitidas (funcao, papel) VALUES
   ('public.apartar', 'authenticated'),
   -- PY-103
   ('public.recibo', 'authenticated'),
-  ('public.responder_pedido', 'authenticated');
+  ('public.responder_pedido', 'authenticated'),
+  -- PY-104
+  ('public.cancelar_pedido', 'authenticated');
 
 -- Funções nossas: esquemas do app, sem as que pertencem a extensões (pgTAP, etc.)
 CREATE TEMP VIEW nossas AS
