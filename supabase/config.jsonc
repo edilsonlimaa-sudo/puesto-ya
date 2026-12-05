@@ -487,15 +487,18 @@
     // Valores em supabase/.env (fora do git). AMBIENTE sem padrão (D-064): sem ele a Edge não sobe.
     "secrets": {
       "AMBIENTE": "env(AMBIENTE)",
-      "SEND_SMS_HOOK_SECRETS": "env(SEND_SMS_HOOK_SECRETS)"
+      "SEND_SMS_HOOK_SECRETS": "env(SEND_SMS_HOOK_SECRETS)",
+      "ENVIAR_PUSH_SEGREDO": "env(ENVIAR_PUSH_SEGREDO)"
     },
   },
 
   // Edges chamadas sem JWT: pedir-codigo (a pessoa ainda não tem conta) e
-  // hook-sms (a Auth assina com standardwebhooks; a Edge confere).
+  // hook-sms (a Auth assina com standardwebhooks; a Edge confere) e enviar-push
+  // (o banco chama pelo pg_net com o segredo do Vault no `x-segredo`; a Edge confere).
   "functions": {
     "pedir-codigo": { "verify_jwt": false },
-    "hook-sms": { "verify_jwt": false }
+    "hook-sms": { "verify_jwt": false },
+    "enviar-push": { "verify_jwt": false }
   },
 
   "analytics": {

@@ -39,3 +39,15 @@ docker logs supabase_edge_runtime_puestoya 2>&1 | grep "[LOCAL]"
 - O provedor `twilio` do `config.jsonc` está ligado com valores de mentira só para a CLI não desligar o login por telefone; com o hook ligado, a Auth nunca o usa.
 
 Esquinas de Maturín: entram pela importação OSM (PY-031, `ferramentas/osm`, Docker).
+
+## Avisos e push no modo local (PY-024, sem FCM)
+
+Todo aviso (`interno.avisar`) vai para o canal Realtime `usuario:{id}` e para a `fila_push`. O trigger chama a Edge `enviar-push` pelo pg_net. No modo local ela **não fala com o FCM**: escreve o aviso no log e marca como enviado.
+
+```
+docker logs supabase_edge_runtime_puestoya 2>&1 | grep "push"
+```
+
+- A URL e o segredo da Edge ficam no Vault do banco. **Depois de todo `npx supabase db reset`, rode `npm run env:local` de novo** (o reset apaga o Vault). Sem eles a fila só espera; nada quebra.
+- Só sai push para quem tem token (`registrar_push_token`); sem token o aviso fica marcado `sem_token`.
+- FCM de verdade: PY-024 parte FCM, depois do Firebase (N2).

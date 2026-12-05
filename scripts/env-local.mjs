@@ -1,5 +1,7 @@
 // Gera o .env.local do modo local (D-064, PY-300) a partir do `supabase status`
-// e o supabase/.env das Edges (AMBIENTE=local e o segredo do Send SMS Hook).
+// e o supabase/.env das Edges (AMBIENTE=local, o segredo do Send SMS Hook e o da enviar-push).
+// Também grava no Vault do banco local a URL e o segredo da enviar-push (arq §7.1):
+// rode de novo depois de todo `supabase db reset` (o reset apaga o Vault).
 // O celular (Expo Go ou dev build) precisa do IP da rede; a web também funciona com ele.
 // Uso: npm run env:local            → escolhe o IP da rede sozinho
 //      npm run env:local -- 10.0.2.2 → força um host (ex.: emulador)
@@ -31,17 +33,21 @@ const atual = existsSync(ARQ_SUPABASE)
 const segredo =
   atual.match(/^SEND_SMS_HOOK_SECRETS=(.+)$/m)?.[1] ??
   `v1,whsec_${randomBytes(32).toString("base64")}`;
+const segredoPush =
+  atual.match(/^ENVIAR_PUSH_SEGREDO=(.+)$/m)?.[1] ??
+  randomBytes(32).toString("hex");
 writeFileSync(
   ARQ_SUPABASE,
   [
     "# Gerado por `npm run env:local`. Fora do git. Só para o Supabase local.",
     "AMBIENTE=local",
     `SEND_SMS_HOOK_SECRETS=${segredo}`,
+    `ENVIAR_PUSH_SEGREDO=${segredoPush}`,
     "",
   ].join("\n"),
 );
 console.log(
-  atual.includes("SEND_SMS_HOOK_SECRETS")
+  atual.includes("ENVIAR_PUSH_SEGREDO")
     ? "✔ supabase/.env mantido."
     : "✔ supabase/.env criado. Reinicie o Supabase (stop/start) para a Auth e as Edges lerem.",
 );
@@ -83,3 +89,25 @@ writeFileSync(
 );
 
 console.log(`✔ .env.local gravado (Supabase em http://${host}:${porta}).`);
+
+// ── Vault do banco local: URL e segredo da enviar-push ─────────────────────
+// Pelo stdin do psql do contêiner, para o segredo não aparecer na linha de comando.
+// Do contêiner do banco, a API local é o host.docker.internal (Docker Desktop).
+const URL_PUSH = `http://host.docker.internal:${porta}/functions/v1/enviar-push`;
+try {
+  execSync(
+    "docker exec -i supabase_db_puestoya psql -U postgres -q -v ON_ERROR_STOP=1",
+    {
+      input: [
+        "delete from vault.secrets where name in ('enviar_push_url', 'enviar_push_segredo');",
+        `select vault.create_secret('${URL_PUSH}', 'enviar_push_url');`,
+        `select vault.create_secret('${segredoPush}', 'enviar_push_segredo');`,
+      ].join("\n"),
+      stdio: ["pipe", "ignore", "inherit"],
+    },
+  );
+  console.log("✔ Vault local: URL e segredo da enviar-push gravados.");
+} catch {
+  console.error("✖ Não consegui gravar o Vault local (supabase_db_puestoya).");
+  process.exit(1);
+}
