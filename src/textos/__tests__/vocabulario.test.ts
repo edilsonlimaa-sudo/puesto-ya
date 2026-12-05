@@ -17,7 +17,9 @@ const PROIBIDAS: [RegExp, string][] = [
   [/te recogemos/i, "R5"],
   [/llega en/i, "R2/R5: sem tempo de chegada"],
   [/\bParar\b/, 'R6: o botão é "Dejar de rodar"'],
-  [/\bminutos?\b/i, "R2: só distância, nunca minutos"],
+  // Só o plural (arq §12.2): a tolerância de 1 minuto do passageiro é o único relógio
+  // permitido pela R2 (D-021): "tienes 1 minuto", "Se acabó tu minuto".
+  [/\bminutos\b/i, "R2: só distância, nunca minutos"],
   [/\bmaturín\b|\bmaturin\b/i, "R10: nenhum texto diz a cidade"],
 ];
 
@@ -67,5 +69,10 @@ describe("vocabulário proibido", () => {
   it("pega uma palavra proibida", () => {
     expect(PROIBIDAS.some(([re]) => re.test("Elige tus rutas"))).toBe(true);
     expect(PROIBIDAS.some(([re]) => re.test("Llega en 2 minutos"))).toBe(true);
+  });
+
+  it("deixa passar a tolerância de 1 minuto (R2, D-021)", () => {
+    const tolerancia = "Párate en la esquina: tienes 1 minuto.";
+    expect(PROIBIDAS.some(([re]) => re.test(tolerancia))).toBe(false);
   });
 });
