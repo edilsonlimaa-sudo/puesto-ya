@@ -36,8 +36,9 @@ describe("textos com variáveis", () => {
     expect(t.c1.subtitulo("sms")).toBe(
       "Te mandamos un código por mensaje de texto.",
     );
+    // espaços sem quebra no número (não parte a linha no meio do telefone)
     expect(t.c2.subtitulo("whatsapp", "+584141234567")).toBe(
-      "Lo mandamos por WhatsApp al +58 414 123 4567.",
+      "Lo mandamos por WhatsApp al +58 414 123 4567.",
     );
   });
 });

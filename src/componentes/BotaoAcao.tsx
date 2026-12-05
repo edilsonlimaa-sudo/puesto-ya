@@ -23,6 +23,8 @@ interface Props {
   onPress: () => unknown;
   variante?: VarianteBotao;
   desligado?: boolean;
+  /** Texto enquanto a ação corre (ex.: "Enviando…" na C1); sem ele, um indicador. */
+  tituloOcupado?: string;
   /** Fundo escuro (telas do chofer). */
   escuro?: boolean;
   estilo?: ViewStyle;
@@ -34,6 +36,7 @@ export function BotaoAcao({
   onPress,
   variante = "primario",
   desligado,
+  tituloOcupado,
   escuro,
   estilo,
   testID,
@@ -70,7 +73,7 @@ export function BotaoAcao({
           pressed && s.apertado,
         ]}
       >
-        {ocupado ? (
+        {ocupado && !tituloOcupado ? (
           <ActivityIndicator color={corTexto} />
         ) : (
           <Text
@@ -80,7 +83,7 @@ export function BotaoAcao({
               variante === "chofer" && s.tituloChofer,
             ]}
           >
-            {titulo}
+            {ocupado && tituloOcupado ? tituloOcupado : titulo}
           </Text>
         )}
       </Pressable>

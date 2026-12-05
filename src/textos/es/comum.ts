@@ -26,8 +26,9 @@ export const c1 = {
 
 export const c2 = {
   titulo: "Escribe el código",
+  // O número não quebra de linha (c2-el-codigo.png): espaços sem quebra.
   subtitulo: (canal: "sms" | "whatsapp", e164: string) =>
-    `Lo mandamos ${canal === "whatsapp" ? "por WhatsApp" : "por mensaje de texto"} al ${telefone(e164)}.`,
+    `Lo mandamos ${canal === "whatsapp" ? "por WhatsApp" : "por mensaje de texto"} al ${telefone(e164).replace(/ /g, " ")}.`,
   cambiarNumero: "Cambiar número",
   reenviarPorSms: "¿No te llegó? Mándamelo por mensaje de texto",
   reenviar: "¿No te llegó? Mándamelo otra vez",
