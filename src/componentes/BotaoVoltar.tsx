@@ -1,7 +1,7 @@
 // Botão redondo de voltar do kit v4 (`.btn-round` com o ícone "back").
 import { Pressable, StyleSheet } from "react-native";
-import Svg, { Path } from "react-native-svg";
 
+import { Icone } from "./Icone";
 import { cor } from "./tema";
 
 export function BotaoVoltar({
@@ -11,7 +11,6 @@ export function BotaoVoltar({
   onPress: () => void;
   escuro?: boolean;
 }) {
-  const tinta = escuro ? cor.branco : cor.preto;
   return (
     <Pressable
       accessibilityRole="button"
@@ -24,16 +23,7 @@ export function BotaoVoltar({
         pressed && { opacity: 0.7 },
       ]}
     >
-      <Svg width={24} height={24} viewBox="0 0 24 24">
-        <Path
-          d="M15 5l-7 7 7 7"
-          fill="none"
-          stroke={tinta}
-          strokeWidth={2.4}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </Svg>
+      <Icone nome="back" traco={2.4} cor={escuro ? cor.branco : cor.preto} />
     </Pressable>
   );
 }
