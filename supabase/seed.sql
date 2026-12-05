@@ -36,3 +36,44 @@ insert into public.config (chave, valor, descricao) values
 insert into public.textos_bloqueados (texto) values
   ('mamaguevo'), ('mamahuevo'), ('marico'), ('maricon'), ('coño de tu madre'),
   ('hijo de puta'), ('puta'), ('verga'), ('guevon'), ('huevon'), ('pendejo');
+
+-- ── PY-301 · Contas de teste do modo local (supabase/LOCAL.md) ──────────────
+-- Login pelo código fixo de auth.sms.test_otp (config.jsonc). O trigger cria a linha em usuarios.
+-- As colunas de token vão como '' (não NULL): o GoTrue falha ao ler NULL nelas.
+insert into auth.users (instance_id, id, aud, role, phone, phone_confirmed_at,
+                        raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+                        confirmation_token, recovery_token, email_change_token_new, email_change,
+                        email_change_token_current, phone_change, phone_change_token, reauthentication_token)
+select '00000000-0000-0000-0000-000000000000', c.id::uuid, 'authenticated', 'authenticated', c.tel, now(),
+       '{"provider":"phone","providers":["phone"]}', '{}', now(), now(),
+       '', '', '', '', '', '', '', ''
+from (values
+  ('10000000-0000-0000-0000-000000000011', '584140000011'),
+  ('10000000-0000-0000-0000-000000000012', '584140000012'),
+  ('10000000-0000-0000-0000-000000000013', '584140000013'),
+  ('20000000-0000-0000-0000-000000000021', '584140000021'),
+  ('20000000-0000-0000-0000-000000000022', '584140000022'),
+  ('20000000-0000-0000-0000-000000000023', '584140000023')
+) as c(id, tel);
+
+insert into auth.identities (id, user_id, provider_id, provider, identity_data, created_at, updated_at, last_sign_in_at)
+select gen_random_uuid(), u.id, u.id::text, 'phone',
+       jsonb_build_object('sub', u.id::text, 'phone', u.phone, 'phone_verified', true), now(), now(), now()
+from auth.users u where u.phone like '5841400000%';
+
+update public.usuarios u
+set primeiro_nome = d.nome, papel = d.papel, termos_aceitos_em = now(), teste = true
+from (values
+  ('10000000-0000-0000-0000-000000000011', 'José',   'chofer'),
+  ('10000000-0000-0000-0000-000000000012', 'Luis',   'chofer'),
+  ('10000000-0000-0000-0000-000000000013', 'Carlos', 'chofer'),
+  ('20000000-0000-0000-0000-000000000021', 'María',  'passageiro'),
+  ('20000000-0000-0000-0000-000000000022', 'Ana',    'passageiro'),
+  ('20000000-0000-0000-0000-000000000023', 'Pedro',  'passageiro')
+) as d(id, nome, papel)
+where u.id = d.id::uuid;
+
+insert into public.carros (chofer_id, modelo, cor, placa, puestos_total, declaracao_em) values
+  ('10000000-0000-0000-0000-000000000011', 'Corsa', 'gris',   'AB123CD', 4, now()),
+  ('10000000-0000-0000-0000-000000000012', 'Aveo',  'blanco', 'AC456DE', 4, now()),
+  ('10000000-0000-0000-0000-000000000013', 'Fiesta','azul',   'AD789EF', 4, now());

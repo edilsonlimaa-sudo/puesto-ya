@@ -303,7 +303,8 @@
     "sms": {
       // Allow/disallow the phone provider. When false, users can't sign up or sign in with SMS.
       // To block new signups only, set enable_signup = false under [auth] instead.
-      "enabled": false,
+      // Login por telefone (D-017). Os números de teste abaixo entram sem SMS (D-064, PY-301).
+      "enabled": true,
       // If enabled, users need to confirm their phone number before signing in.
       "enable_confirmations": false,
       // Template for sending OTP to users
@@ -311,11 +312,15 @@
       // Controls the minimum amount of time that must pass before sending another sms otp.
       "max_frequency": "5s",
 
-      // Use pre-defined map of phone number to OTP for testing.
-      // Keys are the phone number with country code and without the + prefix.
-      // "test_otp": {
-      //   "14152127777": "123456"
-      // },
+      // Contas de teste do modo local (ver supabase/LOCAL.md). Chave sem o "+".
+      "test_otp": {
+        "584140000011": "123302",
+        "584140000012": "123302",
+        "584140000013": "123302",
+        "584140000021": "123302",
+        "584140000022": "123302",
+        "584140000023": "123302"
+      },
 
       // Configure one of the supported SMS providers: `twilio`, `twilio_verify`, `messagebird`, `textlocal`, `vonage`.
       "twilio": {
