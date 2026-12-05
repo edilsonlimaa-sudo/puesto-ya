@@ -6,8 +6,13 @@ SELECT plan(11);
 -- Toda RPC nova entra aqui junto com o seu `grant execute`. Uma função executável
 -- que não está na lista, ou uma da lista que não é executável, deixa o CI vermelho.
 CREATE TEMP TABLE permitidas (funcao text, papel text);
--- Nenhuma RPC ainda; as primeiras entram no PY-044, no formato:
--- INSERT INTO permitidas VALUES ('public.config_app', 'anon'), ('public.config_app', 'authenticated');
+INSERT INTO permitidas (funcao, papel) VALUES
+  -- PY-044
+  ('public.config_app', 'anon'),
+  ('public.config_app', 'authenticated'),
+  ('public.salvar_perfil', 'authenticated'),
+  ('public.salvar_carro', 'authenticated'),
+  ('public.registrar_push_token', 'authenticated');
 
 -- Funções nossas: esquemas do app, sem as que pertencem a extensões (pgTAP, etc.)
 CREATE TEMP VIEW nossas AS
