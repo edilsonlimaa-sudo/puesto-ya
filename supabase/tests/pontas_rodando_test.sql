@@ -1,6 +1,6 @@
 -- PY-064 · sugerir_pontas e rodando_ahora (fumaça)
 BEGIN;
-SELECT plan(12);
+SELECT plan(13);
 
 INSERT INTO auth.users (id, phone, aud, role) VALUES
   ('00000000-0000-0000-0000-0000000064a1', '584149964001', 'authenticated', 'authenticated'),
@@ -9,7 +9,8 @@ INSERT INTO auth.users (id, phone, aud, role) VALUES
   ('00000000-0000-0000-0000-0000000064c3', '584149964013', 'authenticated', 'authenticated'),
   ('00000000-0000-0000-0000-0000000064c4', '584149964014', 'authenticated', 'authenticated'),
   ('00000000-0000-0000-0000-0000000064c5', '584149964015', 'authenticated', 'authenticated'),
-  ('00000000-0000-0000-0000-0000000064c6', '584149964016', 'authenticated', 'authenticated');
+  ('00000000-0000-0000-0000-0000000064c6', '584149964016', 'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-0000000064c7', '584149964017', 'authenticated', 'authenticated');
 SELECT testes.chamar('00000000-0000-0000-0000-0000000064a1', $$ SELECT public.salvar_perfil('Rosa', 'passageiro', true) $$);
 INSERT INTO public.apelidos_ponta (variante, principal) VALUES ('Zona Ind', 'Zona Industrial');
 
@@ -34,6 +35,7 @@ SELECT pg_temp.rodar('00000000-0000-0000-0000-0000000064c3', 'Tipuro', 'Zona Ind
 SELECT pg_temp.rodar('00000000-0000-0000-0000-0000000064c4', 'Centro', 'Juanico', 9.900, 5, 5);    -- 16 km
 SELECT pg_temp.rodar('00000000-0000-0000-0000-0000000064c5', 'Centro', 'La Pica', 9.754, 60, 60);  -- sem ping
 SELECT pg_temp.rodar('00000000-0000-0000-0000-0000000064c6', 'Centro', 'Tipuro', 9.755, 5, 660);   -- parado 11 min
+SELECT pg_temp.rodar('00000000-0000-0000-0000-0000000064c7', 'Centro', 'Tipuro', 9.756, 5, 5);
 
 CREATE FUNCTION pg_temp.ahora(uid uuid, lat text) RETURNS jsonb LANGUAGE sql AS $$
   SELECT testes.chamar(uid, format('SELECT public.rodando_ahora(%s, -63.18)', lat)) $$;
@@ -42,9 +44,13 @@ CREATE FUNCTION pg_temp.sugerir(texto text, lng float8 default -63.18) RETURNS j
     format('SELECT public.sugerir_pontas(%L, 9.75, %s)', texto, lng)) -> 'pontas' $$;
 
 -- ── rodando_ahora ─────────────────────────────────────────────────────────
+SELECT is(pg_temp.ahora('00000000-0000-0000-0000-0000000064a1', '9.75') #> '{pontas,0,carros}', '3'::jsonb,
+  'com puesto livre, o carro conta');
+SELECT testes.chamar('00000000-0000-0000-0000-0000000064c7',
+  $$ SELECT public.atualizar_rodar('assentos', '{"mov":"lleno","origem":"lleno"}') $$);
 SELECT is(pg_temp.ahora('00000000-0000-0000-0000-0000000064a1', '9.75') -> 'pontas',
   '[{"ponta":"Tipuro","carros":2},{"ponta":"Zona Industrial","carros":1}]'::jsonb,
-  'agrupa pelo destino canônico; fora: longe, sem ping, parado há 10+ min');
+  'agrupa pelo destino canônico; fora: lotado (D-069), longe, sem ping, parado há 10+ min');
 SELECT is(pg_temp.ahora('00000000-0000-0000-0000-0000000064c2', '9.75') -> 'pontas',
   '[{"ponta":"Tipuro","carros":1},{"ponta":"Zona Industrial","carros":1}]'::jsonb,
   'o chofer não conta o próprio carro');
