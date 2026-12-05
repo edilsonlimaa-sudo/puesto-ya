@@ -1,23 +1,13 @@
-// Provisório até o PY-051 (rotaPara): só mostra que o app fala com o servidor.
-import { StyleSheet, Text, View } from "react-native";
+// Boot: pergunta ao servidor e vai para a tela do estado (spec §1.4, arq §9.2).
+// Tocar num aviso também abre "/" e cai aqui: nunca uma tela velha.
+import { Redirect, type Href } from "expo-router";
 
-import { useConfig } from "@/api/consultas";
+import { EstadoTela } from "@/componentes/EstadoTela";
+import { useDestino } from "@/estado/useDestino";
 
-export default function Index() {
-  const config = useConfig();
-  return (
-    <View style={styles.container}>
-      <Text testID="conexao">
-        {config.isPending
-          ? "…"
-          : config.isError
-            ? `erro: ${config.error.message}`
-            : `servidor ok · versao_minima ${config.data.config.versao_minima}`}
-      </Text>
-    </View>
-  );
+export default function Inicio() {
+  const d = useDestino();
+  if (d.status === "carregando") return <EstadoTela tipo="carregando" />;
+  if (d.status === "erro") return <EstadoTela tipo={d.tipo} />;
+  return <Redirect href={d.destino.rota as Href} />;
 }
-
-const styles = StyleSheet.create({
-  container: { flex: 1, alignItems: "center", justifyContent: "center" },
-});

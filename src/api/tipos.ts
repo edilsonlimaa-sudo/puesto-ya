@@ -76,6 +76,9 @@ export interface Carro {
 export interface SessaoEstado {
   id: string;
   estado: "rodando" | "fora";
+  /** Só na sessão que acabou de cair: `sem_ping` faz a CH1 abrir com a faixa (spec §1.4 item 6). */
+  motivo_fim?:
+    "dejar_de_rodar" | "com_apartados" | "suspenso" | "sem_ping" | null;
   ponta_a: string;
   ponta_b: string;
   sentido: Sentido;

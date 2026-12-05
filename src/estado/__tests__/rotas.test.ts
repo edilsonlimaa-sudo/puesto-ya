@@ -1,0 +1,187 @@
+// Uma linha por item da spec §1.4 (sem a E1, v1.1).
+import type { EstadoAtual, SessaoEstado } from "@/api/tipos";
+
+import {
+  compararVersao,
+  podeFicar,
+  rotaPara,
+  type EntradaRota,
+} from "../rotas";
+
+const estado = (
+  mais: Partial<EstadoAtual> = {},
+  usuario: Partial<EstadoAtual["usuario"]> = {},
+): EstadoAtual => ({
+  usuario: {
+    id: "u",
+    telefone: "+584140000021",
+    nome: "María",
+    papel: "passageiro",
+    suspenso: false,
+    ...usuario,
+  },
+  cadastro: "completo",
+  carro: null,
+  sessao: null,
+  pedido: null,
+  apartado: null,
+  busca: null,
+  apartados: [],
+  ...mais,
+});
+
+const base = (mais: Partial<EntradaRota> = {}): EntradaRota => ({
+  versaoApp: "1.0.0",
+  versaoMinima: "1.0.0",
+  temSessao: true,
+  estado: estado(),
+  c5Ok: true,
+  ...mais,
+});
+
+const sessao = (mais: Partial<SessaoEstado>): SessaoEstado => ({
+  id: "s",
+  estado: "rodando",
+  ponta_a: "Centro",
+  ponta_b: "Zona Industrial",
+  sentido: "a",
+  puestos_total: 4,
+  livres: 4,
+  ocupados: 0,
+  apartados_n: 0,
+  ultimo_ping_em: null,
+  iniciou_em: "2027-01-10T12:00:00Z",
+  pedidos_recebidos: 0,
+  seq: 1,
+  ...mais,
+});
+
+const chofer = (mais: Partial<EstadoAtual> = {}) =>
+  estado(mais, { papel: "chofer", nome: "José" });
+
+describe("rotaPara (spec §1.4)", () => {
+  it("1. versão abaixo da mínima → C8 actualizar, antes de tudo", () => {
+    expect(
+      rotaPara(base({ versaoMinima: "1.0.1", temSessao: false, estado: null }))
+        .rota,
+    ).toBe("/actualizar");
+    expect(
+      rotaPara(
+        base({ versaoMinima: "1.1.0", estado: estado({}, { suspenso: true }) }),
+      ).rota,
+    ).toBe("/actualizar");
+  });
+
+  it("2. sem sessão → C1", () => {
+    expect(rotaPara(base({ temSessao: false, estado: null })).rota).toBe(
+      "/numero",
+    );
+  });
+
+  it("3. suspenso → C8 suspendida", () => {
+    expect(
+      rotaPara(base({ estado: estado({ cadastro: "C3" }, { suspenso: true }) }))
+        .rota,
+    ).toBe("/suspendida");
+  });
+
+  it("4. cadastro incompleto → onde parou (C3, C4, C5)", () => {
+    expect(rotaPara(base({ estado: estado({ cadastro: "C3" }) })).rota).toBe(
+      "/datos",
+    );
+    expect(rotaPara(base({ estado: chofer({ cadastro: "C4" }) })).rota).toBe(
+      "/carro",
+    );
+    expect(rotaPara(base({ c5Ok: false })).rota).toBe("/prepara");
+    expect(rotaPara(base({ c5Ok: false, estado: chofer() })).rota).toBe(
+      "/prepara",
+    );
+  });
+
+  it("5. passageiro com pedido aberto → P4; com apartado ativo → P5", () => {
+    const pedido = {
+      id: "p",
+      estado: "entregue" as const,
+      cuantos: 1,
+      distancia_m: 400,
+      expira_em: "x",
+      seq: 1,
+    };
+    expect(rotaPara(base({ estado: estado({ pedido }) })).rota).toBe(
+      "/preguntando",
+    );
+    const apartado = {
+      id: "a",
+      estado: "ativo" as const,
+      resultado: null,
+      puestos: 1,
+      chofer: {
+        nome: "José",
+        carro: { modelo: "Corsa", cor: "gris", placa: "AB123CD", puestos: 4 },
+        letreiro: "x",
+      },
+      distancia_m: 600,
+      tolerancia_fim: null,
+      ultima_queda_em: null,
+      ultimo_ping_em: null,
+      seq: 1,
+    };
+    expect(rotaPara(base({ estado: estado({ apartado }) })).rota).toBe(
+      "/apartado",
+    );
+  });
+
+  it('6. chofer rodando → CH3 com "Volviste"; caiu por falta de ping → CH1 com a faixa', () => {
+    expect(rotaPara(base({ estado: chofer({ sessao: sessao({}) }) }))).toEqual({
+      rota: "/rodando",
+      faixa: "volviste",
+    });
+    expect(
+      rotaPara(
+        base({
+          estado: chofer({
+            sessao: sessao({ estado: "fora", motivo_fim: "sem_ping" }),
+          }),
+        }),
+      ),
+    ).toEqual({ rota: "/letrero", faixa: "perdimos_senal" });
+  });
+
+  it("7. senão → P1 (passageiro) ou CH1 (chofer)", () => {
+    expect(rotaPara(base())).toEqual({ rota: "/destino" });
+    expect(
+      rotaPara(
+        base({
+          estado: chofer({
+            sessao: sessao({ estado: "fora", motivo_fim: "dejar_de_rodar" }),
+          }),
+        }),
+      ),
+    ).toEqual({ rota: "/letrero" });
+  });
+});
+
+describe("compararVersao", () => {
+  it("compara por partes numéricas", () => {
+    expect(compararVersao("1.2.10", "1.10.0")).toBe(-1);
+    expect(compararVersao("1.0", "1.0.0")).toBe(0);
+    expect(compararVersao("2.0.0", "1.9.9")).toBe(1);
+  });
+});
+
+describe("podeFicar", () => {
+  it("da P1 dá para andar até a P3 e abrir a conta", () => {
+    expect(podeFicar("/carros", "/destino")).toBe(true);
+    expect(podeFicar("/cuenta", "/destino")).toBe(true);
+  });
+  it("P4 é forçada: estar na P3 com pedido aberto não vale", () => {
+    expect(podeFicar("/carros", "/preguntando")).toBe(false);
+  });
+  it("da C1 dá para ir à C2", () => {
+    expect(podeFicar("/codigo", "/numero")).toBe(true);
+  });
+  it("chofer rodando só sai da CH3 para reportar", () => {
+    expect(podeFicar("/cuenta/reportar", "/rodando")).toBe(true);
+    expect(podeFicar("/letrero", "/rodando")).toBe(false);
+  });
+});
