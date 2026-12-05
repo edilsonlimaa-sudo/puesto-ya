@@ -52,6 +52,9 @@
         "projectId": "c7eb43ec-a2bd-4a72-815c-b05765d849de"
       }
     },
-    "owner": "edilsonlm217"
+    "owner": "edilsonlm217",
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    }
   }
 }
