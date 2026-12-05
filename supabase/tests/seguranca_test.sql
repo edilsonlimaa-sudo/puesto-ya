@@ -1,7 +1,41 @@
 -- Segurança (arq §3, §12.1). Cresce com cada RPC (PY-043).
 BEGIN;
-SELECT plan(5);
+SELECT plan(11);
 
+-- ── Lista permitida (arq §4.2) ──────────────────────────────────────────────
+-- Toda RPC nova entra aqui junto com o seu `grant execute`. Uma função executável
+-- que não está na lista, ou uma da lista que não é executável, deixa o CI vermelho.
+CREATE TEMP TABLE permitidas (funcao text, papel text);
+-- Nenhuma RPC ainda; as primeiras entram no PY-044, no formato:
+-- INSERT INTO permitidas VALUES ('public.config_app', 'anon'), ('public.config_app', 'authenticated');
+
+-- Funções nossas: esquemas do app, sem as que pertencem a extensões (pgTAP, etc.)
+CREATE TEMP VIEW nossas AS
+SELECT p.oid, n.nspname || '.' || p.proname AS funcao, p.proconfig
+  FROM pg_proc p
+  JOIN pg_namespace n ON n.oid = p.pronamespace
+ WHERE n.nspname IN ('public', 'interno', 'painel', 'testes')
+   AND NOT EXISTS (SELECT 1 FROM pg_depend d
+                    WHERE d.classid = 'pg_proc'::regclass AND d.objid = p.oid AND d.deptype = 'e');
+
+CREATE TEMP VIEW executaveis AS
+SELECT f.funcao, r.papel
+  FROM nossas f
+ CROSS JOIN (VALUES ('anon'), ('authenticated')) AS r(papel)
+ WHERE has_function_privilege(r.papel, f.oid, 'EXECUTE');
+
+CREATE TEMP VIEW sem_search_path AS
+SELECT funcao FROM nossas
+ WHERE proconfig IS NULL OR NOT ('search_path=""' = ANY (proconfig));
+
+SELECT is_empty($$ SELECT * FROM executaveis EXCEPT SELECT * FROM permitidas $$,
+  'nenhuma função executável por anon/authenticated fora da lista permitida');
+SELECT is_empty($$ SELECT * FROM permitidas EXCEPT SELECT * FROM executaveis $$,
+  'toda função da lista permitida é executável pelo papel indicado');
+SELECT is_empty($$ SELECT * FROM sem_search_path $$,
+  'toda função de public, interno, painel e testes tem search_path vazio');
+
+-- ── Tabelas ─────────────────────────────────────────────────────────────────
 -- anon e authenticated não têm nenhum privilégio em nenhuma tabela de public
 SELECT is(
   (SELECT array_agg(c.relname || ':' || r.papel ORDER BY 1)
@@ -21,10 +55,29 @@ SELECT ok(
   'tabela nova nasce sem acesso para authenticated'
 );
 
--- Esquemas internos fechados
+-- ── Esquemas internos fechados ──────────────────────────────────────────────
 SELECT ok(NOT has_schema_privilege('authenticated', 'interno', 'USAGE'), 'interno fechado para authenticated');
 SELECT ok(NOT has_schema_privilege('anon', 'painel', 'USAGE'), 'painel fechado para anon');
 
+-- ── O teste morde: funções novas erradas aparecem nas listas acima ─────────
+CREATE FUNCTION public._teste_rpc() RETURNS int LANGUAGE sql SET search_path = '' AS $$ SELECT 1 $$;
+SELECT ok(
+  NOT has_function_privilege('authenticated', 'public._teste_rpc()', 'EXECUTE')
+  AND NOT has_function_privilege('anon', 'public._teste_rpc()', 'EXECUTE'),
+  'função nova em public nasce sem execute para anon/authenticated'
+);
+
+GRANT EXECUTE ON FUNCTION public._teste_rpc() TO authenticated;
+SELECT set_eq($$ SELECT * FROM executaveis EXCEPT SELECT * FROM permitidas $$,
+  $$ VALUES ('public._teste_rpc', 'authenticated') $$,
+  'grant sem entrada na lista permitida é detectado');
+
+CREATE FUNCTION interno._teste_sem_sp() RETURNS int LANGUAGE sql AS $$ SELECT 1 $$;
+SELECT set_eq($$ SELECT * FROM sem_search_path $$,
+  $$ VALUES ('interno._teste_sem_sp') $$,
+  'função sem search_path vazio é detectada');
+
+-- ── Auth ────────────────────────────────────────────────────────────────────
 -- Conta nova da Auth vira linha em usuarios, com telefone em E.164
 INSERT INTO auth.users (id, phone, aud, role)
 VALUES ('00000000-0000-0000-0000-0000000000aa', '584149990000', 'authenticated', 'authenticated');
