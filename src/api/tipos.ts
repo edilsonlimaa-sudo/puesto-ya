@@ -304,7 +304,12 @@ export type OperacaoRodar =
         origem: "tela" | "notificacao" | "lleno" | "deshacer";
       };
     }
-  | { op: "sigues"; dados: Record<string, never> };
+  | { op: "sigues"; dados: { motivo?: "silencios" | "parado" } };
+
+/** atualizar_rodar e deixar_de_rodar devolvem a sessão como ficou (PY-063). */
+export interface RespostaRodar {
+  sessao: SessaoEstado | null;
+}
 
 // ── Edge pedir-codigo (arq §8.2, PY-047) ──────────────────────────────────
 // Sem JWT. Erro de negócio volta com status 200; 5xx → "Algo falló de nuestro lado".

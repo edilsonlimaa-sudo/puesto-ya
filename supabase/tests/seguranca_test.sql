@@ -20,7 +20,10 @@ INSERT INTO permitidas (funcao, papel) VALUES
   -- PY-061
   ('public.sair_a_rodar', 'authenticated'),
   -- PY-062
-  ('public.ping', 'authenticated');
+  ('public.ping', 'authenticated'),
+  -- PY-063
+  ('public.atualizar_rodar', 'authenticated'),
+  ('public.deixar_de_rodar', 'authenticated');
 
 -- Funções nossas: esquemas do app, sem as que pertencem a extensões (pgTAP, etc.)
 CREATE TEMP VIEW nossas AS
