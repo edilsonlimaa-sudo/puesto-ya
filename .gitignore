@@ -41,3 +41,22 @@ example
 # generated native folders
 /ios
 /android
+
+# Segredos: nunca no repo (Puesto Ya)
+.env
+.env.*
+!.env.exemplo
+supabase/.env
+supabase/functions/.env
+google-services.json
+*conta-servico*.json
+*service-account*.json
+*.keystore
+credentials.json
+.claude/settings.local.json
+
+# OSM (o .pbf é grande e baixado à mão)
+ferramentas/osm/dados/
+ferramentas/osm/.venv/
+__pycache__/
+coverage/
