@@ -287,6 +287,10 @@ export interface RespostaPing {
   seq: number;
   /** `fora` ou `suspenso`: a task para o serviço (arq §9.5). */
   sessao_estado: "rodando" | "fora";
+  /** Para repostar a notificação fixa (arq §7.5). */
+  livres: number;
+  /** Leitura fora de ordem ou a < 3 s da anterior: nada mudou. */
+  ignorado?: boolean;
   distancias: { apartado_id: string; distancia_m: number }[];
 }
 
