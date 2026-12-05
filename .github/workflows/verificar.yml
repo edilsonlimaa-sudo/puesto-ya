@@ -1,0 +1,21 @@
+# PY-007: só passa a rodar quando o repositório existir no GitHub (D-064).
+# Até lá, o mesmo conjunto roda local: `npm run verificar` e o hook pre-push.
+name: verificar
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx supabase start -x studio,imgproxy
+      - run: npm run verificar

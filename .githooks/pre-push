@@ -1,0 +1,3 @@
+#!/bin/sh
+# Antes de todo push: typecheck, lint, Jest e pgTAP (D-064, PY-302).
+npm run verificar

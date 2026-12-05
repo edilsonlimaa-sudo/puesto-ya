@@ -46,8 +46,11 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "lint": "expo lint",
-    "test": "jest",
-    "typecheck": "tsc --noEmit"
+    "test": "jest --passWithNoTests",
+    "typecheck": "tsc --noEmit",
+    "db:test": "node scripts/supabase-rodando.mjs && supabase test db",
+    "verificar": "npm run typecheck && npm run lint && npm test && npm run db:test",
+    "prepare": "git config core.hooksPath .githooks"
   },
   "private": true,
   "jest": {
