@@ -488,7 +488,9 @@
     "secrets": {
       "AMBIENTE": "env(AMBIENTE)",
       "SEND_SMS_HOOK_SECRETS": "env(SEND_SMS_HOOK_SECRETS)",
-      "ENVIAR_PUSH_SEGREDO": "env(ENVIAR_PUSH_SEGREDO)"
+      "ENVIAR_PUSH_SEGREDO": "env(ENVIAR_PUSH_SEGREDO)",
+      // vazio = envio a seco no local (D-064)
+      "FCM_CONTA_SERVICO_B64": "env(FCM_CONTA_SERVICO_B64)"
     },
   },
 

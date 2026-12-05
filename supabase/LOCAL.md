@@ -40,14 +40,20 @@ docker logs supabase_edge_runtime_puestoya 2>&1 | grep "[LOCAL]"
 
 Esquinas de Maturín: entram pela importação OSM (PY-031, `ferramentas/osm`, Docker).
 
-## Avisos e push no modo local (PY-024, sem FCM)
+## Avisos e push no modo local (PY-024)
 
-Todo aviso (`interno.avisar`) vai para o canal Realtime `usuario:{id}` e para a `fila_push`. O trigger chama a Edge `enviar-push` pelo pg_net. No modo local ela **não fala com o FCM**: escreve o aviso no log e marca como enviado.
+Todo aviso (`interno.avisar`) vai para o canal Realtime `usuario:{id}` e para a `fila_push`. O trigger chama a Edge `enviar-push` pelo pg_net.
+
+- **Com a conta de serviço** (`supabase/fcm-conta-servico.json`, fora do git): a Edge manda pelo **FCM HTTP v1 de verdade**, também no local. O `npm run env:local` grava a chave em base64 no `supabase/.env` (`FCM_CONTA_SERVICO_B64`); nunca cole o conteúdo em chat nem em issue.
+- **Sem ela:** envio a seco (D-064). A Edge escreve o aviso no log e marca enviado com `fila_push.simulado = true`.
+- Trocou a chave ou o `supabase/.env`? A Edge só relê com `npx supabase functions serve --env-file supabase/.env` (recria só o contêiner das Edges) ou num stop/start.
 
 ```
 docker logs supabase_edge_runtime_puestoya 2>&1 | grep "push"
 ```
 
+No começo do log a Edge diz `FCM ligado (projeto …)` ou `sem conta de serviço (envio a seco)`.
+
 - A URL e o segredo da Edge ficam no Vault do banco. **Depois de todo `npx supabase db reset`, rode `npm run env:local` de novo** (o reset apaga o Vault). Sem eles a fila só espera; nada quebra.
 - Só sai push para quem tem token (`registrar_push_token`); sem token o aviso fica marcado `sem_token`.
-- FCM de verdade: PY-024 parte FCM, depois do Firebase (N2).
+- Erros do FCM: `UNREGISTERED` (ou 404) apaga o token e não tenta mais; o resto (`FCM_400`, `FCM_503`, `OAuth_…`) tenta até 3 vezes, uma a cada 30 s no mínimo (`repescar-push`).

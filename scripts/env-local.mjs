@@ -1,5 +1,6 @@
 // Gera o .env.local do modo local (D-064, PY-300) a partir do `supabase status`
-// e o supabase/.env das Edges (AMBIENTE=local, o segredo do Send SMS Hook e o da enviar-push).
+// e o supabase/.env das Edges (AMBIENTE=local, o segredo do Send SMS Hook e o da enviar-push,
+// e a conta de serviço do FCM em base64 se existir supabase/fcm-conta-servico.json).
 // Também grava no Vault do banco local a URL e o segredo da enviar-push (arq §7.1):
 // rode de novo depois de todo `supabase db reset` (o reset apaga o Vault).
 // O celular (Expo Go ou dev build) precisa do IP da rede; a web também funciona com ele.
@@ -36,6 +37,12 @@ const segredo =
 const segredoPush =
   atual.match(/^ENVIAR_PUSH_SEGREDO=(.+)$/m)?.[1] ??
   randomBytes(32).toString("hex");
+// Conta de serviço do Firebase (fora do git). Sem ela a enviar-push faz envio a seco.
+const ARQ_FCM = "supabase/fcm-conta-servico.json";
+const fcmB64 = existsSync(ARQ_FCM)
+  ? Buffer.from(JSON.stringify(JSON.parse(readFileSync(ARQ_FCM, "utf8")))).toString("base64")
+  : "";
+const fcmAntes = atual.match(/^FCM_CONTA_SERVICO_B64=(.*)$/m)?.[1];
 writeFileSync(
   ARQ_SUPABASE,
   [
@@ -43,11 +50,13 @@ writeFileSync(
     "AMBIENTE=local",
     `SEND_SMS_HOOK_SECRETS=${segredo}`,
     `ENVIAR_PUSH_SEGREDO=${segredoPush}`,
+    `FCM_CONTA_SERVICO_B64=${fcmB64}`,
     "",
   ].join("\n"),
 );
+console.log(fcmB64 ? "✔ FCM: conta de serviço lida." : "• FCM: sem supabase/fcm-conta-servico.json (envio a seco).");
 console.log(
-  atual.includes("ENVIAR_PUSH_SEGREDO")
+  atual.includes("ENVIAR_PUSH_SEGREDO") && fcmAntes === fcmB64
     ? "✔ supabase/.env mantido."
     : "✔ supabase/.env criado. Reinicie o Supabase (stop/start) para a Auth e as Edges lerem.",
 );

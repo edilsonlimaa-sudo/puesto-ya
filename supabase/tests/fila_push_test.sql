@@ -1,6 +1,6 @@
 -- PY-024 (banco) · interno.avisar, fila_push, reivindicar/marcar, trigger → pg_net (arq §6.1, §7.1)
 BEGIN;
-SELECT plan(14);
+SELECT plan(17);
 
 INSERT INTO auth.users (id, phone, aud, role) VALUES
   ('00000000-0000-0000-0024-0000000000a1', '584149924001', 'authenticated', 'authenticated'),
@@ -57,10 +57,18 @@ SELECT public.marcar_push((SELECT a2 FROM ids), false, 'INTERNAL');
 SELECT is((SELECT tentativas::int FROM public.fila_push WHERE id = (SELECT a2 FROM ids)), 1,
   'erro temporário: tentativas + 1');
 SELECT public.marcar_push((SELECT b1 FROM ids), false, 'sem_token');
+SELECT is(jsonb_array_length(public.reivindicar_push(50) -> 'avisos'), 0,
+  'erro temporário não volta na hora (não gasta as 3 tentativas no mesmo segundo)');
+SELECT testes.avancar(31);
 SELECT is((SELECT jsonb_agg(x ->> 'tipo') FROM jsonb_array_elements(public.reivindicar_push(50) -> 'avisos') x),
-  '["A2"]'::jsonb, 'o erro temporário volta; sem_token é final');
+  '["A2"]'::jsonb, 'o erro temporário volta depois de 30 s; sem_token é final');
 SELECT public.marcar_push((SELECT a2 FROM ids), true);
 SELECT ok((SELECT enviado_em IS NOT NULL FROM public.fila_push WHERE id = (SELECT a2 FROM ids)), 'ok marca enviado');
+SELECT ok(NOT (SELECT simulado FROM public.fila_push WHERE id = (SELECT a2 FROM ids)), 'envio pelo FCM não é simulado');
+UPDATE public.fila_push SET enviado_em = NULL WHERE id = (SELECT a2 FROM ids);
+SELECT public.marcar_push((SELECT a2 FROM ids), true, NULL, true);
+SELECT ok((SELECT simulado AND enviado_em IS NOT NULL FROM public.fila_push WHERE id = (SELECT a2 FROM ids)),
+  'envio a seco (local sem chave) marca simulado');
 SELECT testes.avancar(31);
 SELECT is(jsonb_array_length(public.reivindicar_push(50) -> 'avisos'), 0, 'enviado não volta');
 
