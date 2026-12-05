@@ -16,7 +16,9 @@ INSERT INTO permitidas (funcao, papel) VALUES
   -- PY-045
   ('public.estado_atual', 'authenticated'),
   -- PY-046
-  ('public.registrar_eventos', 'authenticated');
+  ('public.registrar_eventos', 'authenticated'),
+  -- PY-061
+  ('public.sair_a_rodar', 'authenticated');
 
 -- Funções nossas: esquemas do app, sem as que pertencem a extensões (pgTAP, etc.)
 CREATE TEMP VIEW nossas AS
