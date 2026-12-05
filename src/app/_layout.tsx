@@ -7,6 +7,7 @@ import { configurarConsultas, queryClient } from "@/api/consultas";
 import { iniciarRenovacaoNaFrente } from "@/api/supabase";
 import { SeloLocal } from "@/componentes/SeloLocal";
 import { ambienteAtual } from "@/config/ambiente";
+import { iniciarEnvioEventos } from "@/servicos/eventos";
 
 const AMBIENTE = ambienteAtual();
 
@@ -14,7 +15,9 @@ export default function RootLayout() {
   useEffect(() => {
     const desligarConsultas = configurarConsultas();
     const desligarRenovacao = iniciarRenovacaoNaFrente();
+    const desligarEventos = iniciarEnvioEventos();
     return () => {
+      desligarEventos();
       desligarConsultas();
       desligarRenovacao();
     };
