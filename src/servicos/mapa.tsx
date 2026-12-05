@@ -1,0 +1,41 @@
+// Adaptador do mapa (arq §9.4; plano-local §3.3). A tela usa só `Mapa` e `PropsMapa`
+// e nunca sabe qual implementação está rodando.
+//   - dev build / produção: MapLibre + OpenFreeMap (PY-086, ainda não feito: N1)
+//   - Expo Go / web: mapa de reserva com tiles raster do OSM (PY-303)
+// O pino fixo do centro (P2, "Espero aquí") é da tela, desenhado por cima do mapa.
+import type { StyleProp, ViewStyle } from "react-native";
+
+import { MapaReserva } from "./mapaReserva";
+import type { Coordenada } from "./mapaTiles";
+
+export type { Coordenada } from "./mapaTiles";
+
+export interface MarcadorMapa {
+  id: string;
+  coord: Coordenada;
+  /** "voce": pino azul (com rótulo "Tú"); "carro": carro com a distância */
+  tipo: "voce" | "carro";
+  /** texto já pronto da tela, ex. "Tú", "600 m" */
+  rotulo?: string;
+  /** carro que saiu da lista (cartão cinza) */
+  apagado?: boolean;
+}
+
+export interface PropsMapa {
+  /** centro inicial; mudar o valor leva o mapa para lá */
+  centro: Coordenada;
+  /** zoom inteiro, 12 a 19 (padrão 16) */
+  zoom?: number;
+  marcadores?: MarcadorMapa[];
+  /** o dedo começou a mexer o mapa (P2: o nome da esquina some) */
+  aoMoverInicio?: () => void;
+  /** o mapa parou; devolve o novo centro (P2: buscar a esquina do pino) */
+  aoMoverFim?: (centro: Coordenada) => void;
+  /** os tiles não carregaram (P2: "No pudimos cargar el mapa…" + Reintentar,
+   *  que remonta o Mapa com outra `key`) */
+  aoFalhar?: () => void;
+  style?: StyleProp<ViewStyle>;
+}
+
+// PY-086: `temNativo ? MapaMapLibre : MapaReserva` (servicos/capacidades.ts)
+export const Mapa: (props: PropsMapa) => React.ReactNode = MapaReserva;
