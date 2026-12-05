@@ -67,7 +67,8 @@
     "prepare": "git config core.hooksPath .githooks",
     "env:local": "node scripts/env-local.mjs",
     "db:tipos": "supabase gen types --schema public > src/api/tipos-db.ts && prettier --write src/api/tipos-db.ts",
-    "simulador": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON ferramentas/simulador/simulador.ts"
+    "simulador": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON ferramentas/simulador/simulador.ts",
+    "osm:local": "node ferramentas/osm/importar-local.mjs"
   },
   "private": true,
   "jest": {
