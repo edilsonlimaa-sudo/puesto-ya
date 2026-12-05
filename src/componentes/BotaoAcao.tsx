@@ -1,0 +1,127 @@
+// Botão de toda ação que chama o servidor (D-060, R7).
+import { useState } from "react";
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type ViewStyle,
+} from "react-native";
+
+import { useLocal } from "@/estado/store";
+
+import { estadoBotao } from "./estadoBotao";
+import { cor, raio } from "./tema";
+
+export type VarianteBotao =
+  "primario" | "chofer" | "secundario" | "contorno" | "texto" | "perigo";
+
+interface Props {
+  titulo: string;
+  /** Pode ser assíncrona: o botão fica desligado até ela terminar. */
+  onPress: () => unknown;
+  variante?: VarianteBotao;
+  desligado?: boolean;
+  /** Fundo escuro (telas do chofer). */
+  escuro?: boolean;
+  estilo?: ViewStyle;
+  testID?: string;
+}
+
+export function BotaoAcao({
+  titulo,
+  onPress,
+  variante = "primario",
+  desligado,
+  escuro,
+  estilo,
+  testID,
+}: Props) {
+  const online = useLocal((s) => s.online);
+  const [ocupado, setOcupado] = useState(false);
+  const { ativo, aviso } = estadoBotao({ online, ocupado, desligado });
+
+  const tocar = async () => {
+    if (!ativo) return;
+    setOcupado(true);
+    try {
+      await onPress();
+    } finally {
+      setOcupado(false);
+    }
+  };
+
+  const v = variantes[variante];
+  const corTexto = variante === "contorno" && escuro ? cor.branco : v.texto;
+  return (
+    <View style={estilo}>
+      <Pressable
+        testID={testID}
+        accessibilityRole="button"
+        accessibilityState={{ disabled: !ativo, busy: ocupado }}
+        disabled={!ativo}
+        onPress={tocar}
+        style={({ pressed }) => [
+          s.base,
+          v.caixa,
+          variante === "contorno" && { borderColor: corTexto },
+          !ativo && s.desligado,
+          pressed && s.apertado,
+        ]}
+      >
+        {ocupado ? (
+          <ActivityIndicator color={corTexto} />
+        ) : (
+          <Text
+            style={[
+              s.titulo,
+              { color: corTexto },
+              variante === "chofer" && s.tituloChofer,
+            ]}
+          >
+            {titulo}
+          </Text>
+        )}
+      </Pressable>
+      {aviso && (
+        <Text style={[s.aviso, escuro && { color: cor.noiteTexto2 }]}>
+          {aviso}
+        </Text>
+      )}
+    </View>
+  );
+}
+
+const variantes: Record<VarianteBotao, { caixa: ViewStyle; texto: string }> = {
+  primario: { caixa: { backgroundColor: cor.azul }, texto: cor.branco },
+  chofer: {
+    caixa: { backgroundColor: cor.amarelo, height: 62, borderRadius: 24 },
+    texto: cor.preto,
+  },
+  secundario: { caixa: { backgroundColor: cor.cinza100 }, texto: cor.preto },
+  contorno: { caixa: { borderWidth: 2 }, texto: cor.preto },
+  texto: { caixa: { height: 48 }, texto: cor.azul },
+  perigo: { caixa: { height: 48 }, texto: cor.vermelho },
+};
+
+const s = StyleSheet.create({
+  base: {
+    height: 56,
+    borderRadius: raio.md,
+    paddingHorizontal: 20,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  titulo: { fontSize: 19, fontWeight: "700" },
+  tituloChofer: { fontSize: 21 },
+  desligado: { opacity: 0.38 },
+  apertado: { opacity: 0.8 },
+  aviso: {
+    marginTop: 8,
+    fontSize: 14,
+    fontWeight: "500",
+    color: cor.cinza500,
+    textAlign: "center",
+  },
+});
