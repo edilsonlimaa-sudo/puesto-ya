@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "puestoya",
-    "slug": "puestoya",
+    "slug": "puesto-ya",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -11,6 +11,7 @@
       "icon": "./assets/expo.icon"
     },
     "android": {
+      "package": "com.puestoya.app",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -45,6 +46,12 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "c7eb43ec-a2bd-4a72-815c-b05765d849de"
+      }
+    },
+    "owner": "edilsonlm217"
   }
 }
