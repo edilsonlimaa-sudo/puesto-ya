@@ -15,6 +15,8 @@ import { ErroSuspenso, interpretar } from "./resposta";
 import { supabase } from "./supabase";
 import type {
   AcaoApartado,
+  ApartadoChofer,
+  ApartadoPassageiro,
   ConfigApp,
   EstadoAtual,
   EventoCliente,
@@ -22,6 +24,7 @@ import type {
   MotivoReport,
   OperacaoRodar,
   Papel,
+  PedidoPassageiro,
   PontaRodando,
   RespostaRodar,
   Resposta,
@@ -168,7 +171,7 @@ export const rpc = {
     origem: "lista" | "proximo";
     pedidoAnterior?: string;
   }) =>
-    chamar<{ pedido_id: string }>("apartar", {
+    chamar<{ pedido: PedidoPassageiro }>("apartar", {
       p_busca: a.busca,
       p_chofer: a.chofer,
       p_cuantos: a.cuantos,
@@ -177,10 +180,16 @@ export const rpc = {
     }),
   /** PY-104 */
   cancelarPedido: (pedido: string) =>
-    chamar<Vazio>("cancelar_pedido", { p_pedido: pedido }),
+    chamar<{ pedido: PedidoPassageiro }>("cancelar_pedido", {
+      p_pedido: pedido,
+    }),
   /** PY-107 */
   acaoApartado: (apartado: string, a: AcaoApartado) =>
-    chamar<Vazio>("acao_apartado", {
+    chamar<{
+      apartado: ApartadoPassageiro | ApartadoChofer;
+      /** só nas ações do chofer */
+      sessao?: SessaoEstado;
+    }>("acao_apartado", {
       p_apartado: apartado,
       p_acao: a.acao,
       p_motivo: "motivo" in a ? a.motivo : null,
@@ -236,7 +245,8 @@ export const rpc = {
     }),
   /** PY-103 */
   responderPedido: (pedido: string, resposta: "si" | "no") =>
-    chamar<Vazio>("responder_pedido", {
+    // Sí: o apartado (com o nome da passageira); No: vazio
+    chamar<{ apartado?: ApartadoChofer }>("responder_pedido", {
       p_pedido: pedido,
       p_resposta: resposta,
     }),
@@ -244,9 +254,14 @@ export const rpc = {
   recibo: (a: {
     tipo: "pedido" | "chegada";
     id: string;
-    canal: "realtime" | "push" | "resposta";
+    /** O toque na resposta já vale como recibo: não chame `recibo` com ele. */
+    canal: "realtime" | "push";
   }) =>
-    chamar<{ expira_em?: string; tolerancia_fim?: string }>("recibo", {
+    chamar<{
+      estado: string;
+      expira_em?: string;
+      tolerancia_fim?: string;
+    }>("recibo", {
       p_tipo: a.tipo,
       p_id: a.id,
       p_canal: a.canal,

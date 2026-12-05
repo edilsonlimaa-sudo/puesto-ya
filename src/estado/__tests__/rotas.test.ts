@@ -99,32 +99,53 @@ describe("rotaPara (spec §1.4)", () => {
   });
 
   it("5. passageiro com pedido aberto → P4; com apartado ativo → P5", () => {
+    // a forma real do estado_atual (PY-108)
     const pedido = {
       id: "p",
+      busca_id: "b",
       estado: "entregue" as const,
       cuantos: 1,
       distancia_m: 400,
-      expira_em: "x",
+      origem: "lista" as const,
+      criado_em: "x",
       seq: 1,
+      chofer: {
+        id: "c",
+        nome: "José",
+        modelo: "Corsa",
+        cor: "gris",
+        ponta_origem: "Centro",
+        ponta_destino: "Tipuro",
+      },
     };
     expect(rotaPara(base({ estado: estado({ pedido }) })).rota).toBe(
       "/preguntando",
     );
     const apartado = {
       id: "a",
+      pedido_id: "p",
+      busca_id: "b",
       estado: "ativo" as const,
       resultado: null,
       puestos: 1,
-      chofer: {
-        nome: "José",
-        carro: { modelo: "Corsa", cor: "gris", placa: "AB123CD", puestos: 4 },
-        letreiro: "x",
-      },
+      esquina_nome: null,
+      referencia: null,
       distancia_m: 600,
       tolerancia_fim: null,
       ultima_queda_em: null,
       ultimo_ping_em: null,
+      aceito_em: "x",
+      fechado_em: null,
       seq: 1,
+      carro: {
+        chofer_id: "c",
+        nome_chofer: "José",
+        modelo: "Corsa",
+        cor: "gris",
+        placa: "AB123CD",
+        ponta_origem: "Centro",
+        ponta_destino: "Tipuro",
+      },
     };
     expect(rotaPara(base({ estado: estado({ apartado }) })).rota).toBe(
       "/apartado",

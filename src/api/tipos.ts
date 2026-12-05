@@ -103,20 +103,53 @@ export type EstadoPedido =
   | "chofer_saiu"
   | "cancelado";
 
-/** Pedido aberto, do lado de quem pergunta ou de quem responde (forma final no PY-108). */
-export interface PedidoEstado {
+/** O carro e o chofer, para o passageiro depois do Sí (B1, P5; interno.dados_do_carro). */
+export interface CarroDoChofer {
+  chofer_id: string;
+  nome_chofer: string | null;
+  modelo: string | null;
+  cor: string | null;
+  placa: string | null;
+  ponta_origem: string;
+  ponta_destino: string;
+}
+
+/** Pedido do lado da passageira (P4; interno.pedido_json). */
+export interface PedidoPassageiro {
+  id: string;
+  busca_id: string;
+  estado: EstadoPedido;
+  cuantos: number;
+  distancia_m: number;
+  origem: "lista" | "proximo";
+  criado_em: string;
+  seq: number;
+  chofer: {
+    id: string;
+    nome: string | null;
+    modelo: string | null;
+    cor: string | null;
+    ponta_origem: string;
+    ponta_destino: string;
+  };
+}
+
+/** Pedido do lado do chofer (CH2; o mesmo do A2, sem o nome da passageira, D-019). */
+export interface PedidoChofer {
   id: string;
   estado: EstadoPedido;
   cuantos: number;
   distancia_m: number;
+  esquina_nome: string | null;
+  referencia: string | null;
   expira_em: string;
+  recibo_em: string | null;
+  repostado: boolean;
   seq: number;
-  /** Passageiro: quem está sendo perguntado. */
-  chofer?: { nome: string; carro: Carro };
-  /** Chofer: o que a CH2 mostra. */
-  esquina_nome?: string | null;
-  referencia?: string | null;
 }
+
+/** Pedido aberto: a forma depende do papel. */
+export type PedidoEstado = PedidoPassageiro | PedidoChofer;
 
 export type EstadoApartado =
   | "ativo"
@@ -137,28 +170,34 @@ export type ResultadoApartado =
   | "chofer_parou"
   | "vencido";
 
-/** Apartado ativo do passageiro (P5; forma final no PY-108). */
+/** Apartado da passageira (P5; interno.apartado_para_passageiro). */
 export interface ApartadoPassageiro {
   id: string;
+  pedido_id: string;
+  busca_id: string;
   estado: EstadoApartado;
   resultado: ResultadoApartado | null;
   puestos: number;
-  chofer: { nome: string; carro: Carro; letreiro: string };
+  esquina_nome: string | null;
+  referencia: string | null;
   distancia_m: number | null;
   tolerancia_fim: string | null;
   ultima_queda_em: string | null;
   ultimo_ping_em: string | null;
+  aceito_em: string;
+  fechado_em: string | null;
   seq: number;
+  carro: CarroDoChofer;
 }
 
-/** Apartado ativo visto pelo chofer (CH3; forma final no PY-108). */
+/** Apartado visto pelo chofer (CH3; interno.apartado_para_chofer). Nome só depois do Sí. */
 export interface ApartadoChofer {
   id: string;
-  estado: EstadoApartado;
-  puestos: number;
-  nome: string;
+  nome: string | null;
   esquina_nome: string | null;
   referencia: string | null;
+  puestos: number;
+  estado: EstadoApartado;
   distancia_m: number | null;
   tolerancia_fim: string | null;
   seq: number;
@@ -171,12 +210,15 @@ export interface BuscaEstado {
   referencia: string | null;
 }
 
+/** C6 › Reportar un viaje de hoy: apartados das últimas 24 h. */
 export interface Viagem {
   apartado_id: string;
-  quando: string;
-  /** Passageiro: nome e carro do chofer; chofer: nome do passageiro. */
-  nome: string;
-  carro?: Carro;
+  aceito_em: string;
+  fechado_em: string | null;
+  resultado: ResultadoApartado | null;
+  esquina_nome: string | null;
+  /** Passageira: o nome do chofer; chofer: o da passageira. */
+  nome: string | null;
 }
 
 export interface EstadoAtual {
@@ -291,7 +333,13 @@ export interface RespostaPing {
   livres: number;
   /** Leitura fora de ordem ou a < 3 s da anterior: nada mudou. */
   ignorado?: boolean;
-  distancias: { apartado_id: string; distancia_m: number }[];
+  /** Apartados ativos da sessão, para a notificação fixa ("[Se montó María]", arq §7.5). */
+  distancias: {
+    apartado_id: string;
+    nome: string | null;
+    distancia_m: number | null;
+    estado: EstadoApartado;
+  }[];
 }
 
 export type OperacaoRodar =
