@@ -301,3 +301,15 @@ export type OperacaoRodar =
       };
     }
   | { op: "sigues"; dados: Record<string, never> };
+
+// ── Edge pedir-codigo (arq §8.2, PY-047) ──────────────────────────────────
+// Sem JWT. Erro de negócio volta com status 200; 5xx → "Algo falló de nuestro lado".
+export type PedidoCodigo = {
+  telefone: string; // E.164 (normalizarTelefone)
+  instalacao_id: string; // Application.getAndroidId()
+  canal?: "sms" | "whatsapp"; // reenvio da C2 pelo outro canal
+};
+
+export type RespostaPedirCodigo =
+  | { ok: true; canal: "sms" | "whatsapp" }
+  | { ok: false; erro: "numero_invalido" | "limite" | "teto" | "servidor" };

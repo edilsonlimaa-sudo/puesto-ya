@@ -5,8 +5,8 @@ Só para a máquina de desenvolvimento. Nada daqui vale em `dev` ou `prod`.
 ## Subir
 
 1. `docker ps`: pare o Supabase local de outro projeto (um por vez).
-2. `npx supabase start` e `npx supabase db reset` (migrações + `seed.sql`).
-3. `npm run env:local` grava o `.env.local` do app com o IP da rede.
+2. `npm run env:local` **antes do primeiro start**: grava o `supabase/.env` (`AMBIENTE=local` e o segredo do Send SMS Hook, gerado uma vez) e o `.env.local` do app com o IP da rede. Se o Supabase ainda não subiu, ele grava o primeiro e avisa; rode de novo depois do start.
+3. `npx supabase start` e `npx supabase db reset` (migrações + `seed.sql`).
 4. `npm run verificar` antes de commitar.
 
 ## Contas de teste (`config.jsonc` → `auth.sms.test_otp`)
@@ -22,6 +22,20 @@ Entram sem SMS, com o código fixo **`123302`** (o mesmo para todas). Já vêm c
 | +58 414 000 0022 | passageiro | Ana | — |
 | +58 414 000 0023 | passageiro | Pedro | — |
 
-Os números `+58 414 000 0001` e `0002` ficam reservados para o revisor da Play (arq §8.3).
+`+58 414 000 0001` (passageiro) e `+58 414 000 0002` (chofer) são do revisor da Play (arq §8.3, PY-048): mesmo código fixo, contas sem cadastro (passam pela C3).
+
+## Código por SMS no modo local (PY-047/048)
+
+Número comum: a C1 chama a Edge `pedir-codigo` (limites do `otp_envios`), a Auth gera o código e chama a Edge `hook-sms`, que **não fala com a Twilio**: escreve o código no log.
+
+```
+docker logs supabase_edge_runtime_puestoya 2>&1 | grep "[LOCAL]"
+```
+
+- Os limites valem: 3 códigos por hora por número, 5 em 24 h por aparelho, teto `sms_teto_hora` (o alerta ao fundador também vai para o log).
+- Para zerar os limites: `delete from public.otp_envios;` no Studio.
+- Os números de teste acima **não chamam o hook** (confirmado no local).
+- Validade do código: o local fica com 6000 s (a CLI ignora `auth.sms.otp_expiry`); em dev/prod vale o `otp_expiry: 600` do `config.jsonc`.
+- O provedor `twilio` do `config.jsonc` está ligado com valores de mentira só para a CLI não desligar o login por telefone; com o hook ligado, a Auth nunca o usa.
 
 Esquinas de Maturín: entram pela importação OSM (PY-031, `ferramentas/osm`, Docker).

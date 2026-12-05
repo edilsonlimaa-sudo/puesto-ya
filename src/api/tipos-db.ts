@@ -126,6 +126,34 @@ export type Database = {
         };
         Relationships: [];
       };
+      otp_envios: {
+        Row: {
+          canal: string;
+          criado_em: string;
+          estado: string;
+          id: number;
+          instalacao_id: string;
+          telefone: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          canal: string;
+          criado_em?: string;
+          estado: string;
+          id?: never;
+          instalacao_id: string;
+          telefone: string;
+        };
+        Update: {
+          canal?: string;
+          criado_em?: string;
+          estado?: string;
+          id?: never;
+          instalacao_id?: string;
+          telefone?: string;
+        };
+        Relationships: [];
+      };
       parametros: {
         Row: {
           chave: string;
@@ -271,6 +299,11 @@ export type Database = {
     Functions: {
       config_app: { Args: Record<PropertyKey, never>; Returns: Json };
       estado_atual: { Args: { p_com_viagens?: boolean }; Returns: Json };
+      otp_consumir: { Args: { p_telefone: string }; Returns: Json };
+      otp_liberar: {
+        Args: { p_canal?: string; p_instalacao_id: string; p_telefone: string };
+        Returns: Json;
+      };
       registrar_eventos: { Args: { p_lote: Json }; Returns: Json };
       registrar_push_token: {
         Args: { p_instalacao_id: string; p_token: string };

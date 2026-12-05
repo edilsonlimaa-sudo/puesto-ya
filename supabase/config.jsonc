@@ -230,7 +230,7 @@
       // Number of emails that can be sent per hour. Requires auth.email.smtp to be enabled.
       "email_sent": 2,
       // Number of SMS messages that can be sent per hour. Requires auth.sms to be enabled.
-      "sms_sent": 30,
+      "sms_sent": 300,
       // Number of anonymous sign-ins that can be made per hour per IP address. Requires enable_anonymous_sign_ins = true.
       "anonymous_users": 30,
       // Number of sessions that can be refreshed in a 5 minute interval per IP address.
@@ -310,10 +310,15 @@
       // Template for sending OTP to users
       "template": "Your code is {{ .Code }}",
       // Controls the minimum amount of time that must pass before sending another sms otp.
-      "max_frequency": "5s",
+      // Arq §8.2: ≤ 25 s, para o reenvio da C2 aos 30 s; o limite de verdade é o otp_envios.
+      "max_frequency": "25s",
+      // C2: o código vence em 10 min (arq §8.2).
+      "otp_expiry": 600,
 
       // Contas de teste do modo local (ver supabase/LOCAL.md). Chave sem o "+".
       "test_otp": {
+        "584140000001": "123302",
+        "584140000002": "123302",
         "584140000011": "123302",
         "584140000012": "123302",
         "584140000013": "123302",
@@ -323,12 +328,15 @@
       },
 
       // Configure one of the supported SMS providers: `twilio`, `twilio_verify`, `messagebird`, `textlocal`, `vonage`.
+      // Ligado só para a CLI não desligar o login por telefone ("no SMS provider"): com o
+      // send_sms hook ligado, a Auth nunca chama este provedor. Valores de mentira, sem segredo.
+      // A Twilio de verdade é chamada pela Edge hook-sms (fora do modo local).
       "twilio": {
-        "enabled": false,
-        "account_sid": "",
-        "message_service_sid": "",
+        "enabled": true,
+        "account_sid": "AC_local_nao_usado",
+        "message_service_sid": "MG_local_nao_usado",
         // DO NOT commit your Twilio auth token to git. Use environment variable substitution instead:
-        "auth_token": "env(SUPABASE_AUTH_SMS_TWILIO_AUTH_TOKEN)"
+        "auth_token": "local_nao_usado"
       }
     },
 
@@ -339,6 +347,17 @@
     //   // Force log out if the user has been inactive longer than the specified duration.
     //   "inactivity_timeout": "8h"
     // },
+
+    // Send SMS Hook (arq §8.2, PY-048): a Auth entrega o código à Edge hook-sms, que confere
+    // a liberação da pedir-codigo. Os números de test_otp não passam por aqui.
+    // Segredo em supabase/.env (fora do git), gerado por `npm run env:local`.
+    "hook": {
+      "send_sms": {
+        "enabled": true,
+        "uri": "http://host.docker.internal:54321/functions/v1/hook-sms",
+        "secrets": "env(SEND_SMS_HOOK_SECRETS)"
+      }
+    },
 
     // This hook runs before a new user is created and allows developers to reject the request based on the incoming user object.
     // "hook": {
@@ -465,9 +484,18 @@
     // The Deno major version to use.
     "deno_version": 2,
 
-    // "secrets": {
-    //   "secret_key": "env(SECRET_VALUE)"
-    // },
+    // Valores em supabase/.env (fora do git). AMBIENTE sem padrão (D-064): sem ele a Edge não sobe.
+    "secrets": {
+      "AMBIENTE": "env(AMBIENTE)",
+      "SEND_SMS_HOOK_SECRETS": "env(SEND_SMS_HOOK_SECRETS)"
+    },
+  },
+
+  // Edges chamadas sem JWT: pedir-codigo (a pessoa ainda não tem conta) e
+  // hook-sms (a Auth assina com standardwebhooks; a Edge confere).
+  "functions": {
+    "pedir-codigo": { "verify_jwt": false },
+    "hook-sms": { "verify_jwt": false }
   },
 
   "analytics": {

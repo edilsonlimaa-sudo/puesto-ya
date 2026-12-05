@@ -22,10 +22,14 @@ function urlLocal(url: string | undefined): boolean {
  * - `AMBIENTE` ausente ou estranho → erro (o modo local nunca liga sozinho);
  * - `AMBIENTE=local` com `SUPABASE_URL` da nuvem → erro (o modo local nunca liga na nuvem).
  */
-export function lerAmbienteEdge(get: (chave: string) => string | undefined): AmbienteEdge {
+export function lerAmbienteEdge(
+  get: (chave: string) => string | undefined,
+): AmbienteEdge {
   const valor = get("AMBIENTE");
   if (!valor || !VALIDOS.includes(valor)) {
-    throw new Error(`AMBIENTE inválido na Edge: ${JSON.stringify(valor)} (use local | dev | prod).`);
+    throw new Error(
+      `AMBIENTE inválido na Edge: ${JSON.stringify(valor)} (use local | dev | prod).`,
+    );
   }
   if (valor === "local" && !urlLocal(get("SUPABASE_URL"))) {
     throw new Error("AMBIENTE=local, mas SUPABASE_URL não é local: recusado.");

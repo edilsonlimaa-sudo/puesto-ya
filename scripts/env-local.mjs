@@ -1,9 +1,11 @@
-// Gera o .env.local do modo local (D-064, PY-300) a partir do `supabase status`.
+// Gera o .env.local do modo local (D-064, PY-300) a partir do `supabase status`
+// e o supabase/.env das Edges (AMBIENTE=local e o segredo do Send SMS Hook).
 // O celular (Expo Go ou dev build) precisa do IP da rede; a web também funciona com ele.
 // Uso: npm run env:local            → escolhe o IP da rede sozinho
 //      npm run env:local -- 10.0.2.2 → força um host (ex.: emulador)
 import { execSync } from "node:child_process";
-import { writeFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { networkInterfaces } from "node:os";
 
 function ipDaRede() {
@@ -19,6 +21,32 @@ function ipDaRede() {
   );
 }
 
+// ── supabase/.env (Edges e hook da Auth) ─────────────────────────────────────
+// O segredo do hook é gerado uma vez e mantido: trocar exige reiniciar o Supabase.
+// Vem antes do `supabase status`: precisa existir ANTES do `supabase start` (o config.jsonc lê env(...)).
+const ARQ_SUPABASE = "supabase/.env";
+const atual = existsSync(ARQ_SUPABASE)
+  ? readFileSync(ARQ_SUPABASE, "utf8")
+  : "";
+const segredo =
+  atual.match(/^SEND_SMS_HOOK_SECRETS=(.+)$/m)?.[1] ??
+  `v1,whsec_${randomBytes(32).toString("base64")}`;
+writeFileSync(
+  ARQ_SUPABASE,
+  [
+    "# Gerado por `npm run env:local`. Fora do git. Só para o Supabase local.",
+    "AMBIENTE=local",
+    `SEND_SMS_HOOK_SECRETS=${segredo}`,
+    "",
+  ].join("\n"),
+);
+console.log(
+  atual.includes("SEND_SMS_HOOK_SECRETS")
+    ? "✔ supabase/.env mantido."
+    : "✔ supabase/.env criado. Reinicie o Supabase (stop/start) para a Auth e as Edges lerem.",
+);
+
+// ── .env.local do app ──────────────────────────────────────────────────────
 let status;
 try {
   status = execSync("npx supabase status -o env", {
