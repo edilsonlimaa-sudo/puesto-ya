@@ -12,7 +12,9 @@ INSERT INTO permitidas (funcao, papel) VALUES
   ('public.config_app', 'authenticated'),
   ('public.salvar_perfil', 'authenticated'),
   ('public.salvar_carro', 'authenticated'),
-  ('public.registrar_push_token', 'authenticated');
+  ('public.registrar_push_token', 'authenticated'),
+  -- PY-045
+  ('public.estado_atual', 'authenticated');
 
 -- Funções nossas: esquemas do app, sem as que pertencem a extensões (pgTAP, etc.)
 CREATE TEMP VIEW nossas AS
