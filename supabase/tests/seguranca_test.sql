@@ -31,7 +31,9 @@ INSERT INTO permitidas (funcao, papel) VALUES
   ('public.esquina_mais_proxima', 'authenticated'),
   ('public.criar_busca', 'authenticated'),
   -- PY-085
-  ('public.vienen_hacia_ti', 'authenticated');
+  ('public.vienen_hacia_ti', 'authenticated'),
+  -- PY-102
+  ('public.apartar', 'authenticated');
 
 -- Funções nossas: esquemas do app, sem as que pertencem a extensões (pgTAP, etc.)
 CREATE TEMP VIEW nossas AS
