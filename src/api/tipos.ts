@@ -163,6 +163,7 @@ export type ResultadoApartado =
   | "subiu_passageiro"
   | "nao_estava"
   | "cancelado"
+  | "nao_chegou" // v1: só o toque; a view do Studio classifica (D-060)
   | "nao_chegou_valido"
   | "nao_chegou_invalido"
   | "sem_aproximacao"
@@ -198,6 +199,9 @@ export interface ApartadoChofer {
   referencia: string | null;
   puestos: number;
   estado: EstadoApartado;
+  resultado: ResultadoApartado | null;
+  /** Resposta ao A10 ("¿Se montó María?"). */
+  resposta_vencido: "si" | "no" | null;
   distancia_m: number | null;
   tolerancia_fim: string | null;
   seq: number;
@@ -308,7 +312,7 @@ export type AcaoApartado =
   | { acao: "ja_subi" }
   | {
       acao: "cancelar";
-      motivo: "nao_preciso" | "nao_chegou" | "sem_aproximacao";
+      motivo: "nao_preciso" | "nao_chegou"; // sem_aproximacao é v1.1 (D-060)
     }
   | { acao: "subiu" }
   | { acao: "nao_estava" }
