@@ -8,8 +8,10 @@ import { iniciarRenovacaoNaFrente } from "@/api/supabase";
 import { SeloLocal } from "@/componentes/SeloLocal";
 import { ambienteAtual } from "@/config/ambiente";
 import { iniciarEnvioEventos } from "@/servicos/eventos";
+import { carregarSimulacao } from "@/servicos/localizacao";
 
 const AMBIENTE = ambienteAtual();
+if (AMBIENTE === "local") void carregarSimulacao();
 
 export default function RootLayout() {
   useEffect(() => {

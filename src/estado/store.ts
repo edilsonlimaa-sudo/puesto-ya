@@ -2,6 +2,8 @@
 // Cresce com as trilhas: aviso mais novo por entidade, Deshacer pendente, pedido em exibição.
 import { create } from "zustand";
 
+import type { Simulacao } from "@/servicos/simulacao";
+
 import type { Canal } from "./login";
 
 /** O que a C1 passa para a C2. Só em memória: app fechado na C2 volta à C1. */
@@ -18,16 +20,21 @@ interface EstadoLocal {
   /** null enquanto o NetInfo não respondeu */
   online: boolean | null;
   pedidoCodigo: PedidoCodigoLocal | null;
+  /** Posição simulada do chofer (PY-304, só AMBIENTE=local). Persistida por localizacao.ts. */
+  simulacao: Simulacao | null;
   definirDiferencaRelogio: (ms: number) => void;
   definirOnline: (online: boolean) => void;
   definirPedidoCodigo: (p: PedidoCodigoLocal | null) => void;
+  definirSimulacao: (s: Simulacao | null) => void;
 }
 
 export const useLocal = create<EstadoLocal>()((set) => ({
   diferencaRelogioMs: 0,
   online: null,
   pedidoCodigo: null,
+  simulacao: null,
   definirDiferencaRelogio: (diferencaRelogioMs) => set({ diferencaRelogioMs }),
   definirOnline: (online) => set({ online }),
   definirPedidoCodigo: (pedidoCodigo) => set({ pedidoCodigo }),
+  definirSimulacao: (simulacao) => set({ simulacao }),
 }));
