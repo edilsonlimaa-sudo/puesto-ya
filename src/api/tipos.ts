@@ -374,3 +374,36 @@ export type PedidoCodigo = {
 export type RespostaPedirCodigo =
   | { ok: true; canal: "sms" | "whatsapp" }
   | { ok: false; erro: "numero_invalido" | "limite" | "teto" | "servidor" };
+
+// ── Avisos e Realtime (arq §6.1; spec §3) ────────────────────────────────────
+/** A2–A11 do chofer, B1–B10 do passageiro. O A1 é local (notificação fixa). */
+export type TipoAviso =
+  | `A${2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11}`
+  | `B${1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10}`;
+
+/** O mesmo envelope chega pelo Realtime (evento `aviso`) e pelo push (`data.aviso`, em string). */
+export interface EnvelopeAviso {
+  aviso_id: string;
+  tipo: TipoAviso;
+  /** pedido, apartado ou sessão: a notificação usa como `identifier` */
+  entidade_id: string;
+  /** cresce a cada transição da entidade: o maior é o mais novo */
+  seq: number;
+  vence_em: string;
+  enviado_em: string;
+  /** só dados; o texto é do app (o servidor nunca manda frase) */
+  dados: Record<string, unknown>;
+}
+
+export type CanalAviso = "realtime" | "push";
+
+/** Evento `posicao` do canal (PY-109), a cada ping do chofer com apartado ativo. */
+export interface PosicaoApartado {
+  apartado_id: string;
+  lat: number;
+  lng: number;
+  distancia_m: number;
+  estado: EstadoApartado;
+  seq: number;
+  ultimo_ping_em: string;
+}

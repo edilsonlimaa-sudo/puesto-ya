@@ -1,5 +1,6 @@
 // Estado local pequeno (arq §9.3). O estado do servidor fica no TanStack Query.
-// Cresce com as trilhas: aviso mais novo por entidade, Deshacer pendente, pedido em exibição.
+// Cresce com as trilhas: Deshacer pendente, pedido em exibição. Avisos: servicos/caixaAvisos.ts;
+// posição do chofer: servicos/realtime.ts.
 import { create } from "zustand";
 
 import type { Simulacao } from "@/servicos/simulacao";

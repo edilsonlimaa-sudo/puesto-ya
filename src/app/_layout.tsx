@@ -9,6 +9,7 @@ import { SeloLocal } from "@/componentes/SeloLocal";
 import { ambienteAtual } from "@/config/ambiente";
 import { iniciarEnvioEventos } from "@/servicos/eventos";
 import { carregarSimulacao } from "@/servicos/localizacao";
+import { iniciarRealtime } from "@/servicos/realtime";
 
 const AMBIENTE = ambienteAtual();
 if (AMBIENTE === "local") void carregarSimulacao();
@@ -18,7 +19,9 @@ export default function RootLayout() {
     const desligarConsultas = configurarConsultas();
     const desligarRenovacao = iniciarRenovacaoNaFrente();
     const desligarEventos = iniciarEnvioEventos();
+    const desligarRealtime = iniciarRealtime();
     return () => {
+      desligarRealtime();
       desligarEventos();
       desligarConsultas();
       desligarRenovacao();
