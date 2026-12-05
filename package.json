@@ -4,7 +4,12 @@
   "main": "expo-router/entry",
   "dependencies": {
     "@expo/ui": "~58.1.0",
+    "@react-native-async-storage/async-storage": "2.2.0",
+    "@react-native-community/netinfo": "12.0.1",
+    "@supabase/supabase-js": "^2.120.0",
+    "@tanstack/react-query": "^5.108.5",
     "expo": "~58.1.1",
+    "expo-application": "~58.1.2",
     "expo-constants": "~58.0.16",
     "expo-device": "~58.0.5",
     "expo-font": "~58.0.12",
@@ -24,8 +29,10 @@
     "react-native-reanimated": "4.7.1",
     "react-native-safe-area-context": "~5.11.1",
     "react-native-screens": "~4.30.1",
+    "react-native-url-polyfill": "^4.0.0",
     "react-native-web": "~0.21.4",
-    "react-native-worklets": "0.13.0"
+    "react-native-worklets": "0.13.0",
+    "zustand": "^5.1.0"
   },
   "devDependencies": {
     "@types/jest": "^30.0.0",
@@ -51,7 +58,8 @@
     "db:test": "node scripts/supabase-rodando.mjs && supabase test db",
     "verificar": "npm run typecheck && npm run lint && npm test && npm run db:test",
     "prepare": "git config core.hooksPath .githooks",
-    "env:local": "node scripts/env-local.mjs"
+    "env:local": "node scripts/env-local.mjs",
+    "db:tipos": "supabase gen types --schema public > src/api/tipos-db.ts && prettier --write src/api/tipos-db.ts"
   },
   "private": true,
   "jest": {
