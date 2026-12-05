@@ -51,6 +51,7 @@ supabase/functions/.env
 google-services.json
 *conta-servico*.json
 *service-account*.json
+*firebase-adminsdk*.json
 *.keystore
 credentials.json
 .claude/settings.local.json
