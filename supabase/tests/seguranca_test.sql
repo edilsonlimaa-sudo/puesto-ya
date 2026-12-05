@@ -42,7 +42,9 @@ INSERT INTO permitidas (funcao, papel) VALUES
   -- PY-107
   ('public.acao_apartado', 'authenticated'),
   -- PY-200
-  ('public.reportar', 'authenticated');
+  ('public.reportar', 'authenticated'),
+  -- PY-205
+  ('public.apagar_conta', 'authenticated');
 
 -- Funções nossas: esquemas do app, sem as que pertencem a extensões (pgTAP, etc.)
 CREATE TEMP VIEW nossas AS
