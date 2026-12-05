@@ -66,7 +66,8 @@
     "verificar": "npm run typecheck && npm run lint && npm test && npm run db:test",
     "prepare": "git config core.hooksPath .githooks",
     "env:local": "node scripts/env-local.mjs",
-    "db:tipos": "supabase gen types --schema public > src/api/tipos-db.ts && prettier --write src/api/tipos-db.ts"
+    "db:tipos": "supabase gen types --schema public > src/api/tipos-db.ts && prettier --write src/api/tipos-db.ts",
+    "simulador": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON ferramentas/simulador/simulador.ts"
   },
   "private": true,
   "jest": {

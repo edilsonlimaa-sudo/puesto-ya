@@ -1,5 +1,8 @@
 -- PY-064 · sugerir_pontas e rodando_ahora (fumaça)
 BEGIN;
+-- O banco local é compartilhado (simulador, trilhas): o teste começa sem sessões
+-- (o ROLLBACK do fim devolve tudo).
+DELETE FROM public.sessoes_rodar;
 SELECT plan(13);
 
 INSERT INTO auth.users (id, phone, aud, role) VALUES

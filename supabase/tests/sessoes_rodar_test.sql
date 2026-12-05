@@ -1,6 +1,9 @@
 -- PY-060 · sessoes_rodar e posicoes_chofer: invariante de assentos, uma sessão
 -- rodando por chofer, posição apagada com a sessão, salvar_carro recusa rodando.
 BEGIN;
+-- O banco local é compartilhado (simulador, trilhas): o teste começa sem sessões
+-- (o ROLLBACK do fim devolve tudo).
+DELETE FROM public.sessoes_rodar;
 SELECT plan(9);
 
 INSERT INTO auth.users (id, phone, aud, role) VALUES
