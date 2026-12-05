@@ -23,11 +23,8 @@ const PROIBIDAS: [RegExp, string][] = [
 
 // Frases da spec que usam uma palavra vigiada fora do sentido proibido.
 // Cada uma precisa de justificativa; a lista só cresce com decisão do fundador.
-const EXCECOES: string[] = [
-  // spec C1, teto global de SMS (D-055): fala da espera para pedir código, não de chegada.
-  // Conflito com a arq §9.7 levado ao fundador em 2026-12-05.
-  "Estamos recibiendo muchas solicitudes. Intenta otra vez en unos minutos.",
-];
+// Vazia desde a D-066 (a C1 trocou "en unos minutos" por "más tarde").
+const EXCECOES: string[] = [];
 
 function arquivos(dir: string): string[] {
   let st;

@@ -21,7 +21,7 @@ export const c1 = {
   incompleto: "Ese número no está completo. Revisa.",
   prefixoInvalido: "Ese número no parece venezolano. Revisa.",
   limite: "Pediste muchos códigos. Intenta otra vez en una hora.",
-  teto: "Estamos recibiendo muchas solicitudes. Intenta otra vez en unos minutos.",
+  teto: "Estamos recibiendo muchas solicitudes. Intenta otra vez más tarde.",
 };
 
 export const c2 = {
