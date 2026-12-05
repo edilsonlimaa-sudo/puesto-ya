@@ -23,6 +23,7 @@ import type {
   OperacaoRodar,
   Papel,
   PontaRodando,
+  RespostaRodar,
   Resposta,
   RespostaPing,
   SessaoEstado,
@@ -225,10 +226,14 @@ export const rpc = {
     }),
   /** PY-063 */
   atualizarRodar: (o: OperacaoRodar) =>
-    chamar<Vazio>("atualizar_rodar", { p_op: o.op, p_dados: o.dados }),
+    chamar<RespostaRodar>("atualizar_rodar", { p_op: o.op, p_dados: o.dados }),
   /** PY-063 */
-  deixarDeRodar: (confirmado: boolean) =>
-    chamar<Vazio>("deixar_de_rodar", { p_confirmado: confirmado }),
+  /** `motivoSigues`: só no [Dejar de rodar] do A9 (evento sigues_rodando). */
+  deixarDeRodar: (confirmado: boolean, motivoSigues?: "silencios" | "parado") =>
+    chamar<RespostaRodar>("deixar_de_rodar", {
+      p_confirmado: confirmado,
+      p_motivo_sigues: motivoSigues ?? null,
+    }),
   /** PY-103 */
   responderPedido: (pedido: string, resposta: "si" | "no") =>
     chamar<Vazio>("responder_pedido", {
