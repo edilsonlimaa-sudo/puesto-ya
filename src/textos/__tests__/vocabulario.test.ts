@@ -1,0 +1,74 @@
+// Teste de vocabulário (arq §9.7, §12.2; spec R1, R2, R5, R6, R10).
+// Varre os textos do app, as frases da voz, a web pública e a ficha da loja.
+// Comentários de código não contam: só o que pode chegar a uma tela.
+import { readdirSync, readFileSync, statSync } from "fs";
+import { join, relative } from "path";
+
+const RAIZ = join(__dirname, "..", "..", "..");
+
+const ALVOS = ["src/textos", "web", "loja"]; // os que ainda não existem são pulados
+
+const PROIBIDAS: [RegExp, string][] = [
+  [/\brutas?\b/i, "R1: o app não conhece rotas"],
+  [/\bconductor(es)?\b/i, 'R5: usar "chofer"'],
+  [/\bflota\b/i, "R5"],
+  [/\bafiliados?\b/i, "R5"],
+  [/servicio de transporte/i, "R5"],
+  [/te recogemos/i, "R5"],
+  [/llega en/i, "R2/R5: sem tempo de chegada"],
+  [/\bParar\b/, 'R6: o botão é "Dejar de rodar"'],
+  [/\bminutos?\b/i, "R2: só distância, nunca minutos"],
+  [/\bmaturín\b|\bmaturin\b/i, "R10: nenhum texto diz a cidade"],
+];
+
+// Frases da spec que usam uma palavra vigiada fora do sentido proibido.
+// Cada uma precisa de justificativa; a lista só cresce com decisão do fundador.
+const EXCECOES: string[] = [
+  // spec C1, teto global de SMS (D-055): fala da espera para pedir código, não de chegada.
+  // Conflito com a arq §9.7 levado ao fundador em 2026-12-05.
+  "Estamos recibiendo muchas solicitudes. Intenta otra vez en unos minutos.",
+];
+
+function arquivos(dir: string): string[] {
+  let st;
+  try {
+    st = statSync(dir);
+  } catch {
+    return [];
+  }
+  if (st.isFile()) return [dir];
+  return readdirSync(dir).flatMap((n) =>
+    n === "__tests__" ? [] : arquivos(join(dir, n)),
+  );
+}
+
+function semComentarios(codigo: string, caminho: string): string {
+  if (!/\.(ts|tsx|js)$/.test(caminho)) return codigo;
+  return codigo
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/(^|[^:"'])\/\/.*$/gm, "$1");
+}
+
+describe("vocabulário proibido", () => {
+  const lista = ALVOS.flatMap((a) => arquivos(join(RAIZ, a)));
+
+  it("encontra os textos do app", () => {
+    expect(
+      lista.some((f) => f.endsWith(join("textos", "es", "comum.ts"))),
+    ).toBe(true);
+  });
+
+  it.each(lista.map((f) => [relative(RAIZ, f), f]))("%s", (_nome, caminho) => {
+    let texto = semComentarios(readFileSync(caminho, "utf8"), caminho);
+    for (const e of EXCECOES) texto = texto.split(e).join("");
+    const achados = PROIBIDAS.filter(([re]) => re.test(texto)).map(
+      ([re, porque]) => `${re} (${porque})`,
+    );
+    expect(achados).toEqual([]);
+  });
+
+  it("pega uma palavra proibida", () => {
+    expect(PROIBIDAS.some(([re]) => re.test("Elige tus rutas"))).toBe(true);
+    expect(PROIBIDAS.some(([re]) => re.test("Llega en 2 minutos"))).toBe(true);
+  });
+});

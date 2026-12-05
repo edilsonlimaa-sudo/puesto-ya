@@ -1,0 +1,8 @@
+// Todas as frases das telas (arq §9.7). Sem biblioteca de i18n: só espanhol.
+// O servidor nunca manda frase; os avisos também se montam daqui.
+// Um arquivo por dono, para as trilhas não se pisarem: es/comum.ts, es/pasajero.ts, es/chofer.ts.
+import { chofer } from "./es/chofer";
+import { c1, c2, c3, c4, c5, c6, c7, c8, geral } from "./es/comum";
+import { pasajero } from "./es/pasajero";
+
+export const t = { geral, c1, c2, c3, c4, c5, c6, c7, c8, pasajero, chofer };
