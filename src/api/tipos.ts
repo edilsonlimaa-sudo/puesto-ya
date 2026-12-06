@@ -376,10 +376,13 @@ export type RespostaPedirCodigo =
   | { ok: false; erro: "numero_invalido" | "limite" | "teto" | "servidor" };
 
 // ── Avisos e Realtime (arq §6.1; spec §3) ────────────────────────────────────
-/** A2–A11 do chofer, B1–B10 do passageiro. O A1 é local (notificação fixa). */
+/** A2–A11 do chofer; B1, B3a (No), B3b (sem resposta), B4–B10 do passageiro. A1 é local; B2 saiu (D-052). */
 export type TipoAviso =
   | `A${2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11}`
-  | `B${1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10}`;
+  | "B1"
+  | "B3a"
+  | "B3b"
+  | `B${4 | 5 | 6 | 7 | 8 | 9 | 10}`;
 
 /** O mesmo envelope chega pelo Realtime (evento `aviso`) e pelo push (`data.aviso`, em string). */
 export interface EnvelopeAviso {

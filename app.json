@@ -33,7 +33,12 @@
           "isAndroidForegroundServiceEnabled": true
         }
       ],
-      "expo-notifications",
+      [
+        "expo-notifications",
+        {
+          "sounds": ["./assets/sons/pedido.wav", "./assets/sons/llegando.wav"]
+        }
+      ],
       [
         "expo-splash-screen",
         {
