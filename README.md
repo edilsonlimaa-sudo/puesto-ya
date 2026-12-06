@@ -1,56 +1,52 @@
-# Welcome to your Expo app 👋
+# Puesto Ya
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Puesto Ya digitaliza o **por puesto**, o transporte compartilhado de carros com letreiro da Venezuela. O chofer mostra no app o que diz o letreiro do carro; o passageiro vê os carros que vêm para a esquina dele e **aparta um puesto**. A divulgação começa em Maturín, mas o app funciona em qualquer cidade pela posição do GPS.
 
-## Get started
+## O problema
 
-1. Install dependencies
+- **Passageiro:** espera na esquina sem saber se vem carro para onde ele vai, se vem cheio ou se vai passar por ali.
+- **Chofer:** roda com puestos vazios sem saber onde tem gente esperando.
 
-   ```bash
-   npm install
-   ```
+## O que o app é, e o que não é
 
-2. Start the app
+- É um **quadro de informação** entre chofer e passageiro: quem está rodando, o que diz o letreiro, a distância e quantos puestos livres há.
+- **Não conhece rotas.** O destino é o texto livre do letreiro, em duas pontas ("Zona Industrial ⇄ Centro").
+- **Não é táxi por app.** O carro faz o caminho de sempre; o passageiro só garante o lugar.
+- **Não mexe com dinheiro.** Grátis, sem comissão, sem preço: "Le pagas al chofer como siempre."
+- **Não promete horário.** Só distância, nunca minutos.
 
-   ```bash
-   npx expo start
-   ```
+## Como funciona
 
-In the output, you'll find options to open the app in a
+**Chofer:** escreve o letreiro, marca o sentido e os puestos livres e sai a rodar. Os pedidos chegam com som e voz ("¿Pasas por Orinoco con Juncal?") e ele responde [Sí, paso] ou [No] em 20 s. Controla os assentos com toques e vê quem o espera em cada esquina.
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+**Passageiro:** escolhe o destino e a esquina, vê os carros que vêm vindo (entre 150 m e 1 km) com modelo, cor, puestos e distância, e pede um puesto. Se o chofer diz "No", o app oferece o próximo carro. Com o "Sí", acompanha o carro ao vivo e tem 1 minuto de tolerância ao chegar.
 
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+**Confiança:** cadastro por telefone com código, privacidade (o servidor não guarda trajetos), reports revisados por uma pessoa, nunca bloqueio automático.
 
-## Get a fresh project
+## Tecnologia
 
-When you're ready, run:
+- **App:** Expo (React Native), só Android.
+- **Servidor:** Supabase (Postgres + PostGIS, Edge Functions, Realtime, pg_cron).
+- **Push:** FCM HTTP v1, só com dados (o texto é sempre do app).
+- **Mapa:** MapLibre + OpenFreeMap; esquinas do OpenStreetMap.
+- **SMS:** Twilio.
+- **Testes:** Jest (lógica do app e das Edges) e pgTAP (banco).
+
+## Rodar no local
+
+Tudo roda contra um Supabase local (modo `AMBIENTE=local`, sem Twilio nem servidores de verdade). O passo a passo, as contas de teste e as ferramentas de teste estão em [`supabase/LOCAL.md`](supabase/LOCAL.md). Em resumo:
 
 ```bash
-npm run reset-project
+npm ci
+npx supabase start
+npm run env:local      # .env.local do app e supabase/.env (fora do git)
+npm run osm:local      # esquinas de Maturín no banco local
+npm run verificar      # typecheck, lint, Jest e pgTAP
+npx expo start         # Expo Go / web; no Android, o dev build do EAS
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+Ferramentas de teste no local: `npm run simulador` (choferes falsos rodando), `npm run cena` (o outro lado de um pedido, pelas RPCs reais) e `npm run push:teste` (pedidos e avisos reais para o celular).
 
-### Other setup steps
+## Estado
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
-
-## Learn more
-
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+v1 em desenvolvimento local: servidor e telas prontos; faltam a validação no celular, a nuvem (Supabase `dev`/`prod`, Twilio) e a Play Store. A especificação, a arquitetura, as decisões e o backlog ficam fora deste repositório (pasta `produto/` do projeto).
