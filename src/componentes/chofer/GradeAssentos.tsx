@@ -2,6 +2,7 @@
 // Libre (tracejado amarelo) → toca e monta; Ocupado → toca e baixa.
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
+import { Icone } from "@/componentes/Icone";
 import { cor } from "@/componentes/tema";
 import { t } from "@/textos/es";
 
@@ -26,6 +27,7 @@ export function GradeAssentos({ assentos, desligado, aoTocar }: Props) {
             if (a === "tu")
               return (
                 <View key={j} style={[s.assento, s.tu]}>
+                  <Icone nome="volante" cor={cor.noiteTexto2} tamanho={26} />
                   <Text style={s.tuTexto}>{tx.tu}</Text>
                 </View>
               );

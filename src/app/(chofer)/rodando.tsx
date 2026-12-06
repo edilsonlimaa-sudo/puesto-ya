@@ -14,6 +14,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useEstado } from "@/api/consultas";
 import { BotaoAcao, useSemSinal } from "@/componentes/BotaoAcao";
 import { Faixa } from "@/componentes/Faixa";
+import { Icone } from "@/componentes/Icone";
 import { GradeAssentos } from "@/componentes/chofer/GradeAssentos";
 import {
   reconciliar,
@@ -190,7 +191,7 @@ function BotaoSentido({
         pressed && { opacity: 0.8 },
       ]}
     >
-      <Text style={s.sentidoIcone}>⇅</Text>
+      <Icone nome="trocar" cor={cor.amarelo} tamanho={26} traco={2.6} />
       <Text style={s.sentidoTexto} numberOfLines={1}>
         {titulo}
       </Text>
@@ -214,7 +215,6 @@ const s = StyleSheet.create({
     backgroundColor: cor.noite3,
     paddingHorizontal: 18,
   },
-  sentidoIcone: { fontSize: 22, fontWeight: "800", color: cor.amarelo },
   sentidoTexto: { flex: 1, fontSize: 18, fontWeight: "800", color: cor.branco },
   desligado: { opacity: 0.45 },
   libres: {
