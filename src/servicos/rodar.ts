@@ -31,6 +31,8 @@ export type ResultadoIniciar =
   /** o servidor recusou: a tela mostra pelo campo (letreiro.ts) */
   | { tipo: "recusa"; resposta: RespostaErro }
   | { tipo: "semSinal" }
+  /** permissão dada e o GPS sem leitura (desligado no aparelho) */
+  | { tipo: "semPosicao" }
   | { tipo: "erro" };
 
 /** Os passos essenciais da C5 continuam valendo agora? (relê as permissões) */
@@ -62,9 +64,8 @@ function gravarSessao(sessao: SessaoEstado | null): void {
  */
 export async function iniciarRodar(l: Letreiro): Promise<ResultadoIniciar> {
   if (await faltaC5()) return { tipo: "c5" };
-  // Permissão dada e sem leitura (GPS desligado no aparelho): sem frase na spec.
   const pos = await lerPosicaoAtual();
-  if (!pos) return { tipo: "erro" };
+  if (!pos) return { tipo: "semPosicao" };
 
   const { rpc } = await import("@/api/rpc");
   let r;

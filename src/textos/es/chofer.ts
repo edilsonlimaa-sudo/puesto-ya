@@ -24,5 +24,8 @@ export const chofer = {
     perdimosSenal:
       "Dejamos de mostrarte porque perdimos tu señal por mucho rato.",
     semSinal: "Sin señal. Puedes salir cuando vuelva.",
+    // PROVISÓRIO: aguarda o fundador (permissão dada e GPS sem leitura; a spec não tem frase)
+    semPosicao:
+      "No pudimos leer tu ubicación. Revisa que el GPS esté prendido.",
   },
 };

@@ -94,7 +94,7 @@ export function falhaDoServidor(r: RespostaErro): FalhaSair {
     r.campo === "ponta_a" ? "a" : r.campo === "ponta_b" ? "b" : null;
   if (r.erro === "texto_bloqueado" && campo)
     return { tipo: "ponta", campo, erro: "bloqueado" };
-  const motivo = (r as RespostaErro & { motivo?: string }).motivo;
+  const motivo = r.motivo;
   if (
     r.erro === "invalido" &&
     campo &&

@@ -9,7 +9,6 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useEstado } from "@/api/consultas";
 import { BotaoAcao, useSemSinal } from "@/componentes/BotaoAcao";
-import { BotaoConta } from "@/componentes/chofer/BotaoConta";
 import {
   type Campo,
   errosLocais,
@@ -92,17 +91,18 @@ function Letrero({
   const textoAtivo =
     editando === "a" ? l.pontaA : editando === "b" ? l.pontaB : "";
   const textoBusca = useAtrasado(textoAtivo.trim(), 250);
-  const pos = posicao.data;
+  // Sem posição o servidor sugere assim mesmo, só não ordena por perto.
+  const pos = posicao.data ?? null;
   const sugestoes = useQuery({
     queryKey: ["ch1-sugestoes", textoBusca, pos?.lat, pos?.lng],
-    enabled: editando !== null && !!pos && !semSinal,
+    enabled: editando !== null && !posicao.isPending && !semSinal,
     staleTime: 60_000,
     queryFn: async () => {
       const { rpc } = await import("@/api/rpc");
       const r = await rpc.sugerirPontas({
         texto: textoBusca,
-        lat: pos!.lat,
-        lng: pos!.lng,
+        lat: pos?.lat,
+        lng: pos?.lng,
       });
       return r.ok ? r.pontas : [];
     },
@@ -167,6 +167,7 @@ function Letrero({
     const r = await iniciarRodar(l);
     if (r.tipo === "c5") router.push("/prepara");
     else if (r.tipo === "semSinal") setErroGeral(tx.semSinal);
+    else if (r.tipo === "semPosicao") setErroGeral(tx.semPosicao);
     else if (r.tipo === "erro") setErroGeral(t.geral.erroServidor);
     else if (r.tipo === "recusa") {
       const f = falhaDoServidor(r.resposta);
@@ -189,10 +190,16 @@ function Letrero({
           <Text style={s.titulo} accessibilityRole="header">
             {tx.titulo}
           </Text>
-          <BotaoConta
-            rotulo={t.c6.titulo}
+          <Pressable
+            testID="ch1-conta"
+            accessibilityRole="button"
+            accessibilityLabel={t.c6.titulo}
             onPress={() => router.push("/cuenta")}
-          />
+            hitSlop={8}
+            style={({ pressed }) => [s.conta, pressed && { opacity: 0.7 }]}
+          >
+            <Icone nome="user" cor={cor.branco} />
+          </Pressable>
         </View>
 
         {perdimosSenal && (
@@ -367,6 +374,14 @@ const s = StyleSheet.create({
     fontWeight: "700",
     letterSpacing: -1.08,
     color: cor.branco,
+  },
+  conta: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: cor.noite2,
+    alignItems: "center",
+    justifyContent: "center",
   },
   faixa: { marginTop: 18 },
   sugestoes: {
