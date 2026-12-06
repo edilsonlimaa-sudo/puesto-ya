@@ -88,7 +88,17 @@ export function rotaPara(e: EntradaRota): Destino {
 const CONTA: Rota[] = ["/cuenta", "/cuenta/carro", "/cuenta/reportar"];
 const PERMITIDAS: Partial<Record<Rota, Rota[]>> = {
   "/numero": ["/numero", "/codigo"],
-  "/destino": ["/destino", "/esquina", "/carros", ...CONTA],
+  // P4 e P5 também ficam quando o pedido/apartado acaba de fechar e a rotaPara volta à P1:
+  // a tela mostra o fim (B3a/B3b com o próximo carro, "¡Buen viaje!", vencido…) e só sai
+  // pelo toque da passageira. Sem nada para mostrar, a própria tela vai à /destino.
+  "/destino": [
+    "/destino",
+    "/esquina",
+    "/carros",
+    "/preguntando",
+    "/apartado",
+    ...CONTA,
+  ],
   // CH1 "Falta permissão" e CH3 "Perdimos tu ubicación" abrem a C5 (spec CH1, CH3).
   "/letrero": ["/letrero", "/prepara", ...CONTA],
   "/apartado": ["/apartado", "/cuenta/reportar"],

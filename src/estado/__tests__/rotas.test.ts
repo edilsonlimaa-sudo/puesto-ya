@@ -195,6 +195,11 @@ describe("podeFicar", () => {
     expect(podeFicar("/carros", "/destino")).toBe(true);
     expect(podeFicar("/cuenta", "/destino")).toBe(true);
   });
+  it("P4 e P5 seguram o fim do pedido/apartado com a rotaPara já na P1", () => {
+    expect(podeFicar("/preguntando", "/destino")).toBe(true);
+    expect(podeFicar("/apartado", "/destino")).toBe(true);
+    expect(podeFicar("/rodando", "/destino")).toBe(false);
+  });
   it("P4 é forçada: estar na P3 com pedido aberto não vale", () => {
     expect(podeFicar("/carros", "/preguntando")).toBe(false);
   });
