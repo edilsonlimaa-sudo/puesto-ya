@@ -234,9 +234,12 @@ export default function P2() {
                 setMovendo(false);
               }}
               aoFalhar={() => setMapaFalhou(true)}
-              // Provisório: a bolinha "Tú" entra quando o tipo "gps" chegar ao main
-              // (sessão do mapa). Até lá, sem marcador.
-              // marcadores={gpsOk ? [{ id: "tu", coord: gpsOk, tipo: "gps", rotulo: tx.tu }] : []}
+              // bolinha "Tú" na posição real do GPS (spec P2; o pino da esquina é da tela)
+              marcadores={
+                gpsOk
+                  ? [{ id: "tu", coord: gpsOk, tipo: "gps", rotulo: tx.tu }]
+                  : []
+              }
               style={StyleSheet.absoluteFill}
             />
             <PinoEsquina
