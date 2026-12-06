@@ -45,6 +45,8 @@ interface Props {
    * null = nada embaixo do botão (a tela mostra o próprio aviso, com `useSemSinal`).
    */
   avisoSemSinal?: string | null;
+  /** Texto à esquerda, como nas opções de uma folha ("¿Por qué cancelas?", p5-cancelar). */
+  alinharEsquerda?: boolean;
   estilo?: ViewStyle;
   testID?: string;
 }
@@ -63,6 +65,7 @@ export function BotaoAcao({
   local,
   escuro,
   avisoSemSinal,
+  alinharEsquerda,
   estilo,
   testID,
 }: Props) {
@@ -98,6 +101,7 @@ export function BotaoAcao({
         style={({ pressed }) => [
           s.base,
           v.caixa,
+          alinharEsquerda && s.esquerda,
           variante === "contorno" && { borderColor: corTexto },
           !ativo && s.desligado,
           pressed && s.apertado,
@@ -158,6 +162,7 @@ const s = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  esquerda: { alignItems: "flex-start" },
   titulo: { fontSize: 19, fontWeight: "700" },
   tituloChofer: { fontSize: 21 },
   desligado: { opacity: 0.38 },
