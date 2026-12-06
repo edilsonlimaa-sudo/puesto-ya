@@ -15,7 +15,14 @@ import { estadoBotao } from "./estadoBotao";
 import { cor, raio } from "./tema";
 
 export type VarianteBotao =
-  "primario" | "chofer" | "secundario" | "contorno" | "texto" | "perigo";
+  | "primario"
+  | "chofer"
+  | "secundario"
+  | "contorno"
+  /** [Lleno] da CH3: texto branco e contorno amarelo, no fundo escuro (ch3-rodando) */
+  | "contornoChofer"
+  | "texto"
+  | "perigo";
 
 interface Props {
   titulo: string;
@@ -123,6 +130,10 @@ const variantes: Record<VarianteBotao, { caixa: ViewStyle; texto: string }> = {
   },
   secundario: { caixa: { backgroundColor: cor.cinza100 }, texto: cor.preto },
   contorno: { caixa: { borderWidth: 2 }, texto: cor.preto },
+  contornoChofer: {
+    caixa: { borderWidth: 2, borderColor: cor.amarelo },
+    texto: cor.branco,
+  },
   texto: { caixa: { height: 48 }, texto: cor.azul },
   perigo: { caixa: { height: 48 }, texto: cor.vermelho },
 };
