@@ -28,4 +28,9 @@ export const chofer = {
     semPosicao:
       "No pudimos leer tu ubicación. Revisa que el GPS esté prendido.",
   },
+
+  // CH3 · Rodando (spec CH3)
+  ch3: {
+    volviste: "Volviste. Sigues rodando.",
+  },
 };
