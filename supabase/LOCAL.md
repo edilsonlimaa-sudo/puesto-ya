@@ -7,6 +7,7 @@ Só para a máquina de desenvolvimento. Nada daqui vale em `dev` ou `prod`.
 1. `docker ps`: pare o Supabase local de outro projeto (um por vez).
 2. `npm run env:local` **antes do primeiro start**: grava o `supabase/.env` (`AMBIENTE=local` e o segredo do Send SMS Hook, gerado uma vez) e o `.env.local` do app com o IP da rede. Se o Supabase ainda não subiu, ele grava o primeiro e avisa; rode de novo depois do start.
 3. `npx supabase start` e `npx supabase db reset` (migrações + `seed.sql`).
+   **Depois de todo `db reset`:** `npm run env:local` (o Vault da enviar-push) e `npm run osm:local` (as esquinas de Maturín: o reset apaga `cruzamentos` e `ruas`, e sem elas a P2 só mostra "Esquina sin nombre").
 4. `npm run verificar` antes de commitar.
 
 ## Contas de teste (`config.jsonc` → `auth.sms.test_otp`)
