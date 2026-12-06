@@ -88,4 +88,29 @@ export const pasajero = {
       chegando: "Ya está llegando",
     },
   },
+
+  // P4 · Preguntando a José (spec P4; D-028, D-029, D-053, D-058)
+  p4: {
+    titulo: (nome: string) => `Preguntando a ${nome} si pasa por tu esquina`,
+    apoio: (nome: string) => `${nome} va manejando, ya te responde.`,
+    cancelar: "Cancelar",
+    dialogoTitulo: "¿Cancelar el pedido?",
+    siCancelar: "Sí, cancelar",
+    seguirEsperando: "Seguir esperando",
+    semSinal: (nome: string) =>
+      `Sin señal. Te avisamos apenas ${nome} responda.`,
+    motivo: {
+      noPasa: (nome: string) => `${nome} no pasa por tu esquina.`,
+      noRespondio: (nome: string) => `${nome} no respondió.`,
+      semPuestos: (nome: string) => `${nome} ya no tiene puesto libre.`,
+      dejoDeRodar: (nome: string) => `${nome} dejó de rodar.`,
+    },
+    viene: (carro: string, distancia: string) =>
+      `${carro} viene a ${distancia}`,
+    loApartamos: "¿Lo apartamos?",
+    siApartar: "Sí, apartar",
+    verLista: "Ver la lista",
+    /** sem o nome (não deveria faltar): o texto fica impessoal */
+    oChofer: "El chofer",
+  },
 };

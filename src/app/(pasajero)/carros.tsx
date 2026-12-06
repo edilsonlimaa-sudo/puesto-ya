@@ -2,7 +2,12 @@
 // D-036, D-050, D-053, D-055, D-058). A lista vem do `vienen_hacia_ti` a cada 10 s,
 // só com a tela na frente; quem saiu fica 5 s num cartão cinza com o motivo.
 import { useQuery } from "@tanstack/react-query";
-import { router, useIsFocused, type Href } from "expo-router";
+import {
+  router,
+  useIsFocused,
+  useLocalSearchParams,
+  type Href,
+} from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -55,10 +60,31 @@ const TICK_MS = 5_000;
 
 type Falha = FalhaApartar | "semSinal";
 
+function textoVolta(volta?: string, nome?: string): string | null {
+  const quem = nome || t.pasajero.p4.oChofer;
+  const m = t.pasajero.p4.motivo;
+  switch (volta) {
+    case "noPasa":
+    case "noRespondio":
+    case "semPuestos":
+    case "dejoDeRodar":
+      return m[volta](quem);
+    case "limite":
+      return tx.limite;
+    case "indisponivel":
+      return tx.indisponivel;
+    default:
+      return null;
+  }
+}
+
 export default function P3() {
   const focada = useIsFocused();
   const insets = useSafeAreaInsets();
   const semSinal = useSemSinal();
+  // Volta da P4 sem próximo carro (ou com limite / carro sumido): faixa do motivo.
+  const params = useLocalSearchParams<{ volta?: string; nome?: string }>();
+  const faixaVolta = textoVolta(params.volta, params.nome);
   const estado = useEstado();
   const busca = estado.data?.busca ?? null;
 
@@ -285,6 +311,7 @@ export default function P3() {
           ]}
           bounces={false}
         >
+          {faixaVolta && <Faixa texto={faixaVolta} estilo={s.faixa} />}
           {semSinal && (
             <Faixa texto={tx.semSinal} tipo="erro" estilo={s.faixa} />
           )}
