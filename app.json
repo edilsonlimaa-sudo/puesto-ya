@@ -71,6 +71,9 @@
     "owner": "edilsonlm217",
     "runtimeVersion": {
       "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/c7eb43ec-a2bd-4a72-815c-b05765d849de"
     }
   }
 }

@@ -34,3 +34,11 @@ Apague o arquivo temporário depois. Nenhum script imprime valores, só nomes.
 
 `npx eas-cli build --profile preview --platform android`: a URL e a chave vêm do ambiente `preview`
 do EAS (não do `.env`). Login só com os números de teste do `config.jsonc` até a Twilio ter remetente (PY-002).
+
+## Update OTA (EAS Update)
+
+`npm run ota -- preview "o que mudou"` manda o JS novo para os APKs `preview` já instalados; o app baixa
+ao abrir e usa na próxima abertura. Só JS e textos: mudou permissão, plugin ou biblioteca nativa → build novo.
+O script ignora os `.env` (`EXPO_NO_DOTENV=1`) e usa as variáveis do ambiente do EAS com o nome do canal,
+para o `.env.local` não mandar o celular para o Supabase local. Só funciona em APK feito depois do
+`expo-updates` (`app.json` → `updates.url`).

@@ -29,6 +29,7 @@
     "expo-symbols": "~58.0.5",
     "expo-system-ui": "~58.0.7",
     "expo-task-manager": "~58.0.15",
+    "expo-updates": "~58.0.23",
     "expo-web-browser": "~58.1.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
@@ -75,7 +76,8 @@
     "push:teste": "node ferramentas/push-teste.mjs",
     "cena": "node ferramentas/cena.mjs",
     "nuvem:migrar": "node ferramentas/nuvem/migrar.mjs",
-    "nuvem:preparar": "node ferramentas/nuvem/preparar.mjs"
+    "nuvem:preparar": "node ferramentas/nuvem/preparar.mjs",
+    "ota": "node ferramentas/ota.mjs"
   },
   "private": true,
   "jest": {
