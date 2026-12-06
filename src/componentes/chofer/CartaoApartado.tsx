@@ -1,25 +1,62 @@
-// Cartão "Te espera María" da CH3, sem mapa na v1 (spec CH3; ch3-te-espera.png; D-060).
-// O 1º (o mais perto) é grande; a partir do 2º, uma linha só.
-import { Pressable, StyleSheet, Text, View } from "react-native";
+// Cartão "Te espera María" da CH3, sem mapa na v1 (spec CH3; ch3-te-espera.png,
+// ch3-no-aparece.png, ch3-menu-apartado.png; D-056, D-060).
+// O 1º (o mais perto, ou o que não aparece) é grande; a partir do 2º, uma linha só.
+import { type ComponentRef, useRef, useState } from "react";
+import {
+  Modal,
+  Pressable,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native";
 
 import type { ApartadoChofer } from "@/api/tipos";
+import { useSemSinal } from "@/componentes/BotaoAcao";
 import { Icone } from "@/componentes/Icone";
 import { cor } from "@/componentes/tema";
 import { repetirApartado } from "@/servicos/rodar";
 import { t } from "@/textos/es";
+import { avisos } from "@/textos/es/avisos";
 import { aDistancia } from "@/textos/formato";
 
-import { chegou } from "./regrasApartado";
+import { chegou, type ModoCartao } from "./regrasApartado";
 
 const tx = t.chofer.ch3;
 
-export function CartaoApartado({ a }: { a: ApartadoChofer }) {
+interface Props {
+  a: ApartadoChofer;
+  modo: ModoCartao;
+  /** ⋮ [No voy a poder pasar]: a tela pergunta antes */
+  aoNaoVouPoder: () => void;
+  /** link "No estaba" do modo `esperando` (chama o servidor) */
+  aoNoEstaba: () => Promise<unknown>;
+}
+
+export function CartaoApartado({ a, modo, aoNaoVouPoder, aoNoEstaba }: Props) {
   const perto = chegou(a);
+  const linha1 = tx.teEspera(a.nome, a.puestos);
+  if (modo === "naoAparece") {
+    return (
+      <View style={s.cartao} testID="ch3-no-aparece">
+        <Text style={s.linha1} numberOfLines={1}>
+          {linha1}
+        </Text>
+        <Text style={s.naoAparece}>{avisos.a7(a.nome)}</Text>
+        <Text style={s.ondeCinza} numberOfLines={3}>
+          {[a.esquina_nome, a.referencia].filter(Boolean).join(" · ")}
+        </Text>
+      </View>
+    );
+  }
   return (
     <View style={s.cartao} testID="ch3-cartao">
-      <Text style={s.linha1} numberOfLines={1}>
-        {perto ? tx.llegaste(a.nome) : tx.teEspera(a.nome, a.puestos)}
-      </Text>
+      <View style={s.topo}>
+        <Text style={[s.linha1, s.flex]} numberOfLines={1}>
+          {perto ? tx.llegaste(a.nome) : linha1}
+        </Text>
+        <BotaoMenu aoNaoVouPoder={aoNaoVouPoder} />
+      </View>
       {a.esquina_nome && (
         <Text style={s.esquina} numberOfLines={2}>
           {a.esquina_nome}
@@ -49,12 +86,16 @@ export function CartaoApartado({ a }: { a: ApartadoChofer }) {
           </Text>
         )}
       </View>
+      {modo === "esperando" && <LinkNoEstaba aoTocar={aoNoEstaba} />}
     </View>
   );
 }
 
 /** "Ana · Cerca de Av. Bolívar · a 800 m" */
-export function CartaoCompacto({ a }: { a: ApartadoChofer }) {
+export function CartaoCompacto({
+  a,
+  aoNaoVouPoder,
+}: Pick<Props, "a" | "aoNaoVouPoder">) {
   const partes = [
     a.nome ?? tx.teEspera(null, a.puestos),
     a.esquina_nome,
@@ -62,20 +103,105 @@ export function CartaoCompacto({ a }: { a: ApartadoChofer }) {
   ].filter(Boolean);
   return (
     <View style={s.compacto} testID="ch3-cartao-compacto">
-      <Text style={s.compactoTexto} numberOfLines={1}>
+      <Text style={[s.compactoTexto, s.flex]} numberOfLines={1}>
         {partes.join(" · ")}
       </Text>
+      <BotaoMenu aoNaoVouPoder={aoNaoVouPoder} />
     </View>
   );
 }
 
+/** Link pequeno "No estaba" até o apartado vencer (D-056). Um toque por vez. */
+function LinkNoEstaba({ aoTocar }: { aoTocar: () => Promise<unknown> }) {
+  const semSinal = useSemSinal();
+  const [ocupado, setOcupado] = useState(false);
+  return (
+    <Pressable
+      testID="ch3-link-no-estaba"
+      accessibilityRole="button"
+      accessibilityState={{ disabled: semSinal || ocupado, busy: ocupado }}
+      disabled={semSinal || ocupado}
+      hitSlop={12}
+      onPress={async () => {
+        setOcupado(true);
+        try {
+          await aoTocar();
+        } finally {
+          setOcupado(false);
+        }
+      }}
+      style={[s.link, (semSinal || ocupado) && { opacity: 0.45 }]}
+    >
+      <Text style={s.linkTexto}>{avisos.botoes.noEstaba}</Text>
+    </Pressable>
+  );
+}
+
+/** ⋮ do cartão: menu escuro com "No voy a poder pasar" ("Reportar" entra com a C7). */
+function BotaoMenu({ aoNaoVouPoder }: { aoNaoVouPoder: () => void }) {
+  const ref = useRef<ComponentRef<typeof Pressable>>(null);
+  const { width } = useWindowDimensions();
+  const [pos, setPos] = useState<{ top: number; right: number } | null>(null);
+  return (
+    <>
+      <Pressable
+        ref={ref}
+        testID="ch3-menu"
+        accessibilityRole="button"
+        accessibilityLabel={tx.masOpciones}
+        hitSlop={8}
+        onPress={() =>
+          ref.current?.measureInWindow((x, y, w, h) =>
+            setPos({ top: y + h, right: Math.max(8, width - x - w) }),
+          )
+        }
+        style={({ pressed }) => [s.menuBotao, pressed && { opacity: 0.6 }]}
+      >
+        {[0, 1, 2].map((i) => (
+          <View key={i} style={s.ponto} />
+        ))}
+      </Pressable>
+      <Modal
+        transparent
+        visible={pos !== null}
+        animationType="fade"
+        onRequestClose={() => setPos(null)}
+      >
+        <Pressable
+          style={s.menuFundo}
+          onPress={() => setPos(null)}
+          accessibilityLabel="Cerrar"
+        >
+          {pos && (
+            <View style={[s.menu, pos]}>
+              <Pressable
+                testID="ch3-no-voy"
+                accessibilityRole="button"
+                onPress={() => {
+                  setPos(null);
+                  aoNaoVouPoder();
+                }}
+                style={({ pressed }) => [s.item, pressed && { opacity: 0.7 }]}
+              >
+                <Text style={s.itemTexto}>{tx.noVoyAPoder}</Text>
+              </Pressable>
+            </View>
+          )}
+        </Pressable>
+      </Modal>
+    </>
+  );
+}
+
 const s = StyleSheet.create({
+  flex: { flex: 1 },
   cartao: {
     backgroundColor: cor.branco,
     borderRadius: 28,
     padding: 18,
     gap: 10,
   },
+  topo: { flexDirection: "row", alignItems: "center", gap: 8 },
   linha1: { fontSize: 16, fontWeight: "600", color: cor.cinza500 },
   esquina: {
     fontSize: 30,
@@ -84,6 +210,14 @@ const s = StyleSheet.create({
     letterSpacing: -1,
     color: cor.preto,
   },
+  naoAparece: {
+    fontSize: 34,
+    lineHeight: 38,
+    fontWeight: "700",
+    letterSpacing: -1.4,
+    color: cor.preto,
+  },
+  ondeCinza: { fontSize: 17, lineHeight: 22, color: cor.cinza500 },
   ref: {
     alignSelf: "flex-start",
     flexDirection: "row",
@@ -122,11 +256,42 @@ const s = StyleSheet.create({
     letterSpacing: -1.4,
     color: cor.preto,
   },
+  link: { alignSelf: "flex-end", paddingVertical: 4 },
+  linkTexto: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: cor.cinza500,
+    textDecorationLine: "underline",
+  },
   compacto: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
     backgroundColor: cor.branco,
     borderRadius: 18,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
+    paddingVertical: 8,
+    paddingLeft: 16,
+    paddingRight: 8,
   },
   compactoTexto: { fontSize: 16, fontWeight: "700", color: cor.preto },
+  menuBotao: {
+    width: 40,
+    height: 40,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 4,
+    backgroundColor: cor.cinza100,
+  },
+  ponto: { width: 5, height: 5, borderRadius: 3, backgroundColor: cor.preto },
+  menuFundo: { flex: 1, backgroundColor: "rgba(0,0,0,0.5)" },
+  menu: {
+    position: "absolute",
+    backgroundColor: cor.noite2,
+    borderRadius: 24,
+    paddingVertical: 6,
+    minWidth: 240,
+  },
+  item: { paddingVertical: 18, paddingHorizontal: 22 },
+  itemTexto: { fontSize: 19, fontWeight: "700", color: cor.branco },
 });

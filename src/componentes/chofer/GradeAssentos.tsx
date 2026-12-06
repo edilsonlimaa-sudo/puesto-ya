@@ -112,7 +112,7 @@ const s = StyleSheet.create({
     borderColor: cor.amarelo,
   },
   ocupado: { backgroundColor: cor.noite3 },
-  apartado: { backgroundColor: cor.amarelo },
+  apartado: { backgroundColor: cor.branco },
   rotulo: { fontSize: 20, fontWeight: "800" },
   livreTexto: { color: cor.amarelo },
   ocupadoTexto: { color: cor.branco },

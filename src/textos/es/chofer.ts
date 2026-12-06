@@ -63,6 +63,19 @@ export const chofer = {
       `${nome ?? "Tu pasajero"} te está esperando. ¿Dejar de rodar igual?`,
     siDejar: "Sí, dejar de rodar",
     seguir: "Seguir rodando",
+    // menu ⋮ do cartão (ch3-menu-apartado.png); "Reportar" entra com a C7 (PY-202)
+    masOpciones: "Más opciones",
+    noVoyAPoder: "No voy a poder pasar",
+    leAvisamos: (nome: string | null) =>
+      `¿Le avisamos a ${nome ?? "tu pasajero"} que no vas a poder pasar?`,
+    siAvisar: "Sí, avisar",
+    volver: "Volver",
+    puestoLibre: "Listo. Ese puesto quedó libre.",
+    // A10 dentro do app (ch3-se-monto-maria.png): a frase do aviso em duas linhas
+    cerroApartado: (nome: string | null) =>
+      `Se cerró el apartado de ${nome ?? "tu pasajero"}.`,
+    seMontoPregunta: (nome: string | null) =>
+      `¿Se montó ${nome ?? "tu pasajero"}?`,
   },
 
   // CH2 · ¿Pasas por aquí? dentro do app (spec CH2)

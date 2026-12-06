@@ -259,6 +259,14 @@ export function useCicloRodar(sessao: SessaoEstado | null | undefined): void {
         // pedido (A2–A4) e apartados (A5–A10): a CH2 e os cartões leem o estado
         if (tipo && /^A([2-9]|10)$/.test(tipo))
           void queryClient.invalidateQueries({ queryKey: CHAVES.estado });
+        // A5, A6 e A8 também aparecem escritos na CH3 (a voz é da notificação)
+        if (d.aviso && d.rodarEfeitos) {
+          const nome =
+            typeof d.aviso.dados.nome === "string" ? d.aviso.dados.nome : null;
+          if (tipo === "A5") mostrarFaixaCH3(avisos.a5(nome));
+          else if (tipo === "A6") mostrarFaixaCH3(avisos.a6(nome));
+          else if (tipo === "A8") mostrarFaixaCH3(avisos.a8(nome));
+        }
       }),
     [],
   );
@@ -386,14 +394,15 @@ export async function enviarAssentos(): Promise<void> {
 // ── CH2: resposta ao pedido dentro do app (spec CH2; arq §4.5) ─────────────────
 
 /**
- * PROVISÓRIO (aguarda a base exportar o seu): tira a notificação do pedido, o que
- * corta o som de ~10 s do canal `pedido`, e cala a voz do A2.
+ * PROVISÓRIO (aguarda a base exportar o seu): tira a notificação da entidade (o
+ * `identifier` é o id do pedido/apartado), o que corta o som de ~10 s do canal
+ * `pedido`, e cala a voz (A2, A7).
  */
-async function tirarAvisoPedido(pedidoId: string): Promise<void> {
+async function tirarAviso(entidadeId: string): Promise<void> {
   try {
     Speech.stop();
     if (Platform.OS === "android")
-      await Notifications.dismissNotificationAsync(pedidoId);
+      await Notifications.dismissNotificationAsync(entidadeId);
   } catch {
     // aviso nunca derruba a tela
   }
@@ -404,7 +413,7 @@ export async function responderPedido(
   pedido: PedidoChofer,
   resposta: "si" | "no",
 ): Promise<FimPedido> {
-  void tirarAvisoPedido(pedido.id);
+  void tirarAviso(pedido.id);
   const { rpc } = await import("@/api/rpc");
   let r;
   try {
@@ -529,6 +538,71 @@ export async function enviarApartado(): Promise<void> {
   }
   void queryClient.invalidateQueries({ queryKey: CHAVES.estado });
   useApartadoPendente.setState({ apartado: null, enviando: false, falha });
+}
+
+// ── CH3: ⋮, A7 e A10 (PY-177; spec CH3; D-048, D-056) ─────────────────────────
+
+/** Faixa de um momento na CH3 (A5, A6, A8, "Listo. Ese puesto quedó libre."). */
+export const useFaixaCH3 = create<{ texto: string | null }>()(() => ({
+  texto: null,
+}));
+let relogioFaixa: ReturnType<typeof setTimeout> | null = null;
+/** 10 s, como a do pedido perdido (a spec não diz quanto). */
+export function mostrarFaixaCH3(texto: string): void {
+  if (relogioFaixa) clearTimeout(relogioFaixa);
+  useFaixaCH3.setState({ texto });
+  relogioFaixa = setTimeout(
+    () => useFaixaCH3.setState({ texto: null }),
+    10_000,
+  );
+}
+
+/**
+ * Apartados em que o chofer tocou [Espero un poco más] (A7): o cartão volta ao normal
+ * com o link "No estaba" até o apartado vencer. Nada vai ao servidor.
+ */
+export const useEsperando = create<Record<string, true>>()(() => ({}));
+export function esperarMais(apartadoId: string): void {
+  useEsperando.setState({ [apartadoId]: true });
+  void tirarAviso(apartadoId);
+}
+
+/** A10 já respondidos aqui (o aviso continua na caixa até vencer). */
+export const useA10Respondidos = create<Record<string, true>>()(() => ({}));
+
+export type AcaoChofer =
+  "nao_estava" | "nao_vou_poder_passar" | "vencido_si" | "vencido_no";
+
+/**
+ * [No estaba], ⋮ [Sí, avisar] e o A10 [Sí]/[No]. `estado_mudou` (ela já se montou,
+ * cancelou, o apartado venceu) não é erro: o estado relido mostra o que houve.
+ */
+export async function acaoChofer(
+  apartadoId: string,
+  acao: AcaoChofer,
+): Promise<ResultadoAcao> {
+  const { rpc } = await import("@/api/rpc");
+  let r;
+  try {
+    r = await rpc.acaoApartado(apartadoId, { acao });
+  } catch (e) {
+    if (e instanceof ErroSemSinal) return { tipo: "semSinal" };
+    if (e instanceof ErroSuspenso) return { tipo: "ok" }; // o estado leva à C8
+    return { tipo: "erro" };
+  }
+  if (acao === "vencido_si" || acao === "vencido_no")
+    useA10Respondidos.setState({ [apartadoId]: true });
+  void tirarAviso(apartadoId);
+  void queryClient.invalidateQueries({ queryKey: CHAVES.estado });
+  if (!r.ok)
+    return r.erro === "estado_mudou" ? { tipo: "ok" } : { tipo: "erro" };
+  if (r.sessao) {
+    gravarSessao(r.sessao);
+    void atualizarFixa(r.sessao);
+  }
+  if (acao === "nao_estava" || acao === "nao_vou_poder_passar")
+    mostrarFaixaCH3(t.chofer.ch3.puestoLibre);
+  return { tipo: "ok" };
 }
 
 /** "Se te pasó un pedido. No pasa nada." na CH3 depois que o tempo acabou. */

@@ -1,5 +1,7 @@
-// CH3 · Rodando (spec CH3; ch3-rodando.png, ch3-te-espera.png; D-044, D-051, D-053, D-060).
-// Com alguém esperando entra o cartão "Te espera María"; o menu ⋮ entra no PY-177.
+// CH3 · Rodando (spec CH3; ch3-rodando.png, ch3-te-espera.png, ch3-no-aparece.png,
+// ch3-menu-apartado.png, ch3-se-monto-maria.png; D-044, D-048, D-051, D-053, D-056, D-060).
+// Com alguém esperando entra o cartão "Te espera María" com ⋮; A7 e A10 dentro do app.
+import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import {
   AppState,
@@ -12,19 +14,24 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useEstado } from "@/api/consultas";
-import type { PedidoChofer } from "@/api/tipos";
+import type { ApartadoChofer, PedidoChofer } from "@/api/tipos";
 import { BotaoAcao, useSemSinal } from "@/componentes/BotaoAcao";
-import { Dialogo } from "@/componentes/Dialogo";
 import { Faixa } from "@/componentes/Faixa";
 import { Icone } from "@/componentes/Icone";
 import {
   CartaoApartado,
   CartaoCompacto,
 } from "@/componentes/chofer/CartaoApartado";
+import { FolhaChofer } from "@/componentes/chofer/FolhaChofer";
 import { GradeAssentos } from "@/componentes/chofer/GradeAssentos";
 import { type FimPedido, pedidoAberto } from "@/componentes/chofer/pedido";
 import { PedidoCH2 } from "@/componentes/chofer/PedidoCH2";
-import { cartoes } from "@/componentes/chofer/regrasApartado";
+import {
+  a10Pendente,
+  cartoes,
+  emDestaque,
+  modoCartao,
+} from "@/componentes/chofer/regrasApartado";
 import {
   comApartadoFechado,
   donosDosApartados,
@@ -39,11 +46,15 @@ import {
   origemDestino,
 } from "@/componentes/chofer/EtiquetaRodando";
 import { cor, espaco, raio } from "@/componentes/tema";
+import { agoraServidor } from "@/estado/relogio";
+import { useLocal } from "@/estado/store";
 import {
+  acaoChofer,
   desfazerApartado,
   desfazerAssento,
   enviarApartado,
   enviarAssentos,
+  esperarMais,
   marcarLleno,
   marcarPedidoPerdido,
   pararRodar,
@@ -51,14 +62,18 @@ import {
   tocarApartado,
   tocarAssento,
   trocarSentido,
+  useA10Respondidos,
   useApartadoPendente,
   useAssentoPendente,
   useDistancias,
+  useEsperando,
+  useFaixaCH3,
   usePedidoPerdido,
   useVolviste,
 } from "@/servicos/rodar";
 import { useAvisos } from "@/servicos/caixaAvisos";
 import { t } from "@/textos/es";
+import { avisos } from "@/textos/es/avisos";
 
 const tx = t.chofer.ch3;
 
@@ -94,6 +109,16 @@ export default function CH3() {
   const [antesApartado, setAntesApartado] = useState<TipoAssento[]>([]);
   /** "Todavía te espera María…" antes de trocar o sentido ou deixar de rodar */
   const [pergunta, setPergunta] = useState<"sentido" | "dejar" | null>(null);
+  /** ⋮ [No voy a poder pasar]: "¿Le avisamos a María…?" */
+  const [naoVou, setNaoVou] = useState<ApartadoChofer | null>(null);
+  const esperando = useEsperando();
+  const faixa = useFaixaCH3((s) => s.texto);
+  // A10 "¿Se montó María?": o aviso mais velho ainda válido e não respondido aqui
+  const porEntidade = useAvisos((s) => s.porEntidade);
+  const respondidos = useA10Respondidos();
+  const dif = useLocal((s) => s.diferencaRelogioMs);
+  const [agora, setAgora] = useState(() => Date.now());
+  const { dejar: dejarParam } = useLocalSearchParams<{ dejar?: string }>();
 
   // Ir para o fundo manda os toques pendentes na hora (o timer para em segundo plano).
   useEffect(() => {
@@ -105,6 +130,23 @@ export default function CH3() {
     return () => sub.remove();
   }, []);
 
+  // o A10 vale 30 min: o relógio só precisa andar de vez em quando
+  useEffect(() => {
+    const id = setInterval(() => setAgora(Date.now()), 30_000);
+    return () => clearInterval(id);
+  }, []);
+
+  // [Dejar de rodar] da notificação fixa abre `/rodando?dejar=1` (notificacoes.ts)
+  useEffect(() => {
+    if (dejarParam !== "1") return;
+    router.setParams({ dejar: undefined });
+    void pararRodar(false).then((r) => {
+      if (r.tipo === "temApartados") setPergunta("dejar");
+      else if (r.tipo === "semSinal") setErro(t.geral.semSinal);
+      else if (r.tipo === "erro") setErro(t.geral.erroServidor);
+    });
+  }, [dejarParam]);
+
   if (!sessao || sessao.estado !== "rodando") return <View style={s.tela} />;
 
   const apartados = estado?.apartados ?? [];
@@ -115,8 +157,16 @@ export default function CH3() {
     ? pendente.apartado
     : null;
   const contagem = comApartadoFechado(sessao, pend?.puestos ?? 0);
-  const lista = cartoes(apartados, distancias, pend?.id ?? null);
-  const quemEspera = lista[0]?.nome ?? null;
+  const lista = emDestaque(
+    cartoes(apartados, distancias, pend?.id ?? null),
+    esperando,
+  );
+  const destaque = lista[0];
+  const modo = destaque ? modoCartao(destaque, esperando) : "normal";
+  const quemEspera = destaque?.nome ?? null;
+  const a10 = naTela
+    ? null
+    : a10Pendente(porEntidade, respondidos, agoraServidor(dif, agora));
   const donos = donosDosApartados(apartados, pend?.id ?? null);
 
   const livres = livresNaTela(contagem, delta);
@@ -195,10 +245,42 @@ export default function CH3() {
 
         {lista.map((a, i) =>
           i === 0 ? (
-            <CartaoApartado key={a.id} a={a} />
+            <CartaoApartado
+              key={a.id}
+              a={a}
+              modo={modo}
+              aoNaoVouPoder={() => setNaoVou(a)}
+              aoNoEstaba={async () =>
+                mostrarErro(await acaoChofer(a.id, "nao_estava"))
+              }
+            />
           ) : (
-            <CartaoCompacto key={a.id} a={a} />
+            <CartaoCompacto
+              key={a.id}
+              a={a}
+              aoNaoVouPoder={() => setNaoVou(a)}
+            />
           ),
+        )}
+        {destaque && modo === "naoAparece" && (
+          <>
+            <BotaoAcao
+              testID="ch3-espero"
+              titulo={avisos.botoes.esperoUnPoco}
+              variante="chofer"
+              local
+              onPress={() => esperarMais(destaque.id)}
+            />
+            <BotaoAcao
+              testID="ch3-no-estaba"
+              titulo={avisos.botoes.noEstaba}
+              variante="contorno"
+              escuro
+              onPress={async () =>
+                mostrarErro(await acaoChofer(destaque.id, "nao_estava"))
+              }
+            />
+          </>
         )}
 
         <View>
@@ -257,6 +339,7 @@ export default function CH3() {
         {!semSinal && (avisoFalha ?? erro) && (
           <Faixa texto={(avisoFalha ?? erro) as string} tipo="erro" />
         )}
+        {faixa && <Faixa texto={faixa} tipo="escuro" />}
         {perdido && <Faixa texto={tx.perdido} tipo="escuro" />}
         {volviste && <Faixa texto={tx.volviste} tipo="escuro" />}
       </ScrollView>
@@ -269,35 +352,84 @@ export default function CH3() {
         estilo={s.dejar}
         onPress={() => dejar(false)}
       />
-      <Dialogo
+      <FolhaChofer
         visivel={pergunta === "sentido"}
         titulo={tx.cambiarComApartado(quemEspera)}
         botoes={[
           {
             titulo: tx.siCambiar,
+            principal: true,
             onPress: async () => {
-              setPergunta(null);
               await sentido(true);
+              setPergunta(null);
             },
           },
           { titulo: tx.no, local: true, onPress: () => setPergunta(null) },
         ]}
         onFechar={() => setPergunta(null)}
       />
-      <Dialogo
+      <FolhaChofer
         visivel={pergunta === "dejar"}
         titulo={tx.dejarComApartado(quemEspera)}
         botoes={[
           {
             titulo: tx.siDejar,
+            principal: true,
             onPress: async () => {
-              setPergunta(null);
               await dejar(true);
+              setPergunta(null);
             },
           },
           { titulo: tx.seguir, local: true, onPress: () => setPergunta(null) },
         ]}
         onFechar={() => setPergunta(null)}
+      />
+      <FolhaChofer
+        visivel={naoVou !== null}
+        titulo={tx.leAvisamos(naoVou?.nome ?? null)}
+        botoes={[
+          {
+            titulo: tx.siAvisar,
+            principal: true,
+            testID: "ch3-si-avisar",
+            onPress: async () => {
+              if (naoVou)
+                mostrarErro(
+                  await acaoChofer(naoVou.id, "nao_vou_poder_passar"),
+                );
+              setNaoVou(null);
+            },
+          },
+          { titulo: tx.volver, local: true, onPress: () => setNaoVou(null) },
+        ]}
+        onFechar={() => setNaoVou(null)}
+      />
+      <FolhaChofer
+        visivel={a10 !== null}
+        apoio={tx.cerroApartado(a10?.nome ?? null)}
+        titulo={tx.seMontoPregunta(a10?.nome ?? null)}
+        ladoALado
+        botoes={[
+          {
+            titulo: avisos.botoes.si,
+            principal: true,
+            testID: "ch3-a10-si",
+            onPress: async () => {
+              if (a10)
+                mostrarErro(await acaoChofer(a10.apartadoId, "vencido_si"));
+            },
+          },
+          {
+            titulo: avisos.botoes.no,
+            testID: "ch3-a10-no",
+            onPress: async () => {
+              if (a10)
+                mostrarErro(await acaoChofer(a10.apartadoId, "vencido_no"));
+            },
+          },
+        ]}
+        // o A10 só sai com [Sí] ou [No] (o Voltar do Android não responde por ele)
+        onFechar={() => {}}
       />
       {naTela && (
         <PedidoCH2
