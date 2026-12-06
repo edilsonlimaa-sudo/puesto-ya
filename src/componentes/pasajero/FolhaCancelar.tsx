@@ -45,6 +45,7 @@ export function FolhaCancelar({
               testID="p5-cancelar-nao-preciso"
               titulo={tx.yaNoLoNecesito}
               variante="secundario"
+              alinharEsquerda
               onPress={() => onEscolher("nao_preciso")}
               estilo={s.opcao}
             />
@@ -52,6 +53,7 @@ export function FolhaCancelar({
               testID="p5-cancelar-nao-chegou"
               titulo={tx.noLlego(nome)}
               variante="secundario"
+              alinharEsquerda
               onPress={() => onEscolher("nao_chegou")}
               estilo={s.opcao}
             />
