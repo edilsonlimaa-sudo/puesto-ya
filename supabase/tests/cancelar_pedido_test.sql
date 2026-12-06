@@ -1,7 +1,7 @@
 -- PY-104 · cancelar_pedido e chofer_saiu (arq §4.2, §4.3; D-049)
 BEGIN;
 DELETE FROM public.sessoes_rodar;
-SELECT plan(10);
+SELECT plan(11);
 
 CREATE FUNCTION pg_temp.u(x text) RETURNS uuid LANGUAGE sql AS $$
   SELECT format('00000000-0000-0000-0104-0000000000%s', x)::uuid $$;
@@ -20,6 +20,9 @@ CREATE FUNCTION pg_temp.dados(c text, tipo text) RETURNS jsonb LANGUAGE sql AS $
 CREATE TEMP TABLE p1 AS SELECT pg_temp.apartar(1, 1) AS id;
 SELECT is(pg_temp.cancelar(1, (SELECT id FROM p1)) #>> '{pedido,estado}', 'cancelado', 'cancelar antes do Sí: cancelado');
 SELECT is(pg_temp.dados('c1', 'A4'), '{}'::jsonb, 'A4 ao chofer, sem o nome da passageira');
+SELECT is((SELECT dados - 'segundos' FROM public.eventos WHERE ts >= now() AND tipo = 'pedido_cancelado' AND usuario_id = pg_temp.u('a1')),
+  jsonb_build_object('pedido_id', (SELECT id FROM p1), 'chofer_id', pg_temp.u('c1'), 'entregue', false),
+  'evento pedido_cancelado (spec P4), gravado pelo servidor');
 SELECT is(pg_temp.cancelar(1, (SELECT id FROM p1)) ->> 'erro', 'estado_mudou', 'cancelar de novo: estado_mudou');
 
 CREATE TEMP TABLE p2 AS SELECT pg_temp.apartar(2, 1) AS id;
