@@ -8,7 +8,7 @@ import {
   type EntradaGrade,
 } from "../p1";
 
-const AQUI = { lat: 9.7393, lng: -63.2026 };
+const AQUI = { lat: 9.7393, lng: -63.2026, precisaoM: 10 };
 const base: EntradaGrade = {
   posicao: AQUI,
   online: true,

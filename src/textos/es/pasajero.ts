@@ -21,4 +21,32 @@ export const pasajero = {
     buscar: (texto: string) => `Buscar "${texto}"`,
     reintentar: "Reintentar",
   },
+
+  // P2 · ¿En qué esquina esperas? (spec P2; D-051, D-058)
+  p2: {
+    cambiar: "Cambiar",
+    pergunta: "¿En qué esquina esperas?",
+    apoio: "Mueve el mapa hasta donde pasa el carro.",
+    esperoAqui: "Espero aquí",
+    tu: "Tú",
+    buscandoGps: "Buscando dónde estás…",
+    cercaDe: (rua: string) => `Cerca de ${rua}`,
+    semNome: "Esquina sin nombre en el mapa",
+    referencia: "Referencia",
+    opcional: "(opcional)",
+    referenciaPlaceholder: "Ej.: frente a la farmacia",
+    referenciaApoio: "El chofer la escucha con el pedido.",
+    esperarAqui: "Esperar aquí",
+    gpsImpreciso:
+      "Tu ubicación no es exacta. Revisa que el pin esté en tu esquina.",
+    pinoLonge: (distancia: string) =>
+      `Estás a ${distancia}. Camina hasta la esquina antes de apartar: cuando llegue el carro tendrás solo 1 minuto.`,
+    semGps: "No encontramos tu ubicación. Mueve el mapa hasta tu esquina.",
+    activarUbicacion: "Activar ubicación",
+    referenciaBloqueada: "Esa referencia no se puede usar.",
+    mapaFalhou: "No pudimos cargar el mapa. Revisa tus datos.",
+    reintentar: "Reintentar",
+    limite:
+      "Ya buscaste varias veces seguidas. Espera un momento y vuelve a intentar.",
+  },
 };

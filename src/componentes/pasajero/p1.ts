@@ -6,8 +6,13 @@ export interface Posicao {
   lng: number;
 }
 
+/** Uma leitura do GPS; `precisaoM` null quando o aparelho não informa. */
+export interface PosicaoGps extends Posicao {
+  precisaoM: number | null;
+}
+
 /** "carregando" enquanto o GPS lê; null = sem permissão ou sem leitura. */
-export type LeituraPosicao = Posicao | null | "carregando";
+export type LeituraPosicao = PosicaoGps | null | "carregando";
 
 export type EstadoGrade =
   | { tipo: "carregando" }

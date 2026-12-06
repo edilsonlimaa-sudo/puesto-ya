@@ -5,21 +5,21 @@ import { useQuery } from "@tanstack/react-query";
 
 import { lerPosicaoAtual } from "@/servicos/localizacao";
 
-import type { LeituraPosicao, Posicao } from "./p1";
+import type { LeituraPosicao, PosicaoGps } from "./p1";
 
 /** O GPS pode demorar a responder sem céu aberto: depois disso, "sem localização". */
 const ESPERA_GPS_MS = 12_000;
 
 export const CHAVE_POSICAO = ["pasajero", "posicao"] as const;
 
-async function lerComEspera(): Promise<Posicao | null> {
+async function lerComEspera(): Promise<PosicaoGps | null> {
   let id: ReturnType<typeof setTimeout> | undefined;
   const espera = new Promise<null>((r) => {
     id = setTimeout(() => r(null), ESPERA_GPS_MS);
   });
   try {
     const l = await Promise.race([lerPosicaoAtual(), espera]);
-    return l ? { lat: l.lat, lng: l.lng } : null;
+    return l ? { lat: l.lat, lng: l.lng, precisaoM: l.precisaoM } : null;
   } finally {
     clearTimeout(id);
   }
