@@ -23,7 +23,7 @@ import {
   CartaoCarro,
   CartaoEsqueleto,
 } from "@/componentes/pasajero/CartaoCarro";
-import { fimDoLimite, restante } from "@/componentes/pasajero/p2";
+import { distanciaM, fimDoLimite, restante } from "@/componentes/pasajero/p2";
 import {
   agoraMs,
   aplicarResposta,
@@ -226,8 +226,14 @@ export default function P3() {
   const idade = idadeDados(lista.dataUpdatedAt, agora);
   const bloqueado = limiteAte !== null;
 
-  const esquinaPos = ultima.data ?? null;
-  const esquinaNome = ultima.data?.nome ?? busca?.esquina_nome ?? "";
+  // A esquina da busca vem do estado; o nome mostrado ("Cerca de …") é o que a P2
+  // salvou no celular, se for a mesma esquina (o servidor guarda só a rua).
+  const esquinaPos = busca ? { lat: busca.lat, lng: busca.lng } : null;
+  const ultimaAqui =
+    ultima.data && esquinaPos && distanciaM(ultima.data, esquinaPos) < 120
+      ? ultima.data
+      : null;
+  const esquinaNome = ultimaAqui?.nome ?? busca?.esquina_nome ?? "";
   // PY-089: "Tú" na esquina e os carros da lista, com a mesma distância do cartão.
   const marcadores = marcadoresLista(
     esquinaPos,

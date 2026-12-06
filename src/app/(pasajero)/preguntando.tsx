@@ -155,8 +155,9 @@ export default function P4() {
     if (semProximo && motivo) irParaP3(motivo, nome);
   }, [semProximo, motivo, nome]);
   const nenhum = f.fase === "nenhum" && !!estado.data && !cancelou;
+  // Aberta sem pedido que esta tela tenha visto: nada a mostrar (regra da base).
   useEffect(() => {
-    if (nenhum) irParaP3();
+    if (nenhum) router.replace("/destino" as Href);
   }, [nenhum]);
 
   const [dialogo, setDialogo] = useState(false);
