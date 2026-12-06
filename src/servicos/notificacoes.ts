@@ -8,6 +8,7 @@
 // - Toda decisão da caixa de avisos (Realtime ou push, app na frente, no fundo ou morto)
 //   reposta a notificação com identifier = entidade; efeitos (voz, recibo) uma vez por aviso_id.
 // - Token do FCM em `push_tokens` (só num build com google-services.json; no Expo Go e na web, não).
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Notifications from "expo-notifications";
 import {
   AndroidImportance,
@@ -179,6 +180,56 @@ export async function tirarVencidas(): Promise<void> {
   }
 }
 
+// ── A7 [Espero un poco más] pela notificação: a CH3 precisa saber ─────────
+// O toque pode vir pela task com o app fechado: a escolha fica gravada (até 1 h).
+const CHAVE_ESPERA = "a7_esperou";
+type OuvinteEspera = (apartadoId: string) => void;
+const ouvintesEspera = new Set<OuvinteEspera>();
+
+async function lerEspera(): Promise<Record<string, number>> {
+  try {
+    const bruto = await AsyncStorage.getItem(CHAVE_ESPERA);
+    return bruto ? (JSON.parse(bruto) as Record<string, number>) : {};
+  } catch {
+    return {};
+  }
+}
+
+async function marcarEsperou(apartadoId: string): Promise<void> {
+  const agora = Date.now();
+  const atual = await lerEspera();
+  const limpo = Object.fromEntries(
+    Object.entries(atual).filter(([, ms]) => agora - ms < 60 * 60 * 1000),
+  );
+  limpo[apartadoId] = agora;
+  await AsyncStorage.setItem(CHAVE_ESPERA, JSON.stringify(limpo)).catch(
+    () => {},
+  );
+  for (const fn of ouvintesEspera) {
+    try {
+      fn(apartadoId);
+    } catch {
+      // a tela não derruba a ação
+    }
+  }
+}
+
+/** O chofer já tocou [Espero un poco más] (na notificação ou na CH3) para este apartado? */
+export async function esperouMais(apartadoId: string): Promise<boolean> {
+  return (await lerEspera())[apartadoId] !== undefined;
+}
+
+/** A CH3 marca quando o toque é na tela, para a notificação e a tela concordarem. */
+export const marcarEsperouMais = marcarEsperou;
+
+/** Avisa a CH3 quando o toque vem pela notificação com o app aberto. Devolve o desligar. */
+export function aoEsperarMais(fn: OuvinteEspera): () => void {
+  ouvintesEspera.add(fn);
+  return () => {
+    ouvintesEspera.delete(fn);
+  };
+}
+
 // ── botões das notificações (PY-025, PY-178) ──────────────────────────────
 /**
  * Toque num botão: tira a notificação (corta o som do `pedido`) e chama o servidor.
@@ -240,7 +291,8 @@ export async function responderPelaAcao(
       if (res?.ok) await (await fixa()).desligarEnvio();
       break;
     }
-    case "so_tirar":
+    case "esperar":
+      await marcarEsperou(acao.apartado);
       break;
   }
   return true;

@@ -168,7 +168,7 @@ describe("notificação do aviso (spec §3)", () => {
       pedido: "e-1",
       resposta: "no",
     });
-    expect(a("A7", "esperar")).toEqual({ tipo: "so_tirar" });
+    expect(a("A7", "esperar")).toEqual({ tipo: "esperar", apartado: "e-1" });
     expect(a("A7", "nao_estava")).toEqual({
       tipo: "acao_apartado",
       apartado: "e-1",

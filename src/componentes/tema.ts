@@ -17,6 +17,7 @@ export const cor = {
   noite: "#16181D",
   noite2: "#22252C",
   noite3: "#30343D",
+  noiteLinha: "#5A606B", // contorno de botão no fundo escuro ([No estaba])
   noiteTexto2: "#A2A8B1",
   // faixas
   faixaAviso: "#FFF3C4",

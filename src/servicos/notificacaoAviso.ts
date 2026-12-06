@@ -253,8 +253,8 @@ export type AcaoNotificacao =
   | { tipo: "abrir_deixar" }
   | { tipo: "sigues"; motivo?: "silencios" | "parado" }
   | { tipo: "deixar_de_rodar"; motivo?: "silencios" | "parado" }
-  /** "Espero un poco más": nada no servidor, só tira a notificação (spec CH3) */
-  | { tipo: "so_tirar" };
+  /** A7 "Espero un poco más": nada no servidor; tira a notificação e avisa a CH3 (spec CH3) */
+  | { tipo: "esperar"; apartado: string };
 
 /** Toque num botão → o que fazer. Toque no corpo ou botão desconhecido → null (abre o app). */
 export function acaoDaNotificacao(
@@ -280,7 +280,7 @@ export function acaoDaNotificacao(
         ? { tipo: "responder_pedido", pedido: id, resposta: acao }
         : null;
     case "A7":
-      if (acao === "esperar") return { tipo: "so_tirar" };
+      if (acao === "esperar") return { tipo: "esperar", apartado: id };
       return acao === "nao_estava"
         ? { tipo: "acao_apartado", apartado: id, acao: "nao_estava" }
         : null;

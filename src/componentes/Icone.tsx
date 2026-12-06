@@ -36,6 +36,23 @@ const DESENHOS = {
       <Path d="M3.8 10.5h6.3M13.9 10.5h6.3M12 14v6.5" />
     </>
   ),
+  // proibido: "No voy a poder pasar" do menu ⋮ (ch3-menu-apartado.html)
+  proibido: (
+    <>
+      <Circle cx="12" cy="12" r="8.5" />
+      <Path d="M6 6l12 12" />
+    </>
+  ),
+  // bandeira: "flag" do kit ("Reportar")
+  bandeira: <Path d="M5 21V4M5 4h11l-2 4 2 4H5" />,
+  // opcoes: "more" do kit (o ⋮ do cartão)
+  opcoes: (
+    <>
+      <Circle cx="12" cy="5.5" r="1.3" />
+      <Circle cx="12" cy="12" r="1.3" />
+      <Circle cx="12" cy="18.5" r="1.3" />
+    </>
+  ),
   plus: <Path d="M12 5v14M5 12h14" />,
   minus: <Path d="M5 12h14" />,
   bell: (

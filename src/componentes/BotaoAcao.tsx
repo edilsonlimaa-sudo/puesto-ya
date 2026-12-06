@@ -21,6 +21,10 @@ export type VarianteBotao =
   | "contorno"
   /** [Lleno] da CH3: texto branco e contorno amarelo, no fundo escuro (ch3-rodando) */
   | "contornoChofer"
+  /** secundário no fundo escuro: cinza cheio e texto branco ([Cambiar a …], .screen--dark .btn--secondary) */
+  | "secundarioChofer"
+  /** contorno cinza e texto branco no fundo escuro ([No estaba], ch3-no-aparece) */
+  | "contornoNoite"
   | "texto"
   | "perigo";
 
@@ -132,6 +136,14 @@ const variantes: Record<VarianteBotao, { caixa: ViewStyle; texto: string }> = {
   contorno: { caixa: { borderWidth: 2 }, texto: cor.preto },
   contornoChofer: {
     caixa: { borderWidth: 2, borderColor: cor.amarelo },
+    texto: cor.branco,
+  },
+  secundarioChofer: {
+    caixa: { backgroundColor: cor.noite3 },
+    texto: cor.branco,
+  },
+  contornoNoite: {
+    caixa: { borderWidth: 2, borderColor: cor.noiteLinha },
     texto: cor.branco,
   },
   texto: { caixa: { height: 48 }, texto: cor.azul },
