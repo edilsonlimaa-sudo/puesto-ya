@@ -1,7 +1,7 @@
 -- PY-108 · estado_atual completo: P4, P5, CH2/CH3, com_viagens e sem_ping (spec §1.4; arq §4.2)
 BEGIN;
 DELETE FROM public.sessoes_rodar;
-SELECT plan(9);
+SELECT plan(10);
 
 CREATE FUNCTION pg_temp.u(x text) RETURNS uuid LANGUAGE sql AS $$
   SELECT format('00000000-0000-0000-0108-0000000000%s', x)::uuid $$;
@@ -30,6 +30,8 @@ SELECT is(pg_temp.estado('c1') #>> '{sessao,apartados_n}', '1', 'sessão com o a
 SELECT testes.chamar(pg_temp.u('a1'), format('SELECT public.acao_apartado(%L, ''ja_subi'')',
   (SELECT id FROM public.apartados WHERE pedido_id = (SELECT id FROM p1))));
 SELECT is(pg_temp.estado('a1', true) #>> '{viagens,0,nome}', 'José', 'com_viagens: o apartado de hoje, com o nome do chofer');
+SELECT is((pg_temp.estado('a1', true) #> '{viagens,0}') - ARRAY['apartado_id','aceito_em','fechado_em','resultado','esquina_nome','nome']::text[],
+  '{"modelo": "Corsa", "cor": "gris", "placa": "AB123CD"}'::jsonb, 'viagem da passageira traz o carro do chofer (C7)');
 SELECT ok(NOT (pg_temp.estado('a1') ? 'viagens'), 'sem com_viagens, sem a lista');
 
 -- chofer com o último ping há > 30 min: o estado_atual o põe fora (sem_ping)

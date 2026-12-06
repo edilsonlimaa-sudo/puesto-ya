@@ -225,6 +225,10 @@ export interface Viagem {
   esquina_nome: string | null;
   /** Passageira: o nome do chofer; chofer: o da passageira. */
   nome: string | null;
+  /** Só na passageira: o carro do chofer (C7 "Sobre José · Malibu blanco AB 123 CD"); chofer: null. */
+  modelo: string | null;
+  cor: string | null;
+  placa: string | null;
 }
 
 export interface EstadoAtual {
