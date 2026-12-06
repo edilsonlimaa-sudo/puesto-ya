@@ -4,19 +4,17 @@
 import { Image } from "expo-image";
 import { type ComponentRef, useEffect, useRef, useState } from "react";
 import {
-  Linking,
   Platform,
-  Pressable,
   StyleSheet,
-  Text,
   View,
   type GestureResponderEvent,
   type LayoutChangeEvent,
 } from "react-native";
 
-import { cor, raio } from "@/componentes/tema";
+import { cor } from "@/componentes/tema";
 
-import type { MarcadorMapa, PropsMapa } from "./mapa";
+import type { PropsMapa } from "./mapa";
+import { cantoDaCaixa, ordenarMarcadores } from "./mapaLogica";
 import {
   arrastar,
   limitarZoom,
@@ -26,11 +24,11 @@ import {
   urlTile,
   type Coordenada,
 } from "./mapaTiles";
+import { AtribuicaoOsm, MarcadorVisual } from "./mapaVisuais";
 
 // A política de uso dos tiles do OSM pede um User-Agent que identifique o app.
 const CABECALHOS =
   Platform.OS === "web" ? undefined : { "User-Agent": "PuestoYa-dev/1.0" };
-const URL_ATRIBUICAO = "https://www.openstreetmap.org/copyright";
 
 interface Vista {
   centro: Coordenada;
@@ -183,59 +181,22 @@ export function MapaReserva({
           />
         ))}
         {largura > 0 &&
-          marcadores.map((m) => (
-            <Marcador
+          ordenarMarcadores(marcadores).map((m) => (
+            <View
               key={m.id}
-              m={m}
-              p={projetar(m.coord, vista.centro, vista.z, largura, altura)}
-            />
+              style={[
+                estilos.marcador,
+                cantoDaCaixa(
+                  m.tipo,
+                  projetar(m.coord, vista.centro, vista.z, largura, altura),
+                ),
+              ]}
+            >
+              <MarcadorVisual m={m} />
+            </View>
           ))}
       </View>
-      <Pressable
-        style={estilos.atribuicao}
-        onPress={() => void Linking.openURL(URL_ATRIBUICAO)}
-        accessibilityRole="link"
-      >
-        <Text style={estilos.atribuicaoTexto}>
-          © OpenStreetMap contributors
-        </Text>
-      </Pressable>
-    </View>
-  );
-}
-
-function Marcador({ m, p }: { m: MarcadorMapa; p: { x: number; y: number } }) {
-  if (m.tipo === "voce") {
-    // pino azul com a ponta no ponto; "Tú" à esquerda (p3-carros.png)
-    return (
-      <View style={[estilos.voce, { left: p.x - 16, top: p.y - 44 }]}>
-        <View style={estilos.voceCabeca}>
-          <View style={estilos.voceMiolo} />
-        </View>
-        <View style={estilos.voceHaste} />
-        {m.rotulo ? (
-          <View style={estilos.voceRotulo}>
-            <Text style={estilos.voceRotuloTexto}>{m.rotulo}</Text>
-          </View>
-        ) : null}
-      </View>
-    );
-  }
-  return (
-    <View
-      style={[
-        estilos.carro,
-        { left: p.x - 18, top: p.y - 10, opacity: m.apagado ? 0.5 : 1 },
-      ]}
-    >
-      <View style={estilos.carroCorpo}>
-        <View style={estilos.carroVidro} />
-      </View>
-      {m.rotulo ? (
-        <View style={estilos.carroRotulo}>
-          <Text style={estilos.carroRotuloTexto}>{m.rotulo}</Text>
-        </View>
-      ) : null}
+      <AtribuicaoOsm />
     </View>
   );
 }
@@ -252,75 +213,5 @@ const estilos = StyleSheet.create({
     width: TAMANHO_TILE,
     height: TAMANHO_TILE,
   },
-  atribuicao: {
-    position: "absolute",
-    right: 4,
-    bottom: 4,
-    backgroundColor: "rgba(255,255,255,0.8)",
-    borderRadius: 4,
-    paddingHorizontal: 4,
-    paddingVertical: 1,
-  },
-  atribuicaoTexto: { fontSize: 10, color: cor.cinza700 },
-  voce: { position: "absolute", width: 32, height: 44, alignItems: "center" },
-  voceCabeca: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: cor.azul,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 3,
-    borderColor: "rgba(11,79,214,0.25)",
-  },
-  voceMiolo: {
-    width: 11,
-    height: 11,
-    borderRadius: 6,
-    backgroundColor: cor.branco,
-  },
-  voceHaste: { width: 3, height: 12, backgroundColor: cor.azul },
-  voceRotulo: {
-    position: "absolute",
-    right: 38,
-    top: 6,
-    backgroundColor: cor.preto,
-    borderRadius: raio.pill,
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-  },
-  voceRotuloTexto: { color: cor.branco, fontWeight: "700", fontSize: 14 },
-  // largo o bastante para o rótulo não quebrar linha (filho absoluto mede pelo pai)
-  carro: { position: "absolute", width: 160, height: 20 },
-  carroCorpo: {
-    width: 36,
-    height: 20,
-    borderRadius: 6,
-    backgroundColor: cor.cinza300,
-    borderWidth: 1.5,
-    borderColor: cor.cinza700,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  carroVidro: {
-    width: 14,
-    height: 12,
-    borderRadius: 3,
-    backgroundColor: cor.cinza700,
-  },
-  carroRotulo: {
-    position: "absolute",
-    left: 26,
-    bottom: 22,
-    backgroundColor: cor.branco,
-    borderRadius: raio.pill,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    shadowColor: "#000",
-    shadowOpacity: 0.12,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
-  },
-  carroRotuloTexto: { color: cor.preto, fontWeight: "600", fontSize: 14 },
+  marcador: { position: "absolute" },
 });

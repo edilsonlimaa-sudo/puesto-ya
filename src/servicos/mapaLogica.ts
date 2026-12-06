@@ -1,0 +1,70 @@
+// Lógica pura do adaptador do mapa (PY-086): qual implementação roda, conversões
+// para o MapLibre e a geometria dos marcadores. Sem React, para o Jest.
+import type { MarcadorMapa } from "./mapa";
+import type { Coordenada } from "./mapaTiles";
+
+export type ImplementacaoMapa = "maplibre" | "reserva";
+
+/** dev build / loja Android → MapLibre; Expo Go e web → mapa de reserva (PY-303). */
+export function escolherImplementacao(temNativo: boolean): ImplementacaoMapa {
+  return temNativo ? "maplibre" : "reserva";
+}
+
+/** Estilo vetorial do OpenFreeMap: sem chave, sem conta. Só o cache automático
+ *  do MapLibre; nada é baixado de propósito (D-058). */
+export const ESTILO_OPENFREEMAP =
+  "https://tiles.openfreemap.org/styles/liberty";
+
+/** Sempre visível em cima do mapa (spec §9). */
+export const ATRIBUICAO_OSM = "© OpenStreetMap contributors";
+export const URL_ATRIBUICAO_OSM = "https://www.openstreetmap.org/copyright";
+
+/** O MapLibre usa [lng, lat]; o app usa { lat, lng }. */
+export function paraLngLat(c: Coordenada): [number, number] {
+  return [c.lng, c.lat];
+}
+
+export function deLngLat(p: readonly [number, number]): Coordenada {
+  return { lat: p[1], lng: p[0] };
+}
+
+/** Diferença menor que isto (~1 cm) é o mesmo lugar: a tela devolvendo o centro
+ *  que o próprio mapa informou não deve mexer a câmera. */
+const TOLERANCIA_GRAUS = 1e-7;
+
+export function mesmoCentro(a: Coordenada, b: Coordenada): boolean {
+  return (
+    Math.abs(a.lat - b.lat) < TOLERANCIA_GRAUS &&
+    Math.abs(a.lng - b.lng) < TOLERANCIA_GRAUS
+  );
+}
+
+/**
+ * Caixa de cada marcador, com o ponto da coordenada no centro exato da caixa.
+ * Assim o MapLibre ancora em "center" sem deslocamento, e o mapa de reserva
+ * posiciona com `left = x - largura/2`, `top = y - altura/2`.
+ *  - voce: a ponta do pino fica no centro; o rótulo ("Tú") à esquerda do pino.
+ *  - carro: o centro do carro fica no centro; o rótulo (distância) em cima, à direita.
+ */
+export const CAIXA_MARCADOR = {
+  voce: { largura: 160, altura: 88 },
+  carro: { largura: 240, altura: 96 },
+} as const satisfies Record<
+  MarcadorMapa["tipo"],
+  { largura: number; altura: number }
+>;
+
+/** Canto superior esquerdo da caixa, dado o ponto do marcador na tela. */
+export function cantoDaCaixa(
+  tipo: MarcadorMapa["tipo"],
+  p: { x: number; y: number },
+): { left: number; top: number } {
+  const c = CAIXA_MARCADOR[tipo];
+  return { left: p.x - c.largura / 2, top: p.y - c.altura / 2 };
+}
+
+/** Ordem de desenho: carros apagados embaixo, depois os ativos, "Tú" por cima. */
+export function ordenarMarcadores(marcadores: MarcadorMapa[]): MarcadorMapa[] {
+  const peso = (m: MarcadorMapa) => (m.tipo === "voce" ? 2 : m.apagado ? 0 : 1);
+  return [...marcadores].sort((a, b) => peso(a) - peso(b));
+}
