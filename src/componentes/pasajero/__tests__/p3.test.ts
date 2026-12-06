@@ -10,8 +10,10 @@ import {
   falhaApartar,
   idadeDados,
   LISTA_VAZIA,
+  marcadoresLista,
   nomeCarro,
   proximoVencimento,
+  zoomLista,
 } from "../p3";
 
 const carro = (id: string, distancia_m: number, livres = 2): CarroLista => ({
@@ -222,5 +224,51 @@ describe("falhaApartar", () => {
     expect(falhaApartar(erro("muito_perto"))).toBe("muitoPerto");
     expect(falhaApartar(erro("estado_mudou"))).toBe("estadoMudou");
     expect(falhaApartar(erro("invalido"))).toBe("erro");
+  });
+});
+
+describe("mapa da P3", () => {
+  const l = {
+    carros: [carro("a", 420)],
+    saindo: [
+      { carro: carro("c", 850), motivo: "lotou" as const, ate: T0 + 5_000 },
+    ],
+  };
+  it("Tú na esquina e os carros dos cartões com a distância; o que saiu, apagado", () => {
+    const ms = marcadoresLista(
+      { lat: 9.74, lng: -63.18 },
+      cartoes(l, T0),
+      "Tú",
+      (m) => `${m} m`,
+    );
+    expect(ms).toEqual([
+      {
+        id: "a",
+        coord: { lat: 9.74, lng: -63.2 },
+        tipo: "carro",
+        rotulo: "420 m",
+      },
+      {
+        id: "c",
+        coord: { lat: 9.74, lng: -63.2 },
+        tipo: "carro",
+        rotulo: "850 m",
+        apagado: true,
+      },
+      {
+        id: "tu",
+        coord: { lat: 9.74, lng: -63.18 },
+        tipo: "voce",
+        rotulo: "Tú",
+      },
+    ]);
+    expect(marcadoresLista(null, [], "Tú", String)).toEqual([]);
+  });
+  it("zoom 14 quando algum carro passa de 650 m", () => {
+    expect(zoomLista(cartoes(l, T0))).toBe(14);
+    expect(
+      zoomLista(cartoes({ carros: [carro("a", 600)], saindo: [] }, T0)),
+    ).toBe(15);
+    expect(zoomLista([])).toBe(15);
   });
 });

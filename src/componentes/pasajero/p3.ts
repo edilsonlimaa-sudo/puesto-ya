@@ -148,3 +148,46 @@ export function falhaApartar(r: Resposta<unknown>): FalhaApartar | null {
       return "erro";
   }
 }
+
+/** Zoom do mapa da P3: 15 (~±900 m) se todos cabem; senão 14, para ver o raio de 1 km. */
+export const ZOOM_PERTO = 15;
+export const ZOOM_LONGE = 14;
+const CABE_NO_15_M = 650;
+
+export function zoomLista(cs: Cartao[]): number {
+  const longe = cs.some((c) => c.carro.distancia_m > CABE_NO_15_M);
+  return longe ? ZOOM_LONGE : ZOOM_PERTO;
+}
+
+export interface MarcadorP3 {
+  id: string;
+  coord: { lat: number; lng: number };
+  tipo: "voce" | "carro";
+  rotulo: string;
+  apagado?: boolean;
+}
+
+/** "Tú" na esquina e cada carro dos cartões com a distância (o que saiu, apagado). */
+export function marcadoresLista(
+  esquina: { lat: number; lng: number } | null,
+  cs: Cartao[],
+  rotuloTu: string,
+  distancia: (m: number) => string,
+): MarcadorP3[] {
+  const ms: MarcadorP3[] = cs.map((c) => ({
+    id: c.carro.chofer_id,
+    coord: { lat: c.carro.lat, lng: c.carro.lng },
+    tipo: "carro",
+    rotulo: distancia(c.carro.distancia_m),
+    ...(c.tipo === "saindo" ? { apagado: true } : {}),
+  }));
+  if (esquina) {
+    ms.push({
+      id: "tu",
+      coord: { lat: esquina.lat, lng: esquina.lng },
+      tipo: "voce",
+      rotulo: rotuloTu,
+    });
+  }
+  return ms;
+}

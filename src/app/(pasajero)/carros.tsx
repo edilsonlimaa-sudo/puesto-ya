@@ -30,7 +30,9 @@ import {
   falhaApartar,
   idadeDados,
   LISTA_VAZIA,
+  marcadoresLista,
   proximoVencimento,
+  zoomLista,
   type Cuantos,
   type FalhaApartar,
   type Lista,
@@ -38,13 +40,13 @@ import {
 import { cor, espaco, raio, texto } from "@/componentes/tema";
 import { lerUltimaEsquina } from "@/local/loDeSiempre";
 import { registrarEvento } from "@/servicos/eventos";
-import { Mapa, type MarcadorMapa } from "@/servicos/mapa";
+import { Mapa } from "@/servicos/mapa";
 import { abrirAjustesApp, lerAvisos, pedirAvisos } from "@/servicos/permissoes";
+import { metros } from "@/textos/formato";
 import { t } from "@/textos/es";
 
 const tx = t.pasajero.p3;
 
-const ZOOM_LISTA = 15; // ~2 km de largura: cabe o raio de 1 km (D-036)
 /** O mapa entra por baixo da folha (cantos arredondados). */
 const SOBREPOSICAO_FOLHA = 28;
 /** A folha nunca passa disto; o resto rola. */
@@ -200,16 +202,14 @@ export default function P3() {
 
   const esquinaPos = ultima.data ?? null;
   const esquinaNome = ultima.data?.nome ?? busca?.esquina_nome ?? "";
-  const marcadores: MarcadorMapa[] = esquinaPos
-    ? [
-        {
-          id: "tu",
-          coord: esquinaPos,
-          tipo: "voce",
-          rotulo: t.pasajero.p2.tu,
-        },
-      ]
-    : [];
+  // PY-089: "Tú" na esquina e os carros da lista, com a mesma distância do cartão.
+  const marcadores = marcadoresLista(
+    esquinaPos,
+    visiveis,
+    t.pasajero.p2.tu,
+    metros,
+  );
+  const zoom = zoomLista(visiveis);
 
   const alturaMapa = Math.max(
     0,
@@ -229,8 +229,9 @@ export default function P3() {
       <View style={[s.mapa, { height: alturaMapa }]}>
         {esquinaPos && alturaMapa > 0 && (
           <Mapa
+            key={zoom}
             centro={esquinaPos}
-            zoom={ZOOM_LISTA}
+            zoom={zoom}
             marcadores={marcadores}
             style={StyleSheet.absoluteFill}
           />
