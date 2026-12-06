@@ -42,6 +42,7 @@ export const chofer = {
     apartado: "Apartado",
     lleno: "Lleno",
     // Deshacer do toque no assento (arq §9.6); frases das ações da notificação fixa
+    // PROVISÓRIO: aguarda o fundador (usar estas frases na faixa do Deshacer é texto novo)
     montouUno: "Se montó uno",
     baixouUno: "Se bajó uno",
     deshacer: "Deshacer",
