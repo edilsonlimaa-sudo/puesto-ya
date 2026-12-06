@@ -172,6 +172,7 @@ export const pasajero = {
     dejoDeRodar: (nome: string) => `${nome} dejó de rodar. Busca otro carro.`,
     vencido: (nome: string) =>
       `Tu puesto con ${nome} ya no está apartado. Busca otro carro.`,
+    reporteRecibido: "Recibimos tu reporte. Lo revisamos nosotros.",
     buscarOtro: "Buscar otro carro",
     oChofer: "El chofer",
   },

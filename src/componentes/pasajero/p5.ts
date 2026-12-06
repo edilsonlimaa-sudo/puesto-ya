@@ -214,3 +214,32 @@ export function textoCompartir(ap: ApartadoPassageiro): string {
     esquina: ap.esquina_nome,
   });
 }
+
+// ── Depois de "No me he subido" (spec P5; contrato com a C7) ─────────────────
+/**
+ * A C7 volta com `?apartado=<id>&reportado=1` depois do report `marcou_que_subi`.
+ * A P5 mostra "Recibimos tu reporte…" (o apartado não reabre), a não ser que esse
+ * mesmo apartado esteja ativo (parâmetro velho numa navegação de volta).
+ */
+export function mostrarReportado(a: {
+  reportado: string | string[] | undefined;
+  apartado: string | string[] | undefined;
+  ativoId: string | null;
+}): boolean {
+  if (a.reportado !== "1") return false;
+  if (typeof a.apartado !== "string" || a.apartado === "") return false;
+  return a.ativoId !== a.apartado;
+}
+
+/** Se o prazo já passou e o servidor ainda diz "tolerancia", tenta de novo nisso. */
+export const DE_NOVO_TOLERANCIA_MS = 5000;
+
+/**
+ * Quando buscar o estado na tolerância: 1 s depois do tolerancia_fim do servidor;
+ * com o prazo já vencido (o cron ainda não virou), de novo em 5 s.
+ */
+export function msAteFimTolerancia(segundosAteFim: number): number {
+  return segundosAteFim > 0
+    ? segundosAteFim * 1000 + 1000
+    : DE_NOVO_TOLERANCIA_MS;
+}

@@ -10,6 +10,8 @@ import {
   faseP5,
   fracaoBarra,
   mostrarDijoQueSi,
+  mostrarReportado,
+  msAteFimTolerancia,
   resultadoDoAviso,
   textoFim,
   tipoFim,
@@ -265,5 +267,43 @@ describe("textoCompartir (PY-208)", () => {
   it("textos da folha de cancelar", () => {
     expect(pasajero.p5.noLlego("José")).toBe("José no llegó");
     expect(pasajero.p5.porQueCancelas).toBe("¿Por qué cancelas?");
+  });
+});
+
+describe("depois de No me he subido (contrato C7)", () => {
+  it("reportado=1 com o apartado: mostra o fim do report", () => {
+    expect(
+      mostrarReportado({ reportado: "1", apartado: "a1", ativoId: null }),
+    ).toBe(true);
+    expect(
+      mostrarReportado({ reportado: "1", apartado: "a1", ativoId: "a2" }),
+    ).toBe(true);
+  });
+  it("sem o parâmetro, sem o apartado, ou o mesmo apartado ativo: não", () => {
+    expect(
+      mostrarReportado({ reportado: undefined, apartado: "a1", ativoId: null }),
+    ).toBe(false);
+    expect(
+      mostrarReportado({ reportado: "1", apartado: undefined, ativoId: null }),
+    ).toBe(false);
+    expect(
+      mostrarReportado({ reportado: ["1"], apartado: "a1", ativoId: null }),
+    ).toBe(false);
+    expect(
+      mostrarReportado({ reportado: "1", apartado: "a1", ativoId: "a1" }),
+    ).toBe(false);
+  });
+  it("texto da spec", () => {
+    expect(pasajero.p5.reporteRecibido).toBe(
+      "Recibimos tu reporte. Lo revisamos nosotros.",
+    );
+  });
+});
+
+describe("msAteFimTolerancia", () => {
+  it("1 s depois do fim; prazo vencido sem virar: de novo em 5 s", () => {
+    expect(msAteFimTolerancia(42)).toBe(43_000);
+    expect(msAteFimTolerancia(1)).toBe(2_000);
+    expect(msAteFimTolerancia(0)).toBe(5_000);
   });
 });

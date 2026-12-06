@@ -1,7 +1,7 @@
 // P5 · Tu puesto está apartado (spec P5; telas p5-apartado.png e p5-buen-viaje.png;
 // D-021, D-022, D-024, D-048, D-049). A distância chega pelo canal a cada ping do
 // chofer (usePosicoes); a tela segura o fim do apartado (regra da base, 309298d).
-import { router, type Href } from "expo-router";
+import { router, useLocalSearchParams, type Href } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -35,6 +35,8 @@ import {
   faseP5,
   fracaoBarra,
   mostrarDijoQueSi,
+  mostrarReportado,
+  msAteFimTolerancia,
   subiPrincipal,
   textoFim,
   tipoFim,
@@ -137,8 +139,19 @@ export default function P5() {
   const apId = f.fase === "nenhum" ? null : f.apartado.id;
   const posicao = usePosicoes((x) => (apId ? x.porApartado[apId] : undefined));
 
+  // Volta da C7 depois de "No me he subido" (?apartado=&reportado=1, contrato C7).
+  const params = useLocalSearchParams<{
+    apartado?: string;
+    reportado?: string;
+  }>();
+  const reportado = mostrarReportado({
+    reportado: params.reportado,
+    apartado: params.apartado,
+    ativoId: f.fase === "ativo" ? f.apartado.id : null,
+  });
+
   // Sem nada a mostrar (aberta à mão, ou fechou sem aviso): P1 (regra da base).
-  const nenhum = f.fase === "nenhum" && !!estado.data;
+  const nenhum = f.fase === "nenhum" && !!estado.data && !reportado;
   useEffect(() => {
     if (nenhum) router.replace("/destino" as Href);
   }, [nenhum]);
@@ -151,18 +164,32 @@ export default function P5() {
     if (estadoCanal && estadoTela && estadoCanal !== estadoTela)
       void queryClient.invalidateQueries({ queryKey: CHAVES.estado });
   }, [estadoCanal, estadoTela]);
-  // chegando → tolerancia (30 s sem recibo) e tolerancia → tolerancia_vencida vêm do
-  // cron, sem aviso à passageira nem ping novo: nesses estados a tela busca o estado.
-  const vigiar =
-    !offline && (estadoTela === "chegando" || estadoTela === "tolerancia");
+  // chegando → tolerancia (recibo do B5 ou 30 s) e tolerancia → tolerancia_vencida vêm
+  // do servidor sem aviso à passageira nem ping novo:
+  // - em chegando (no máximo ~30 s), a tela busca o estado a cada 5 s;
+  // - em tolerancia, uma busca só, 1 s depois do tolerancia_fim (relógio do servidor);
+  //   se o cron ainda não virou, a resposta nova rearma e tenta em 5 s.
+  const vigiarChegando = !offline && estadoTela === "chegando";
   useEffect(() => {
-    if (!vigiar) return;
+    if (!vigiarChegando) return;
     const id = setInterval(
       () => void queryClient.invalidateQueries({ queryKey: CHAVES.estado }),
       VIGIAR_MS,
     );
     return () => clearInterval(id);
-  }, [vigiar]);
+  }, [vigiarChegando]);
+  const fimTolerancia =
+    !offline && f.fase === "ativo" && f.apartado.estado === "tolerancia"
+      ? f.apartado.tolerancia_fim
+      : null;
+  useEffect(() => {
+    if (!fimTolerancia) return;
+    const id = setTimeout(
+      () => void queryClient.invalidateQueries({ queryKey: CHAVES.estado }),
+      msAteFimTolerancia(segundosAte(fimTolerancia, diferenca)),
+    );
+    return () => clearTimeout(id);
+  }, [fimTolerancia, diferenca, estado.dataUpdatedAt]);
 
   // apartado_cache: guarda a cada ping com o apartado aberto; some no fim.
   const doServidor = estado.data?.apartado ?? null;
@@ -209,6 +236,36 @@ export default function P5() {
   const [tela, setTela] = useState({ largura: 0, altura: 0 });
   const [alturaFolha, setAlturaFolha] = useState(0);
 
+  function buscarOutroCarro() {
+    void queryClient.invalidateQueries({ queryKey: CHAVES.estado });
+    router.replace("/carros" as Href);
+  }
+
+  // "Recibimos tu reporte…": o apartado não reabre; [Buscar otro carro] (spec P5).
+  if (reportado)
+    return (
+      <View
+        style={[
+          s.telaBranca,
+          { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 },
+        ]}
+      >
+        <View style={s.fimCentro}>
+          <Text style={s.fimTitulo} testID="p5-fim">
+            {tx.reporteRecibido}
+          </Text>
+        </View>
+        <View style={s.fimAcoes}>
+          <BotaoAcao
+            testID="p5-buscar-otro"
+            titulo={tx.buscarOtro}
+            local
+            onPress={buscarOutroCarro}
+          />
+        </View>
+      </View>
+    );
+
   if (f.fase === "nenhum") return <View style={s.telaBranca} />;
   const ap = f.apartado;
   const nome = ap.carro.nome_chofer || tx.oChofer;
@@ -240,10 +297,6 @@ export default function P5() {
     void queryClient.invalidateQueries({ queryKey: CHAVES.estado });
     router.replace("/destino" as Href);
   }
-  function buscarOtro() {
-    void queryClient.invalidateQueries({ queryKey: CHAVES.estado });
-    router.replace("/carros" as Href);
-  }
 
   // ── Fins ──────────────────────────────────────────────────────────────────
   if (f.fase === "fim") {
@@ -268,7 +321,7 @@ export default function P5() {
               testID="p5-buscar-otro"
               titulo={tx.buscarOtro}
               local
-              onPress={buscarOtro}
+              onPress={buscarOutroCarro}
             />
           </View>
         </View>
