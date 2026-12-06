@@ -149,6 +149,16 @@ export async function aplicarDecisao(d: Decisao): Promise<void> {
 // Registrado ao importar: vale no app e na task de fundo (headless), sem duplicar.
 aoDecidir((d) => void aplicarDecisao(d));
 
+/**
+ * A tela respondeu ao aviso (ex.: [Sí, paso] na CH2): tira a notificação da entidade, o que
+ * corta o som de ~10 s do canal `pedido`, e para a voz que ainda estiver falando.
+ */
+export async function tirarAviso(entidadeId: string): Promise<void> {
+  if (!android) return;
+  Speech.stop();
+  await Notifications.dismissNotificationAsync(entidadeId).catch(() => {});
+}
+
 /** Tira da gaveta os avisos cujo `vence_em` passou (hora do servidor). */
 export async function tirarVencidas(): Promise<void> {
   if (!android) return;
