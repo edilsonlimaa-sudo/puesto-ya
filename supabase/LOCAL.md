@@ -57,3 +57,14 @@ No começo do log a Edge diz `FCM ligado (projeto …)` ou `sem conta de serviç
 - A URL e o segredo da Edge ficam no Vault do banco. **Depois de todo `npx supabase db reset`, rode `npm run env:local` de novo** (o reset apaga o Vault). Sem eles a fila só espera; nada quebra.
 - Só sai push para quem tem token (`registrar_push_token`); sem token o aviso fica marcado `sem_token`.
 - Erros do FCM: `UNREGISTERED` (ou 404) apaga o token e não tenta mais; o resto (`FCM_400`, `FCM_503`, `OAuth_…`) tenta até 3 vezes, uma a cada 30 s no mínimo (`repescar-push`).
+
+## Teste de push no celular (PY-025, spikes 2 e 3)
+
+Precisa do dev build mais novo instalado e do celular na mesma Wi-Fi do computador.
+
+1. `npm run env:local` (o `.env.local` pega o IP da rede) e `npx expo start --dev-client --port 8082`.
+2. No celular: abrir o app, ler o QR, entrar como **José** (+58 414 000 0011, código das contas de teste acima), aceitar os avisos na C5.
+3. Conferir o token: `npm run push:teste -- estado` → `tokens` = 1.
+4. Pedido de verdade: `npm run push:teste -- pedido` (uma passageira de teste pede ao José). Repetir com o app na frente, no fundo, com a tela bloqueada e tirado dos recentes.
+5. Responder [No] ou [Sí, paso] na notificação e conferir com `npm run push:teste -- estado` (`recibo_canal`, `respondido`).
+6. Passageiro (spike 2): entrar como María (+58 414 000 0021) e `npm run push:teste -- aviso +584140000021 B5`.
