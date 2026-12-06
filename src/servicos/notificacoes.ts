@@ -13,7 +13,7 @@ import {
   AndroidNotificationVisibility,
 } from "expo-notifications";
 import * as Speech from "expo-speech";
-import { Platform } from "react-native";
+import { AppState, Platform } from "react-native";
 
 import type { Contexto } from "@/api/sessao";
 import type { Decisao } from "@/estado/avisos";
@@ -94,11 +94,9 @@ export async function criarCanais(): Promise<void> {
 }
 
 // ── decisão → notificação + efeitos ───────────────────────────────────────
-let contextoAtual: Contexto = "frente";
-/** A task de fundo marca o contexto antes de receber (a trava de sessão depende dele). */
-export function definirContexto(c: Contexto) {
-  contextoAtual = c;
-}
+/** A task também roda com o app na frente: o contexto da trava de sessão vem do AppState. */
+export const contextoAgora = (): Contexto =>
+  AppState.currentState === "active" ? "frente" : "tarefa";
 
 export async function aplicarDecisao(d: Decisao): Promise<void> {
   if (!android) return;
@@ -134,7 +132,7 @@ export async function aplicarDecisao(d: Decisao): Promise<void> {
       const recibo = n.recibo;
       // arq §7.4: o recibo não é ação do usuário; tenta até 3 vezes em ~3 s
       for (let i = 0; i < 3; i++) {
-        const r = await comSessao(contextoAtual, (rpc) =>
+        const r = await comSessao(contextoAgora(), (rpc) =>
           rpc.recibo({ tipo: recibo, id: d.entidade_id, canal: d.canal }),
         );
         if (r) break;
