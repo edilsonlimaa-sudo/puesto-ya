@@ -32,5 +32,19 @@ export const chofer = {
   // CH3 · Rodando (spec CH3)
   ch3: {
     volviste: "Volviste. Sigues rodando.",
+    libres: (n: number) => (n === 1 ? "1 puesto libre" : `${n} puestos libres`),
+    toca: "Toca cuando alguien se monte o se baje",
+    cambiarA: (ponta: string) => `Cambiar a ${ponta}`,
+    tu: "Tú",
+    libre: "Libre",
+    ocupado: "Ocupado",
+    // o nome entra com o cartão do apartado (PY-117): "Apartado · María"
+    apartado: "Apartado",
+    lleno: "Lleno",
+    // Deshacer do toque no assento (arq §9.6); frases das ações da notificação fixa
+    montouUno: "Se montó uno",
+    baixouUno: "Se bajó uno",
+    deshacer: "Deshacer",
+    semSinal: "Sin señal. No te llegan pedidos nuevos.",
   },
 };

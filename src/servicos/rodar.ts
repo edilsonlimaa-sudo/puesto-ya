@@ -1,7 +1,7 @@
 // Ciclo do chofer rodando (arq §9.5; spec CH1, CH3, §1.4 item 6; D-058). Dono: trilha Chofer.
 // O GPS, o ping e a notificação fixa são da base (servicoRodando.ts): daqui só se
 // chama ligarEnvio / desligarEnvio / estaRodandoAqui. Nunca rpc.ping nem expo-location.
-// (atualizarFixa fica com quem chama o atualizar_rodar, na CH3.)
+// atualizarFixa depois de cada atualizar_rodar (sentido, assentos).
 import { useEffect, useRef } from "react";
 import { AppState } from "react-native";
 import { create } from "zustand";
@@ -10,6 +10,7 @@ import { CHAVES, queryClient } from "@/api/consultas";
 import { ErroSemSinal, ErroSuspenso } from "@/api/resposta";
 import type {
   EstadoAtual,
+  OperacaoRodar,
   RespostaErro,
   RespostaOk,
   SessaoEstado,
@@ -18,6 +19,12 @@ import {
   faltaPassoEssencial,
   type Letreiro,
 } from "@/componentes/chofer/letreiro";
+import {
+  DESHACER_MS,
+  movsDoDelta,
+  somarMov,
+  type MovAssento,
+} from "@/componentes/chofer/assentos";
 import { decidirReabertura } from "@/componentes/chofer/rodarLogica";
 import { fabricante } from "@/estado/preparar";
 
@@ -31,6 +38,7 @@ import {
 import { sessaoAcabou } from "./rodandoLogica";
 import {
   aoPing,
+  atualizarFixa,
   desligarEnvio,
   estaRodandoAqui,
   ligarEnvio,
@@ -134,6 +142,7 @@ export async function pararRodar(
       await desligarEnvio();
       rodandoNesteJs = false;
       useVolviste.setState({ volviste: false });
+      limparPendente();
       return { tipo: "ok" }; // o estado leva à C8
     }
     return { tipo: "erro" };
@@ -146,6 +155,7 @@ export async function pararRodar(
   await desligarEnvio();
   rodandoNesteJs = false;
   useVolviste.setState({ volviste: false });
+  limparPendente();
   gravarSessao(r.sessao);
   return { tipo: "ok" };
 }
@@ -182,6 +192,7 @@ export async function sincronizarEnvio(
   } else if (d.acao === "desligar") {
     rodandoNesteJs = false;
     useVolviste.setState({ volviste: false });
+    limparPendente();
     await desligarEnvio();
   }
 }
@@ -209,14 +220,131 @@ export function useCicloRodar(sessao: SessaoEstado | null | undefined): void {
   }, []);
   // O ping disse que a sessão acabou (suspenso, encerrada noutro lugar): o envio
   // já se desligou; relê o estado para a guarda de rota sair da CH3.
+  // Seq mais novo que o do estado (ação da notificação fixa, apartado): relê também.
   useEffect(
     () =>
       aoPing((r) => {
-        if (!sessaoAcabou(r)) return;
-        rodandoNesteJs = false;
-        useVolviste.setState({ volviste: false });
+        if (sessaoAcabou(r)) {
+          rodandoNesteJs = false;
+          useVolviste.setState({ volviste: false });
+          limparPendente();
+        } else if (r.ignorado || !ref.current || r.seq <= ref.current.seq) {
+          return;
+        }
         void queryClient.invalidateQueries({ queryKey: CHAVES.estado });
       }),
     [],
   );
+}
+
+// ── CH3: sentido, assentos, [Lleno] (spec CH3; arq §4.2 atualizar_rodar) ───────
+
+export type ResultadoAcao =
+  | { tipo: "ok" }
+  /** trocar o sentido com alguém esperando: a CH3 pergunta (PY-177) */
+  | { tipo: "temApartados" }
+  | { tipo: "semSinal" }
+  | { tipo: "erro" };
+
+async function atualizar(o: OperacaoRodar): Promise<ResultadoAcao> {
+  const { rpc } = await import("@/api/rpc");
+  let r;
+  try {
+    r = await rpc.atualizarRodar(o);
+  } catch (e) {
+    if (e instanceof ErroSemSinal) return { tipo: "semSinal" };
+    if (e instanceof ErroSuspenso) return { tipo: "ok" }; // o estado leva à C8
+    return { tipo: "erro" };
+  }
+  if (!r.ok) {
+    if (r.erro === "tem_apartados") return { tipo: "temApartados" };
+    // estado_mudou (tela velha): redesenha com o estado real, sem erro na tela
+    void queryClient.invalidateQueries({ queryKey: CHAVES.estado });
+    return r.erro === "estado_mudou" ? { tipo: "ok" } : { tipo: "erro" };
+  }
+  gravarSessao(r.sessao);
+  if (r.sessao) void atualizarFixa(r.sessao);
+  return { tipo: "ok" };
+}
+
+/** [Cambiar a …]: troca o sentido. */
+export function trocarSentido(confirmado = false): Promise<ResultadoAcao> {
+  return atualizar({ op: "sentido", dados: { confirmado } });
+}
+
+/** [Lleno]: todos os Libre → Ocupado; apartados não mudam (D-051). */
+export function marcarLleno(): Promise<ResultadoAcao> {
+  limparPendente(); // o Lleno já cobre o toque pendente
+  return atualizar({
+    op: "assentos",
+    dados: { mov: "lleno", origem: "lleno" },
+  });
+}
+
+// Toque no assento: a tela muda na hora e o envio espera 5 s pelo Deshacer
+// (arq §9.6). Deshacer não chama o servidor; ir para o fundo envia na hora.
+
+interface Pendente {
+  /** +1 = alguém se montou; ainda não enviado */
+  delta: number;
+  enviando: boolean;
+  /** o envio falhou: o assento voltou ao do servidor */
+  falha: "semSinal" | "erro" | null;
+}
+
+export const useAssentoPendente = create<Pendente>()(() => ({
+  delta: 0,
+  enviando: false,
+  falha: null,
+}));
+
+let relogio: ReturnType<typeof setTimeout> | null = null;
+
+function pararRelogio(): void {
+  if (relogio) clearTimeout(relogio);
+  relogio = null;
+}
+
+function limparPendente(): void {
+  pararRelogio();
+  useAssentoPendente.setState({ delta: 0, falha: null });
+}
+
+export function tocarAssento(sessao: SessaoEstado, mov: MovAssento): void {
+  const p = useAssentoPendente.getState();
+  if (p.enviando) return;
+  const delta = somarMov(sessao, p.delta, mov);
+  useAssentoPendente.setState({ delta, falha: null });
+  pararRelogio();
+  if (delta !== 0)
+    relogio = setTimeout(() => void enviarAssentos(), DESHACER_MS);
+}
+
+export function desfazerAssento(): void {
+  if (useAssentoPendente.getState().enviando) return;
+  limparPendente();
+}
+
+/** Manda o toque pendente agora (venceu o Deshacer ou o app foi para o fundo). */
+export async function enviarAssentos(): Promise<void> {
+  pararRelogio();
+  const p = useAssentoPendente.getState();
+  const m = movsDoDelta(p.delta);
+  if (!m || p.enviando) return;
+  useAssentoPendente.setState({ enviando: true });
+  const passo = m.mov === "montou" ? 1 : -1;
+  let falha: Pendente["falha"] = null;
+  for (let i = 0; i < m.n; i++) {
+    const r = await atualizar({
+      op: "assentos",
+      dados: { mov: m.mov, origem: "tela" },
+    });
+    if (r.tipo === "semSinal" || r.tipo === "erro") {
+      falha = r.tipo;
+      break;
+    }
+    // a sessão gravada já tem este mov: tira do pendente para não contar duas vezes
+    useAssentoPendente.setState((s) => ({ delta: s.delta - passo }));
+  }
+  useAssentoPendente.setState({ delta: 0, enviando: false, falha });
 }
