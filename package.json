@@ -73,7 +73,9 @@
     "simulador": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON ferramentas/simulador/simulador.ts",
     "osm:local": "node ferramentas/osm/importar-local.mjs",
     "push:teste": "node ferramentas/push-teste.mjs",
-    "cena": "node ferramentas/cena.mjs"
+    "cena": "node ferramentas/cena.mjs",
+    "nuvem:migrar": "node ferramentas/nuvem/migrar.mjs",
+    "nuvem:preparar": "node ferramentas/nuvem/preparar.mjs"
   },
   "private": true,
   "jest": {
