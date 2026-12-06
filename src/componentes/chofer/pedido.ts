@@ -1,0 +1,75 @@
+// Regras puras da CH2 dentro do app (spec CH2; D-028, D-052, D-053).
+import type { EstadoAtual, PedidoChofer } from "@/api/tipos";
+
+/** Toques ignorados logo que a CH2 abre: os botões caem onde estavam os assentos. */
+export const TRAVA_TOQUE_MS = 800;
+/** A barra mostra 20 s; o prazo do servidor tem mais 3 s de folga (recibo + 20 + 3). */
+export const BARRA_MS = 20_000;
+export const FOLGA_MS = 3_000;
+/** Mensagens da CH2 depois da resposta ("Listo…", "Cancelaron el pedido.") */
+export const MENSAGEM_MS = 2_000;
+
+/** O pedido aberto do chofer no estado_atual (criado ou entregue). */
+export function pedidoAberto(
+  e: Pick<EstadoAtual, "pedido"> | undefined,
+): PedidoChofer | null {
+  const p = e?.pedido;
+  if (!p || !("repostado" in p)) return null;
+  return p.estado === "criado" || p.estado === "entregue" ? p : null;
+}
+
+type Prazo = Pick<PedidoChofer, "expira_em" | "recibo_em">;
+
+/**
+ * Fração da barra (1 = cheia). Termina 3 s antes do prazo do servidor. Sem recibo o
+ * `expira_em` ainda é o prazo do recibo (5 s), não o da resposta: barra cheia.
+ */
+export function fracaoBarra(p: Prazo, agoraMs: number): number {
+  if (!p.recibo_em) return 1;
+  const fim = Date.parse(p.expira_em) - FOLGA_MS;
+  return Math.max(0, Math.min(1, (fim - agoraMs) / BARRA_MS));
+}
+
+/** Sem recibo quem decide é o servidor (sem_recibo conta como silêncio, sem faixa). */
+export function venceu(p: Prazo, agoraMs: number): boolean {
+  return !!p.recibo_em && agoraMs >= Date.parse(p.expira_em);
+}
+
+export function podeTocar(abertoEmMs: number, agoraMs: number): boolean {
+  return agoraMs - abertoEmMs >= TRAVA_TOQUE_MS;
+}
+
+export type FimPedido =
+  /** Sí aceito: "Listo. María te espera en …" */
+  | {
+      tipo: "listo";
+      nome: string | null;
+      esquina: string | null;
+      referencia: string | null;
+    }
+  | { tipo: "cancelado" }
+  | { tipo: "semPuestos" }
+  | { tipo: "vencidoResposta" }
+  | { tipo: "semSinal" }
+  | { tipo: "erro" }
+  /** some sem mensagem (No, ou o pedido saiu do estado por outro motivo) */
+  | { tipo: "some" }
+  /** tempo acabou: some e a CH3 mostra "Se te pasó un pedido." */
+  | { tipo: "perdido" };
+
+/** O pedido sumiu do estado sem resposta daqui: o que o último aviso dele diz. */
+export function fimSemResposta(
+  tipoAviso: string | undefined,
+  p: Prazo,
+  agoraMs: number,
+): FimPedido {
+  if (tipoAviso === "A4") return { tipo: "cancelado" };
+  if (!p.recibo_em) return { tipo: "some" };
+  if (tipoAviso === "A3" || venceu(p, agoraMs)) return { tipo: "perdido" };
+  return { tipo: "some" };
+}
+
+/** Mensagem que fica 2 s na CH2; null = fecha na hora. */
+export function temMensagem(f: FimPedido): boolean {
+  return f.tipo !== "some" && f.tipo !== "perdido";
+}

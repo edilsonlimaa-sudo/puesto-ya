@@ -1,0 +1,249 @@
+// CH2 dentro do app (spec CH2; ch2-pedido.png): cobre a CH3 enquanto o pedido está
+// aberto. Texto grande; metade de baixo é botão: [No] ~1/3 e [Sí, paso] ~2/3.
+// Toques ignorados nos primeiros 0,8 s. A barra vem do `expira_em` do servidor.
+import { useEffect, useRef, useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+
+import type { PedidoChofer } from "@/api/tipos";
+import { Icone } from "@/componentes/Icone";
+import { cor, espaco } from "@/componentes/tema";
+import { agoraServidor } from "@/estado/relogio";
+import { useLocal } from "@/estado/store";
+import { responderPedido } from "@/servicos/rodar";
+import { t } from "@/textos/es";
+import { avisos } from "@/textos/es/avisos";
+import { aDistancia } from "@/textos/formato";
+
+import {
+  fimSemResposta,
+  type FimPedido,
+  fracaoBarra,
+  MENSAGEM_MS,
+  podeTocar,
+  temMensagem,
+  venceu,
+} from "./pedido";
+
+const tx = t.chofer.ch2;
+
+interface Props {
+  pedido: PedidoChofer;
+  /** o pedido ainda está aberto no estado do servidor */
+  aindaAberto: boolean;
+  /** tipo do aviso mais novo deste pedido (A2, A3 vencido, A4 cancelado) */
+  ultimoAviso: string | undefined;
+  aoFechar: (fim: FimPedido) => void;
+}
+
+function mensagem(f: FimPedido): string {
+  switch (f.tipo) {
+    case "listo":
+      return tx.listo(f.nome, f.esquina);
+    case "cancelado":
+      return tx.cancelado;
+    case "semPuestos":
+      return tx.semPuestos;
+    case "vencidoResposta":
+      return tx.vencido;
+    case "semSinal":
+      return tx.semSinal;
+    case "erro":
+      return t.geral.erroServidor;
+    default:
+      return "";
+  }
+}
+
+export function PedidoCH2({
+  pedido,
+  aindaAberto,
+  ultimoAviso,
+  aoFechar,
+}: Props) {
+  const dif = useLocal((s) => s.diferencaRelogioMs);
+  const [abertoEm] = useState(() => Date.now());
+  const [agora, setAgora] = useState(() => Date.now());
+  const [fim, setFim] = useState<FimPedido | null>(null);
+  const respondendo = useRef(false);
+  const ultimo = useRef({ pedido, aindaAberto, ultimoAviso, dif });
+  useEffect(() => {
+    ultimo.current = { pedido, aindaAberto, ultimoAviso, dif };
+  });
+
+  // Relógio da barra; o tempo acabado e o pedido que sumiu também se veem aqui.
+  useEffect(() => {
+    const id = setInterval(() => {
+      const ms = Date.now();
+      setAgora(ms);
+      if (respondendo.current) return;
+      const u = ultimo.current;
+      const srv = agoraServidor(u.dif, ms);
+      if (!u.aindaAberto)
+        setFim((f) => f ?? fimSemResposta(u.ultimoAviso, u.pedido, srv));
+      else if (venceu(u.pedido, srv)) setFim((f) => f ?? { tipo: "perdido" });
+    }, 100);
+    return () => clearInterval(id);
+  }, []);
+
+  // Mensagem de 2 s; sem mensagem, fecha logo.
+  useEffect(() => {
+    if (!fim) return;
+    const id = setTimeout(
+      () => aoFechar(fim),
+      temMensagem(fim) ? MENSAGEM_MS : 0,
+    );
+    return () => clearTimeout(id);
+  }, [fim, aoFechar]);
+
+  const responder = async (r: "si" | "no") => {
+    if (respondendo.current || fim || !podeTocar(abertoEm, Date.now())) return;
+    respondendo.current = true;
+    setFim(await responderPedido(pedido, r));
+  };
+
+  if (fim && temMensagem(fim)) {
+    return (
+      <SafeAreaView style={[s.tela, s.centro]} testID="ch2-mensagem">
+        <Text style={s.mensagem}>{mensagem(fim)}</Text>
+      </SafeAreaView>
+    );
+  }
+
+  const fracao = fracaoBarra(pedido, agoraServidor(dif, agora));
+  return (
+    <SafeAreaView style={s.tela} testID="ch2">
+      <View style={s.barra}>
+        <View style={[s.barraCheia, { width: `${fracao * 100}%` }]} />
+      </View>
+      <View style={s.texto}>
+        <Text style={s.pregunta}>{tx.pregunta}</Text>
+        {pedido.esquina_nome && (
+          <Text style={s.esquina} numberOfLines={3}>
+            {pedido.esquina_nome}
+          </Text>
+        )}
+        {pedido.referencia && (
+          <View style={s.ref}>
+            <Icone nome="pin" cor={cor.preto} tamanho={22} traco={2.4} />
+            <Text style={s.refTexto} numberOfLines={2}>
+              {pedido.referencia}
+            </Text>
+          </View>
+        )}
+        <Text style={s.pessoas}>
+          {`${avisos.personas(pedido.cuantos)}, ${aDistancia(pedido.distancia_m)}`}
+        </Text>
+      </View>
+      <View style={s.botoes}>
+        <Pressable
+          testID="ch2-no"
+          accessibilityRole="button"
+          accessibilityLabel={tx.no}
+          onPress={() => void responder("no")}
+          style={({ pressed }) => [s.botao, s.no, pressed && s.apertado]}
+        >
+          <Text style={s.xis}>✕</Text>
+          <Text style={[s.botaoTexto, { color: cor.branco }]}>{tx.no}</Text>
+        </Pressable>
+        <Pressable
+          testID="ch2-si"
+          accessibilityRole="button"
+          accessibilityLabel={tx.si}
+          onPress={() => void responder("si")}
+          style={({ pressed }) => [s.botao, s.si, pressed && s.apertado]}
+        >
+          <Icone nome="check" cor={cor.preto} tamanho={44} traco={3} />
+          <Text style={[s.botaoTexto, { color: cor.preto }]}>{tx.si}</Text>
+        </Pressable>
+      </View>
+    </SafeAreaView>
+  );
+}
+
+const s = StyleSheet.create({
+  tela: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: cor.noite,
+  },
+  centro: {
+    alignItems: "center",
+    justifyContent: "center",
+    padding: espaco.margem,
+  },
+  mensagem: {
+    fontSize: 32,
+    lineHeight: 38,
+    fontWeight: "700",
+    color: cor.branco,
+    textAlign: "center",
+    letterSpacing: -0.8,
+  },
+  barra: {
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: cor.noite3,
+    marginHorizontal: espaco.margem,
+    marginTop: espaco.s6,
+    overflow: "hidden",
+  },
+  barraCheia: { height: "100%", borderRadius: 5, backgroundColor: cor.branco },
+  texto: {
+    flex: 1,
+    paddingHorizontal: espaco.margem,
+    paddingTop: espaco.s8,
+    gap: 14,
+  },
+  pregunta: {
+    fontSize: 44,
+    lineHeight: 48,
+    fontWeight: "700",
+    letterSpacing: -1.8,
+    color: cor.branco,
+  },
+  esquina: {
+    fontSize: 30,
+    lineHeight: 34,
+    fontWeight: "800",
+    color: cor.branco,
+  },
+  ref: {
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    backgroundColor: cor.amarelo,
+    borderRadius: 18,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+  },
+  refTexto: {
+    flexShrink: 1,
+    fontSize: 21,
+    fontWeight: "800",
+    color: cor.preto,
+  },
+  pessoas: { fontSize: 22, color: cor.noiteTexto2 },
+  botoes: {
+    height: "45%",
+    flexDirection: "row",
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingBottom: 16,
+  },
+  botao: {
+    borderRadius: 40,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 18,
+  },
+  no: { flex: 1, backgroundColor: cor.noite3 },
+  si: { flex: 2, backgroundColor: cor.amarelo },
+  xis: { fontSize: 40, lineHeight: 44, color: cor.branco, fontWeight: "300" },
+  botaoTexto: { fontSize: 34, fontWeight: "700", letterSpacing: -1 },
+  apertado: { opacity: 0.85 },
+});
