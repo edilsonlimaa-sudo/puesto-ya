@@ -38,7 +38,7 @@ export const chofer = {
     tu: "Tú",
     libre: "Libre",
     ocupado: "Ocupado",
-    // o nome entra com o cartão do apartado (PY-117): "Apartado · María"
+    // "Apartado · María": o nome vai embaixo, menor, no mesmo assento
     apartado: "Apartado",
     lleno: "Lleno",
     // Deshacer do toque no assento (arq §9.6); frases das ações da notificação fixa
@@ -47,6 +47,22 @@ export const chofer = {
     deshacer: "Deshacer",
     semSinal: "Sin señal. No te llegan pedidos nuevos.",
     perdido: "Se te pasó un pedido. No pasa nada.",
+    // cartão "Te espera María" (sem mapa na v1) e assento Apartado (PY-117)
+    teEspera: (nome: string | null, n: number) =>
+      `Te espera ${nome ?? "tu pasajero"} · ${n === 1 ? "1 persona" : `${n} personas`}`,
+    llegaste: (nome: string | null) =>
+      `Llegaste a la esquina de ${nome ?? "tu pasajero"}`,
+    repetir: "Repetir",
+    seMonto: (nome: string | null) => `${nome ?? "Tu pasajero"} se montó`,
+    // com alguém esperando (spec CH3)
+    cambiarComApartado: (nome: string | null) =>
+      `Todavía te espera ${nome ?? "tu pasajero"}. ¿Cambiar igual?`,
+    siCambiar: "Sí, cambiar",
+    no: "No",
+    dejarComApartado: (nome: string | null) =>
+      `${nome ?? "Tu pasajero"} te está esperando. ¿Dejar de rodar igual?`,
+    siDejar: "Sí, dejar de rodar",
+    seguir: "Seguir rodando",
   },
 
   // CH2 · ¿Pasas por aquí? dentro do app (spec CH2)

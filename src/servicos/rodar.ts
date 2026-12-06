@@ -12,6 +12,7 @@ import { CHAVES, queryClient } from "@/api/consultas";
 import { ErroSemSinal, ErroSuspenso } from "@/api/resposta";
 import type {
   EstadoAtual,
+  ApartadoChofer,
   OperacaoRodar,
   PedidoChofer,
   RespostaErro,
@@ -232,6 +233,13 @@ export function useCicloRodar(sessao: SessaoEstado | null | undefined): void {
   useEffect(
     () =>
       aoPing((r) => {
+        if (!r.ignorado)
+          useDistancias.setState(
+            Object.fromEntries(
+              r.distancias.map((d) => [d.apartado_id, d.distancia_m]),
+            ),
+            true,
+          );
         if (sessaoAcabou(r)) {
           rodandoNesteJs = false;
           useVolviste.setState({ volviste: false });
@@ -243,12 +251,13 @@ export function useCicloRodar(sessao: SessaoEstado | null | undefined): void {
       }),
     [],
   );
-  // Pedido chegou (A2), venceu (A3) ou foi cancelado (A4): a CH2 lê o estado.pedido.
+  // Avisos do chofer mudam o pedido ou os apartados: relê o estado.
   useEffect(
     () =>
       aoDecidir((d) => {
         const tipo = d.aviso?.tipo;
-        if (tipo === "A2" || tipo === "A3" || tipo === "A4")
+        // pedido (A2–A4) e apartados (A5–A10): a CH2 e os cartões leem o estado
+        if (tipo && /^A([2-9]|10)$/.test(tipo))
           void queryClient.invalidateQueries({ queryKey: CHAVES.estado });
       }),
     [],
@@ -292,7 +301,7 @@ export function trocarSentido(confirmado = false): Promise<ResultadoAcao> {
 
 /** [Lleno]: todos os Libre → Ocupado; apartados não mudam (D-051). */
 export function marcarLleno(): Promise<ResultadoAcao> {
-  limparPendente(); // o Lleno já cobre o toque pendente
+  limparAssentos(); // o Lleno já cobre o toque pendente (apartados não mudam)
   return atualizar({
     op: "assentos",
     dados: { mov: "lleno", origem: "lleno" },
@@ -323,9 +332,16 @@ function pararRelogio(): void {
   relogio = null;
 }
 
-function limparPendente(): void {
+function limparAssentos(): void {
   pararRelogio();
   useAssentoPendente.setState({ delta: 0, falha: null });
+}
+
+/** Fim do rodar: nada pendente fica para a próxima sessão. */
+function limparPendente(): void {
+  limparAssentos();
+  pararRelogioApartado();
+  useApartadoPendente.setState({ apartado: null, falha: null });
 }
 
 export function tocarAssento(sessao: SessaoEstado, mov: MovAssento): void {
@@ -408,15 +424,7 @@ export async function responderPedido(
   }
   if (resposta === "no" || !r.apartado) return { tipo: "some" };
   const a = r.apartado;
-  falar(
-    t.chofer.ch2.vozTeEspera(
-      a.nome,
-      a.esquina_nome ? semAvenida(a.esquina_nome) : avisos.voz.semEsquina,
-      a.referencia
-        ? a.referencia.charAt(0).toLowerCase() + a.referencia.slice(1)
-        : null,
-    ),
-  );
+  repetirApartado(a);
   return {
     tipo: "listo",
     nome: a.nome,
@@ -427,10 +435,100 @@ export async function responderPedido(
 
 function falar(frase: string): void {
   try {
+    Speech.stop();
     Speech.speak(frase, { language: "es-419" });
   } catch {
     // sem motor de voz: a tela já mostra
   }
+}
+
+/** "María te espera en Orinoco con Juncal, frente a la farmacia." (Sí e [Repetir]) */
+export function repetirApartado(
+  a: Pick<ApartadoChofer, "nome" | "esquina_nome" | "referencia">,
+): void {
+  falar(
+    t.chofer.ch2.vozTeEspera(
+      a.nome,
+      a.esquina_nome ? semAvenida(a.esquina_nome) : avisos.voz.semEsquina,
+      a.referencia
+        ? a.referencia.charAt(0).toLowerCase() + a.referencia.slice(1)
+        : null,
+    ),
+  );
+}
+
+// ── CH3: apartados (PY-117; spec CH3; D-044/L-07) ──────────────────────────────
+
+/** Distâncias do último ping (mais novas que as do estado). */
+export const useDistancias = create<Record<string, number | null>>()(
+  () => ({}),
+);
+
+interface ApartadoPendente {
+  /** apartado fechado pelo toque, esperando o Deshacer */
+  apartado: { id: string; nome: string | null; puestos: number } | null;
+  enviando: boolean;
+  falha: "semSinal" | "erro" | null;
+}
+
+export const useApartadoPendente = create<ApartadoPendente>()(() => ({
+  apartado: null,
+  enviando: false,
+  falha: null,
+}));
+
+let relogioApartado: ReturnType<typeof setTimeout> | null = null;
+
+function pararRelogioApartado(): void {
+  if (relogioApartado) clearTimeout(relogioApartado);
+  relogioApartado = null;
+}
+
+/**
+ * Toque no assento Apartado: fecha o apartado inteiro (os N assentos viram Ocupado
+ * na hora). O envio espera 5 s; Deshacer cancela sem chamar o servidor.
+ */
+export function tocarApartado(a: ApartadoChofer): void {
+  const p = useApartadoPendente.getState();
+  if (p.enviando) return;
+  // outro apartado já esperando: manda esse antes (um Deshacer por vez)
+  if (p.apartado && p.apartado.id !== a.id) void enviarApartado();
+  if (useApartadoPendente.getState().enviando) return;
+  pararRelogioApartado();
+  useApartadoPendente.setState({
+    apartado: { id: a.id, nome: a.nome, puestos: a.puestos },
+    falha: null,
+  });
+  relogioApartado = setTimeout(() => void enviarApartado(), DESHACER_MS);
+}
+
+export function desfazerApartado(): void {
+  if (useApartadoPendente.getState().enviando) return;
+  pararRelogioApartado();
+  useApartadoPendente.setState({ apartado: null, falha: null });
+}
+
+/** Venceu o Deshacer (ou o app foi para o fundo): acao_apartado(subiu). */
+export async function enviarApartado(): Promise<void> {
+  pararRelogioApartado();
+  const { apartado, enviando } = useApartadoPendente.getState();
+  if (!apartado || enviando) return;
+  useApartadoPendente.setState({ enviando: true });
+  const { rpc } = await import("@/api/rpc");
+  let falha: ApartadoPendente["falha"] = null;
+  try {
+    const r = await rpc.acaoApartado(apartado.id, { acao: "subiu" });
+    if (r.ok && r.sessao) {
+      gravarSessao(r.sessao);
+      void atualizarFixa(r.sessao);
+    }
+    // estado_mudou (já fechado por ela, cancelado): o estado relido mostra o real
+  } catch (e) {
+    if (e instanceof ErroSemSinal) falha = "semSinal";
+    else if (!(e instanceof ErroSuspenso)) falha = "erro";
+  }
+  void queryClient.invalidateQueries({ queryKey: CHAVES.estado });
+  useApartadoPendente.setState({ apartado: null, enviando: false, falha });
 }
 
 /** "Se te pasó un pedido. No pasa nada." na CH3 depois que o tempo acabou. */

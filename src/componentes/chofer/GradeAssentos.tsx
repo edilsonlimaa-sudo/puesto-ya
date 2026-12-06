@@ -1,5 +1,6 @@
 // Assentos grandes da CH3: "Tú" fixo + um quadrado por puesto (ch3-rodando.png).
-// Libre (tracejado amarelo) → toca e monta; Ocupado → toca e baixa.
+// Libre (tracejado amarelo) → toca e monta; Ocupado → toca e baixa;
+// "Apartado · María" → toca e fecha o apartado inteiro (PY-117).
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { Icone } from "@/componentes/Icone";
@@ -11,11 +12,18 @@ import { fileiras, type TipoAssento } from "./assentos";
 interface Props {
   assentos: TipoAssento[];
   desligado: boolean;
+  /** nome de quem guardou cada assento Apartado (mesmo índice de `assentos`) */
+  nomes?: (string | null)[];
   /** índice na lista de assentos (sem o "Tú") */
   aoTocar: (indice: number) => void;
 }
 
-export function GradeAssentos({ assentos, desligado, aoTocar }: Props) {
+export function GradeAssentos({
+  assentos,
+  nomes = [],
+  desligado,
+  aoTocar,
+}: Props) {
   const tx = t.chofer.ch3;
   return (
     <View style={s.carro}>
@@ -31,6 +39,8 @@ export function GradeAssentos({ assentos, desligado, aoTocar }: Props) {
                   <Text style={s.tuTexto}>{tx.tu}</Text>
                 </View>
               );
+            const indice = i === 0 ? 0 : 1 + (i - 1) * 3 + j;
+            const nome = a === "apartado" ? nomes[indice] : null;
             const rotulo =
               a === "livre"
                 ? tx.libre
@@ -42,10 +52,10 @@ export function GradeAssentos({ assentos, desligado, aoTocar }: Props) {
                 key={j}
                 testID={`ch3-assento-${a}`}
                 accessibilityRole="button"
-                accessibilityLabel={rotulo}
+                accessibilityLabel={nome ? `${rotulo} · ${nome}` : rotulo}
                 accessibilityState={{ disabled: desligado }}
-                disabled={desligado || a === "apartado"}
-                onPress={() => aoTocar(i === 0 ? 0 : 1 + (i - 1) * 3 + j)}
+                disabled={desligado}
+                onPress={() => aoTocar(indice)}
                 style={({ pressed }) => [
                   s.assento,
                   s[a],
@@ -56,6 +66,11 @@ export function GradeAssentos({ assentos, desligado, aoTocar }: Props) {
                 <Text style={[s.rotulo, s[`${a}Texto`]]} numberOfLines={1}>
                   {rotulo}
                 </Text>
+                {nome ? (
+                  <Text style={s.nome} numberOfLines={1}>
+                    {nome}
+                  </Text>
+                ) : null}
               </Pressable>
             );
           })}
@@ -102,6 +117,12 @@ const s = StyleSheet.create({
   livreTexto: { color: cor.amarelo },
   ocupadoTexto: { color: cor.branco },
   apartadoTexto: { color: cor.preto, fontSize: 17 },
+  nome: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: cor.preto,
+    paddingHorizontal: 6,
+  },
   desligado: { opacity: 0.45 },
   apertado: { opacity: 0.75 },
 });

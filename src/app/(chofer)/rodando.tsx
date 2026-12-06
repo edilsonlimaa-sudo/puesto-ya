@@ -1,5 +1,5 @@
-// CH3 · Rodando, sem ninguém esperando (spec CH3; ch3-rodando.png; D-051, D-053).
-// O cartão "Te espera María" e o toque no Apartado entram no PY-117/PY-177.
+// CH3 · Rodando (spec CH3; ch3-rodando.png, ch3-te-espera.png; D-044, D-051, D-053, D-060).
+// Com alguém esperando entra o cartão "Te espera María"; o menu ⋮ entra no PY-177.
 import { useEffect, useState } from "react";
 import {
   AppState,
@@ -14,12 +14,21 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useEstado } from "@/api/consultas";
 import type { PedidoChofer } from "@/api/tipos";
 import { BotaoAcao, useSemSinal } from "@/componentes/BotaoAcao";
+import { Dialogo } from "@/componentes/Dialogo";
 import { Faixa } from "@/componentes/Faixa";
 import { Icone } from "@/componentes/Icone";
+import {
+  CartaoApartado,
+  CartaoCompacto,
+} from "@/componentes/chofer/CartaoApartado";
 import { GradeAssentos } from "@/componentes/chofer/GradeAssentos";
 import { type FimPedido, pedidoAberto } from "@/componentes/chofer/pedido";
 import { PedidoCH2 } from "@/componentes/chofer/PedidoCH2";
+import { cartoes } from "@/componentes/chofer/regrasApartado";
 import {
+  comApartadoFechado,
+  donosDosApartados,
+  indiceEntreApartados,
   reconciliar,
   livresNaTela,
   movDoToque,
@@ -31,15 +40,20 @@ import {
 } from "@/componentes/chofer/EtiquetaRodando";
 import { cor, espaco, raio } from "@/componentes/tema";
 import {
+  desfazerApartado,
   desfazerAssento,
+  enviarApartado,
   enviarAssentos,
   marcarLleno,
   marcarPedidoPerdido,
   pararRodar,
   type ResultadoAcao,
+  tocarApartado,
   tocarAssento,
   trocarSentido,
+  useApartadoPendente,
   useAssentoPendente,
+  useDistancias,
   usePedidoPerdido,
   useVolviste,
 } from "@/servicos/rodar";
@@ -70,45 +84,103 @@ export default function CH3() {
     if (fim.tipo === "perdido") marcarPedidoPerdido();
   };
   const { delta, enviando, falha } = useAssentoPendente();
+  const pendente = useApartadoPendente();
+  const distancias = useDistancias();
   const semSinal = useSemSinal();
   const [erro, setErro] = useState<string | null>(null);
   /** a última ordem dos assentos na tela, para o tocado ser o que muda */
   const [ordem, setOrdem] = useState<TipoAssento[]>([]);
+  /** a ordem antes do toque no Apartado, para o Deshacer devolver os mesmos assentos */
+  const [antesApartado, setAntesApartado] = useState<TipoAssento[]>([]);
+  /** "Todavía te espera María…" antes de trocar o sentido ou deixar de rodar */
+  const [pergunta, setPergunta] = useState<"sentido" | "dejar" | null>(null);
 
-  // Ir para o fundo manda o toque pendente na hora (o timer para em segundo plano).
+  // Ir para o fundo manda os toques pendentes na hora (o timer para em segundo plano).
   useEffect(() => {
     const sub = AppState.addEventListener("change", (s) => {
-      if (s !== "active") void enviarAssentos();
+      if (s === "active") return;
+      void enviarAssentos();
+      void enviarApartado();
     });
     return () => sub.remove();
   }, []);
 
   if (!sessao || sessao.estado !== "rodando") return <View style={s.tela} />;
 
-  const livres = livresNaTela(sessao, delta);
+  const apartados = estado?.apartados ?? [];
+  // o apartado fechado aqui só conta enquanto ainda está aberto no servidor
+  const pend = apartados.some(
+    (a) => a.id === pendente.apartado?.id && a.estado !== "fechado",
+  )
+    ? pendente.apartado
+    : null;
+  const contagem = comApartadoFechado(sessao, pend?.puestos ?? 0);
+  const lista = cartoes(apartados, distancias, pend?.id ?? null);
+  const quemEspera = lista[0]?.nome ?? null;
+  const donos = donosDosApartados(apartados, pend?.id ?? null);
+
+  const livres = livresNaTela(contagem, delta);
   const { origem } = origemDestino(sessao);
   const mostrarErro = (r: ResultadoAcao) => {
     if (r.tipo === "semSinal") setErro(t.geral.semSinal);
     else if (r.tipo === "erro") setErro(t.geral.erroServidor);
     else setErro(null);
   };
-  const assentos = reconciliar(ordem, sessao, delta);
+  const assentos = reconciliar(ordem, contagem, delta);
+  const nomes = assentos.map((a, i) =>
+    a === "apartado"
+      ? (donos[indiceEntreApartados(assentos, i)]?.nome ?? null)
+      : null,
+  );
   const tocar = (i: number) => {
+    setErro(null);
+    if (assentos[i] === "apartado") {
+      const dono = donos[indiceEntreApartados(assentos, i)];
+      const a = apartados.find((x) => x.id === dono?.apartadoId);
+      if (!a) return;
+      // os N assentos de María viram Ocupado juntos
+      const nova = assentos.map((x, j) =>
+        x === "apartado" &&
+        donos[indiceEntreApartados(assentos, j)]?.apartadoId === a.id
+          ? "ocupado"
+          : x,
+      );
+      setAntesApartado(assentos);
+      setOrdem(nova);
+      tocarApartado(a);
+      return;
+    }
     const mov = movDoToque(assentos[i]);
     if (!mov) return;
-    setErro(null);
     const nova = [...assentos];
     nova[i] = mov === "montou" ? "ocupado" : "livre";
     setOrdem(nova);
     tocarAssento(sessao, mov);
   };
+  const desfazerToqueApartado = () => {
+    desfazerApartado();
+    setOrdem(antesApartado);
+  };
 
-  const avisoFalha =
-    falha === "semSinal"
+  const sentido = async (confirmado: boolean) => {
+    const r = await trocarSentido(confirmado);
+    if (r.tipo === "temApartados") setPergunta("sentido");
+    else mostrarErro(r);
+  };
+  const dejar = async (confirmado: boolean) => {
+    const r = await pararRodar(confirmado);
+    if (r.tipo === "temApartados") setPergunta("dejar");
+    else if (r.tipo === "semSinal") setErro(t.geral.semSinal);
+    else if (r.tipo === "erro") setErro(t.geral.erroServidor);
+  };
+
+  const textoFalha = (f: "semSinal" | "erro" | null) =>
+    f === "semSinal"
       ? t.geral.semSinal
-      : falha === "erro"
+      : f === "erro"
         ? t.geral.erroServidor
         : null;
+  const avisoFalha = textoFalha(falha) ?? textoFalha(pendente.falha);
 
   return (
     <SafeAreaView style={s.tela}>
@@ -118,8 +190,16 @@ export default function CH3() {
         <BotaoSentido
           titulo={tx.cambiarA(origem)}
           desligado={semSinal}
-          onPress={async () => mostrarErro(await trocarSentido())}
+          onPress={() => sentido(false)}
         />
+
+        {lista.map((a, i) =>
+          i === 0 ? (
+            <CartaoApartado key={a.id} a={a} />
+          ) : (
+            <CartaoCompacto key={a.id} a={a} />
+          ),
+        )}
 
         <View>
           <Text style={s.libres} testID="ch3-libres">
@@ -130,7 +210,8 @@ export default function CH3() {
 
         <GradeAssentos
           assentos={assentos}
-          desligado={semSinal || enviando}
+          nomes={nomes}
+          desligado={semSinal || enviando || pendente.enviando}
           aoTocar={tocar}
         />
 
@@ -159,6 +240,19 @@ export default function CH3() {
             </Pressable>
           </View>
         )}
+        {pend && (
+          <View style={s.deshacer} testID="ch3-deshacer-apartado">
+            <Text style={s.deshacerTexto}>{tx.seMonto(pend.nome)}</Text>
+            <Pressable
+              accessibilityRole="button"
+              onPress={desfazerToqueApartado}
+              hitSlop={12}
+              disabled={pendente.enviando}
+            >
+              <Text style={s.deshacerBotao}>{tx.deshacer}</Text>
+            </Pressable>
+          </View>
+        )}
         {semSinal && <Faixa texto={tx.semSinal} tipo="aviso" />}
         {!semSinal && (avisoFalha ?? erro) && (
           <Faixa texto={(avisoFalha ?? erro) as string} tipo="erro" />
@@ -173,12 +267,37 @@ export default function CH3() {
         variante="contorno"
         escuro
         estilo={s.dejar}
-        onPress={async () => {
-          const r = await pararRodar(false);
-          // alguém esperando: a pergunta entra com o PY-117
-          if (r.tipo === "semSinal") setErro(t.geral.semSinal);
-          else if (r.tipo === "erro") setErro(t.geral.erroServidor);
-        }}
+        onPress={() => dejar(false)}
+      />
+      <Dialogo
+        visivel={pergunta === "sentido"}
+        titulo={tx.cambiarComApartado(quemEspera)}
+        botoes={[
+          {
+            titulo: tx.siCambiar,
+            onPress: async () => {
+              setPergunta(null);
+              await sentido(true);
+            },
+          },
+          { titulo: tx.no, local: true, onPress: () => setPergunta(null) },
+        ]}
+        onFechar={() => setPergunta(null)}
+      />
+      <Dialogo
+        visivel={pergunta === "dejar"}
+        titulo={tx.dejarComApartado(quemEspera)}
+        botoes={[
+          {
+            titulo: tx.siDejar,
+            onPress: async () => {
+              setPergunta(null);
+              await dejar(true);
+            },
+          },
+          { titulo: tx.seguir, local: true, onPress: () => setPergunta(null) },
+        ]}
+        onFechar={() => setPergunta(null)}
       />
       {naTela && (
         <PedidoCH2

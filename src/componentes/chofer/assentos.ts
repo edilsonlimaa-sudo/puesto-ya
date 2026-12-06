@@ -92,3 +92,53 @@ export function reconciliar(
   );
   return res.map((t) => t ?? (sobra.shift() as TipoAssento));
 }
+
+// ── Apartados (PY-117; spec CH3; D-044/L-07) ─────────────────────────────────
+
+/** O dono de cada assento Apartado, na ordem em que aparecem (um por puesto). */
+export interface DonoAssento {
+  apartadoId: string;
+  nome: string | null;
+}
+
+/**
+ * Toque no Apartado fecha o apartado inteiro: os N assentos dele viram Ocupado na
+ * hora (o envio espera o Deshacer). `pendente` = puestos do apartado fechado aqui.
+ */
+export function comApartadoFechado<C extends Contagem>(
+  c: C,
+  pendente: number,
+): C {
+  const p = Math.min(pendente, c.apartados_n);
+  return { ...c, ocupados: c.ocupados + p, apartados_n: c.apartados_n - p };
+}
+
+/** Um dono por assento apartado, sem o apartado que está esperando o Deshacer. */
+export function donosDosApartados(
+  apartados: {
+    id: string;
+    nome: string | null;
+    puestos: number;
+    estado: string;
+  }[],
+  pendenteId: string | null,
+): DonoAssento[] {
+  return apartados
+    .filter((a) => a.estado !== "fechado" && a.id !== pendenteId)
+    .flatMap((a) =>
+      Array.from({ length: a.puestos }, () => ({
+        apartadoId: a.id,
+        nome: a.nome,
+      })),
+    );
+}
+
+/** Índice de cada assento apartado entre os apartados (para achar o dono). */
+export function indiceEntreApartados(
+  assentos: TipoAssento[],
+  i: number,
+): number {
+  let k = -1;
+  for (let j = 0; j <= i; j++) if (assentos[j] === "apartado") k++;
+  return k;
+}
