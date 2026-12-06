@@ -64,7 +64,7 @@
     "lint": "expo lint",
     "test": "jest --passWithNoTests",
     "typecheck": "tsc --noEmit",
-    "db:test": "node scripts/supabase-rodando.mjs && supabase test db",
+    "db:test": "node scripts/db-test.mjs",
     "verificar": "npm run typecheck && npm run lint && npm test && npm run db:test",
     "prepare": "git config core.hooksPath .githooks",
     "env:local": "node scripts/env-local.mjs",

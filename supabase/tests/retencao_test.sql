@@ -35,7 +35,7 @@ SELECT testes.chamar(pg_temp.u('c3'), 'SELECT public.deixar_de_rodar(true)');
 UPDATE public.sessoes_rodar SET terminou_em = interno.agora() - interval '91 days', iniciou_em = interno.agora() - interval '92 days'
  WHERE chofer_id = pg_temp.u('c3');
 
--- eventos
+-- eventos (sem usuário: as consultas abaixo filtram por isso, porque o banco local tem eventos reais das trilhas)
 INSERT INTO public.eventos (tipo, ts, dados) VALUES
   ('esquina_marcada', interno.agora() - interval '31 days', '{"lat": 9.761234, "lng": -63.181234, "nome": "Av. Orinoco con Av. Juncal", "origem": "gps"}'),
   ('esquina_marcada', interno.agora() - interval '29 days', '{"lat": 9.771234, "lng": -63.181234, "nome": "Calle 1"}'),
@@ -61,7 +61,7 @@ SELECT is((SELECT count(*) FROM public.pedidos WHERE passageiro_id = pg_temp.u('
 SELECT is((SELECT array_agg(estado ORDER BY estado) FROM public.sessoes_rodar
             WHERE chofer_id IN (pg_temp.u('c1'), pg_temp.u('c2'), pg_temp.u('c3'))),
   ARRAY['rodando', 'rodando'], 'sessão fora há 91 dias apagada; as que rodam ficam');
-SELECT is((SELECT count(*) FROM public.eventos WHERE tipo = 'reconexao' AND ts < interno.agora() - interval '90 days'), 0::bigint,
+SELECT is((SELECT count(*) FROM public.eventos WHERE usuario_id IS NULL AND tipo = 'reconexao' AND ts < interno.agora() - interval '90 days'), 0::bigint,
   'evento de 91 dias apagado');
 
 -- 31 dias: arredondado
@@ -76,13 +76,13 @@ SELECT is((SELECT ARRAY[esquina_nome, referencia] FROM public.apartados WHERE bu
 SELECT ok((SELECT extensions.st_equals(a.esquina::extensions.geometry, b.esquina::extensions.geometry)
              FROM public.apartados a JOIN public.buscas b ON b.id = a.busca_id WHERE b.id = (SELECT id FROM b31)),
   'a esquina do apartado também vai para a grade');
-SELECT is((SELECT dados FROM public.eventos WHERE tipo = 'esquina_marcada' AND ts < interno.agora() - interval '30 days'),
+SELECT is((SELECT dados FROM public.eventos WHERE usuario_id IS NULL AND tipo = 'esquina_marcada' AND ts < interno.agora() - interval '30 days'),
   '{"lat": 9.761, "lng": -63.181, "origem": "gps", "arredondado": true}'::jsonb, 'esquina_marcada de 31 dias: 3 casas, sem nome');
 
 -- 29 dias: intacto
 SELECT is((SELECT ARRAY[esquina_nome, referencia, arredondada::text] FROM public.buscas WHERE id = (SELECT id FROM b29)),
   ARRAY['Av. Orinoco con Av. Juncal', 'frente a la panadería', 'false'], 'busca de 29 dias intacta');
-SELECT ok((SELECT dados ? 'nome' FROM public.eventos WHERE tipo = 'esquina_marcada' AND ts > interno.agora() - interval '30 days'),
+SELECT ok((SELECT dados ? 'nome' FROM public.eventos WHERE usuario_id IS NULL AND tipo = 'esquina_marcada' AND ts > interno.agora() - interval '30 days'),
   'esquina_marcada de 29 dias intacta');
 
 -- 2 dias: filas
