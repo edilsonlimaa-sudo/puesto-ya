@@ -6,6 +6,8 @@ import { cor as cores } from "./tema";
 const DESENHOS = {
   back: <Path d="M15 5l-7 7 7 7" />,
   check: <Path d="M5 12.5l4.5 4.5L19 7.5" />,
+  // close: o [No] da CH2 (ch2-pedido.html)
+  close: <Path d="M6 6l12 12M18 6L6 18" />,
   pin: (
     <>
       <Path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z" />
