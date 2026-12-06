@@ -12,6 +12,18 @@ const DESENHOS = {
       <Circle cx="12" cy="10" r="2.4" />
     </>
   ),
+  search: (
+    <>
+      <Circle cx="11" cy="11" r="6.5" />
+      <Path d="M16 16l4.5 4.5" />
+    </>
+  ),
+  user: (
+    <>
+      <Circle cx="12" cy="8" r="4" />
+      <Path d="M4.5 20.5c1.2-3.8 4-5.5 7.5-5.5s6.3 1.7 7.5 5.5" />
+    </>
+  ),
   plus: <Path d="M12 5v14M5 12h14" />,
   minus: <Path d="M5 12h14" />,
   bell: (
