@@ -113,4 +113,39 @@ export const pasajero = {
     /** sem o nome (não deveria faltar): o texto fica impessoal */
     oChofer: "El chofer",
   },
+
+  // P5 · Tu puesto está apartado (spec P5; D-021, D-022, D-024, D-027, D-048, D-049)
+  p5: {
+    dijoQueSi: (nome: string) =>
+      `¡${nome} dijo que sí! Tu puesto está apartado.`,
+    longe: (nome: string, d: string) => `${nome} está a ${d}`,
+    perto: (nome: string, d: string) => `${nome} se acerca · ${d}`,
+    apoioEspera:
+      "Espéralo en la esquina, mirando la calle. El aviso puede llegar tarde.",
+    barra: (nome: string, d: string) => `${nome}, a ${d}`,
+    barraSemDistancia: (nome: string) => nome,
+    tu: "Tú",
+    miraPlaca: "Antes de subir, mira la placa:",
+    apartaste: (n: number) => `Apartaste ${n} puestos`,
+    cancelarPuesto: "Cancelar puesto",
+    yaMeSubi: "Ya me subí",
+    porQueCancelas: "¿Por qué cancelas?",
+    yaNoLoNecesito: "Ya no lo necesito",
+    volver: "Volver",
+    // fins
+    buenViaje: "¡Buen viaje!",
+    marcoQueSubiste: (nome: string) => `${nome} marcó que te subiste.`,
+    noMeHeSubido: "No me he subido",
+    listo: "Listo",
+    cancelado: "Listo, cancelamos tu puesto.",
+    noEstabas: (nome: string) =>
+      `${nome} marcó que no estabas. Se liberó el puesto.`,
+    noPuedePasar: (nome: string) =>
+      `${nome} no va a poder pasar. Busca otro carro.`,
+    dejoDeRodar: (nome: string) => `${nome} dejó de rodar. Busca otro carro.`,
+    vencido: (nome: string) =>
+      `Tu puesto con ${nome} ya no está apartado. Busca otro carro.`,
+    buscarOtro: "Buscar otro carro",
+    oChofer: "El chofer",
+  },
 };
