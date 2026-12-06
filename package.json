@@ -70,7 +70,8 @@
     "env:local": "node scripts/env-local.mjs",
     "db:tipos": "supabase gen types --schema public > src/api/tipos-db.ts && prettier --write src/api/tipos-db.ts",
     "simulador": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON ferramentas/simulador/simulador.ts",
-    "osm:local": "node ferramentas/osm/importar-local.mjs"
+    "osm:local": "node ferramentas/osm/importar-local.mjs",
+    "push:teste": "node ferramentas/push-teste.mjs"
   },
   "private": true,
   "jest": {
