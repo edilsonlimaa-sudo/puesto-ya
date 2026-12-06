@@ -1,7 +1,7 @@
 // CH3 · Rodando (spec CH3; ch3-rodando.png, ch3-te-espera.png, ch3-no-aparece.png,
 // ch3-menu-apartado.png, ch3-se-monto-maria.png; D-044, D-048, D-051, D-053, D-056, D-060).
 // Com alguém esperando entra o cartão "Te espera María" com ⋮; A7 e A10 dentro do app.
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import {
   AppState,
@@ -54,6 +54,7 @@ import { agoraServidor } from "@/estado/relogio";
 import { useLocal } from "@/estado/store";
 import {
   acaoChofer,
+  conferirLocalizacao,
   desfazerApartado,
   desfazerAssento,
   enviarApartado,
@@ -73,6 +74,7 @@ import {
   useDistancias,
   useEsperando,
   useFaixaCH3,
+  useLocalizacaoPerdida,
   usePedidoPerdido,
   useVolviste,
 } from "@/servicos/rodar";
@@ -118,6 +120,7 @@ export default function CH3() {
   const [naoVou, setNaoVou] = useState<ApartadoChofer | null>(null);
   const esperando = useEsperando();
   const faixa = useFaixaCH3((s) => s.texto);
+  const semLocalizacao = useLocalizacaoPerdida((s) => s.perdida);
   // A10 "¿Se montó María?" e A9 "¿Sigues rodando?": avisos válidos não respondidos aqui
   const porEntidade = useAvisos((s) => s.porEntidade);
   const respondidos = useRespondidos();
@@ -134,6 +137,9 @@ export default function CH3() {
     });
     return () => sub.remove();
   }, []);
+
+  // Voltou da C5 ("Perdimos tu ubicación"): relê a permissão e religa o envio.
+  useFocusEffect(aoFocar);
 
   // A9 (10 min), A10 (30 min) e "Todavía somos pocos" (30 min): relógio lento basta
   useEffect(() => {
@@ -342,6 +348,15 @@ export default function CH3() {
               <Text style={s.deshacerBotao}>{tx.deshacer}</Text>
             </Pressable>
           </View>
+        )}
+        {semLocalizacao && (
+          <Pressable
+            testID="ch3-sem-localizacao"
+            accessibilityRole="button"
+            onPress={() => router.push("/prepara")}
+          >
+            <Faixa texto={tx.semLocalizacao} tipo="aviso" />
+          </Pressable>
         )}
         {semSinal && <Faixa texto={tx.semSinal} tipo="aviso" />}
         {!semSinal && (avisoFalha ?? erro) && (
@@ -564,3 +579,8 @@ const s = StyleSheet.create({
   deshacerBotao: { fontSize: 16, fontWeight: "800", color: cor.amarelo },
   dejar: { marginHorizontal: espaco.margem, marginBottom: espaco.s4 },
 });
+
+/** Fora do componente: o useFocusEffect pede uma função estável. */
+function aoFocar() {
+  void conferirLocalizacao();
+}

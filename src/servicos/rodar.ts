@@ -31,7 +31,7 @@ import {
 } from "@/componentes/chofer/assentos";
 import type { FimPedido } from "@/componentes/chofer/pedido";
 import { decidirReabertura } from "@/componentes/chofer/rodarLogica";
-import { fabricante } from "@/estado/preparar";
+import { fabricante, passoLocalizacao } from "@/estado/preparar";
 import { t } from "@/textos/es";
 import { avisos } from "@/textos/es/avisos";
 
@@ -119,6 +119,7 @@ export async function iniciarRodar(l: Letreiro): Promise<ResultadoIniciar> {
 
   rodandoNesteJs = true;
   useVolviste.setState({ volviste: false }); // Salir novo: sem faixa velha
+  useLocalizacaoPerdida.setState({ perdida: false });
   await ligarEnvio(r.sessao, r.proximo_intervalo);
   gravarSessao(r.sessao);
   return { tipo: "ok" };
@@ -197,13 +198,56 @@ export async function sincronizarEnvio(
   if (d.acao === "ligar" && sessao) {
     rodandoNesteJs = true;
     if (d.volviste) useVolviste.setState({ volviste: true });
-    await ligarEnvio(sessao);
+    await ligarComLocalizacao(sessao);
   } else if (d.acao === "desligar") {
     rodandoNesteJs = false;
     useVolviste.setState({ volviste: false });
     limparPendente();
     await desligarEnvio();
   }
+}
+
+// ── Localização perdida (PY-180; spec CH3 "Perdimos tu ubicación"; arq §9.5) ──
+
+/** A permissão de localização sumiu com a sessão rodando: a CH3 mostra a faixa → C5. */
+export const useLocalizacaoPerdida = create<{ perdida: boolean }>()(() => ({
+  perdida: false,
+}));
+
+async function localizacaoOk(): Promise<boolean> {
+  return passoLocalizacao(await lerLocalizacao(), "chofer") === "feito";
+}
+
+/** Liga o envio; sem permissão (revogada nos ajustes) o serviço não sobe: faixa. */
+async function ligarComLocalizacao(sessao: SessaoEstado): Promise<void> {
+  if (!(await localizacaoOk())) {
+    useLocalizacaoPerdida.setState({ perdida: true });
+    useVolviste.setState({ volviste: false }); // sem envio, "Sigues rodando" engana
+    return;
+  }
+  try {
+    await ligarEnvio(sessao);
+    useLocalizacaoPerdida.setState({ perdida: false });
+  } catch {
+    useLocalizacaoPerdida.setState({ perdida: true });
+  }
+}
+
+/**
+ * Relê a permissão com a sessão rodando (voltar à frente, voltar da C5). Se ela voltou
+ * depois de perdida, religa o envio aqui mesmo.
+ */
+export async function conferirLocalizacao(): Promise<void> {
+  const sessao = queryClient.getQueryData<RespostaOk<EstadoAtual>>(
+    CHAVES.estado,
+  )?.sessao;
+  if (!sessao || sessao.estado !== "rodando" || !rodandoNesteJs) return;
+  const estava = useLocalizacaoPerdida.getState().perdida;
+  if (!(await localizacaoOk())) {
+    useLocalizacaoPerdida.setState({ perdida: true });
+    return;
+  }
+  if (estava) await ligarComLocalizacao(sessao);
 }
 
 /**
@@ -223,7 +267,7 @@ export function useCicloRodar(sessao: SessaoEstado | null | undefined): void {
   useEffect(() => {
     const sub = AppState.addEventListener("change", (s) => {
       if (s === "active" && ref.current !== undefined)
-        void sincronizarEnvio(ref.current, true);
+        void sincronizarEnvio(ref.current, true).then(conferirLocalizacao);
     });
     return () => sub.remove();
   }, []);

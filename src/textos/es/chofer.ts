@@ -47,6 +47,8 @@ export const chofer = {
     deshacer: "Deshacer",
     semSinal: "Sin señal. No te llegan pedidos nuevos.",
     perdido: "Se te pasó un pedido. No pasa nada.",
+    // localização revogada com a sessão rodando: tocar abre a C5 (spec CH3)
+    semLocalizacao: "Perdimos tu ubicación. Toca para arreglarlo.",
     // 30 min sem nenhum pedido, 1 vez por turno (D-053)
     pocos:
       "Todavía somos pocos por aquí. Mientras más pasajeros usen Puesto Ya, más pedidos te llegan.",
