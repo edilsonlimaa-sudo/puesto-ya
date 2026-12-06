@@ -12,10 +12,11 @@ import { precisaRenovar, renovarComTrava, type Contexto } from "./sessao";
 import type { Database } from "./tipos-db";
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
-const chaveAnon = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
+// a chave pública do projeto ("publishable key" no Supabase; antes "anon")
+const chaveAnon = process.env.EXPO_PUBLIC_SUPABASE_KEY;
 if (!url || !chaveAnon) {
   throw new Error(
-    "Faltam EXPO_PUBLIC_SUPABASE_URL/ANON_KEY. No modo local: npm run env:local.",
+    "Faltam EXPO_PUBLIC_SUPABASE_URL/KEY. No modo local: npm run env:local.",
   );
 }
 

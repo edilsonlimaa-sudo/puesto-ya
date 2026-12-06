@@ -92,7 +92,7 @@ writeFileSync(
     "# Gerado por `npm run env:local`. Fora do git. Não copie para outros ambientes.",
     "EXPO_PUBLIC_AMBIENTE=local",
     `EXPO_PUBLIC_SUPABASE_URL=http://${host}:${porta}`,
-    `EXPO_PUBLIC_SUPABASE_ANON_KEY=${valores.ANON_KEY}`,
+    `EXPO_PUBLIC_SUPABASE_KEY=${valores.ANON_KEY}`,
     "",
   ].join("\n"),
 );

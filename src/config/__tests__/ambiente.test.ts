@@ -1,11 +1,16 @@
 import { lerAmbiente, validarBuild } from "../ambiente";
 
 describe("lerAmbiente", () => {
-  it.each(["local", "dev", "prod"])("aceita %s", (valor) => {
+  it.each(["local", "prod"])("aceita %s", (valor) => {
     expect(lerAmbiente(valor)).toBe(valor);
   });
 
-  it.each([undefined, "", "LOCAL", "producao", " local"])(
+  it("sem a variável é prod (D-073): a nuvem dispensa EXPO_PUBLIC_AMBIENTE", () => {
+    expect(lerAmbiente(undefined)).toBe("prod");
+    expect(lerAmbiente("")).toBe("prod");
+  });
+
+  it.each(["LOCAL", "producao", " local", "dev"])(
     "recusa %p (nunca cai em local sozinho)",
     (valor) => {
       expect(() => lerAmbiente(valor)).toThrow(/EXPO_PUBLIC_AMBIENTE inválido/);
@@ -18,7 +23,6 @@ describe("validarBuild", () => {
     expect(() => validarBuild("local", perfil)).toThrow(
       /exige EXPO_PUBLIC_AMBIENTE=prod/,
     );
-    expect(() => validarBuild("dev", perfil)).toThrow();
     expect(() => validarBuild("prod", perfil)).not.toThrow();
   });
 

@@ -1,18 +1,21 @@
-// Modo local explícito (D-064, PY-300).
-// Este arquivo não importa nada de React Native: é usado também pelo app.config.ts.
+// Modo local explícito (D-064, PY-300; D-073): só o .env.local (escrito pelo
+// `npm run env:local`) liga o modo local. Sem a variável, o app é prod (a nuvem,
+// .env ou variáveis do EAS). Este arquivo não importa nada de React Native: é usado
+// também pelo app.config.ts.
 
-export const AMBIENTES = ["local", "dev", "prod"] as const;
+export const AMBIENTES = ["local", "prod"] as const;
 export type Ambiente = (typeof AMBIENTES)[number];
 
 /** Perfis do EAS que só podem ser montados contra o backend de produção (arq §10). */
 const PERFIS_SO_PROD = ["production", "preview"];
 
 /**
- * Valida o valor da chave. Sem valor ou valor estranho é erro:
- * o modo local nunca liga por falta de configuração.
+ * Sem valor = prod. Valor estranho é erro. O modo local nunca liga por falta de
+ * configuração: só com `local` escrito de propósito.
  */
 export function lerAmbiente(valor: string | undefined): Ambiente {
-  if (valor && (AMBIENTES as readonly string[]).includes(valor)) {
+  if (valor === undefined || valor === "") return "prod";
+  if ((AMBIENTES as readonly string[]).includes(valor)) {
     return valor as Ambiente;
   }
   throw new Error(
