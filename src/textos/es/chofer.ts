@@ -68,9 +68,10 @@ export const chofer = {
       `${nome ?? "Tu pasajero"} te está esperando. ¿Dejar de rodar igual?`,
     siDejar: "Sí, dejar de rodar",
     seguir: "Seguir rodando",
-    // menu ⋮ do cartão (ch3-menu-apartado.png); "Reportar" entra com a C7 (PY-202)
+    // menu ⋮ do cartão (ch3-menu-apartado.png); "Reportar" abre a C7 (PY-202)
     masOpciones: "Más opciones",
     noVoyAPoder: "No voy a poder pasar",
+    reportar: "Reportar",
     leAvisamos: (nome: string | null) =>
       `¿Le avisamos a ${nome ?? "tu pasajero"} que no vas a poder pasar?`,
     siAvisar: "Sí, avisar",
@@ -99,5 +100,11 @@ export const chofer = {
     // voz depois do Sí: `onde` já sem "Av."; `ref` em minúscula no começo
     vozTeEspera: (nome: string | null, onde: string, ref: string | null) =>
       `${nome ?? "Tu pasajero"} te espera en ${onde}${ref ? `, ${ref}` : ""}.`,
+  },
+
+  // Conta (C6, C7): os textos da spec moram em comum.ts (t.c6, t.c7); aqui só o que falta lá.
+  conta: {
+    // PROVISÓRIO: aguarda o fundador (rótulo de acessibilidade do ✕ e do fundo do menu)
+    cerrar: "Cerrar",
   },
 };

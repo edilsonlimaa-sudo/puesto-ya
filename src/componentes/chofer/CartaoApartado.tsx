@@ -1,6 +1,7 @@
 // Cartão "Te espera María" da CH3, sem mapa na v1 (spec CH3; ch3-te-espera.png,
 // ch3-no-aparece.png, ch3-menu-apartado.png; D-056, D-060).
 // O 1º (o mais perto, ou o que não aparece) é grande; a partir do 2º, uma linha só.
+import { router } from "expo-router";
 import { type ComponentRef, useRef, useState } from "react";
 import {
   Modal,
@@ -55,7 +56,7 @@ export function CartaoApartado({ a, modo, aoNaoVouPoder, aoNoEstaba }: Props) {
         <Text style={[s.linha1, s.flex]} numberOfLines={1}>
           {perto ? tx.llegaste(a.nome) : linha1}
         </Text>
-        <BotaoMenu aoNaoVouPoder={aoNaoVouPoder} />
+        <BotaoMenu apartadoId={a.id} aoNaoVouPoder={aoNaoVouPoder} />
       </View>
       {a.esquina_nome && (
         <Text style={s.esquina} numberOfLines={2}>
@@ -106,7 +107,7 @@ export function CartaoCompacto({
       <Text style={[s.compactoTexto, s.flex]} numberOfLines={1}>
         {partes.join(" · ")}
       </Text>
-      <BotaoMenu aoNaoVouPoder={aoNaoVouPoder} />
+      <BotaoMenu apartadoId={a.id} aoNaoVouPoder={aoNaoVouPoder} />
     </View>
   );
 }
@@ -137,11 +138,35 @@ function LinkNoEstaba({ aoTocar }: { aoTocar: () => Promise<unknown> }) {
   );
 }
 
-/** ⋮ do cartão: menu escuro com "No voy a poder pasar" ("Reportar" entra com a C7). */
-function BotaoMenu({ aoNaoVouPoder }: { aoNaoVouPoder: () => void }) {
+/** ⋮ do cartão: menu escuro com "No voy a poder pasar" e "Reportar" (C7). */
+function BotaoMenu({
+  apartadoId,
+  aoNaoVouPoder,
+}: {
+  apartadoId: string;
+  aoNaoVouPoder: () => void;
+}) {
   const ref = useRef<ComponentRef<typeof Pressable>>(null);
   const { width } = useWindowDimensions();
   const [pos, setPos] = useState<{ top: number; right: number } | null>(null);
+  const itens = [
+    {
+      testID: "ch3-no-voy",
+      icone: "proibido" as const,
+      titulo: tx.noVoyAPoder,
+      onPress: aoNaoVouPoder,
+    },
+    {
+      testID: "ch3-reportar",
+      icone: "bandeira" as const,
+      titulo: tx.reportar,
+      onPress: () =>
+        router.push({
+          pathname: "/cuenta/reportar",
+          params: { apartado: apartadoId },
+        }),
+    },
+  ];
   return (
     <>
       <Pressable
@@ -157,9 +182,7 @@ function BotaoMenu({ aoNaoVouPoder }: { aoNaoVouPoder: () => void }) {
         }
         style={({ pressed }) => [s.menuBotao, pressed && { opacity: 0.6 }]}
       >
-        {[0, 1, 2].map((i) => (
-          <View key={i} style={s.ponto} />
-        ))}
+        <Icone nome="opcoes" cor={cor.preto} tamanho={24} traco={2.4} />
       </Pressable>
       <Modal
         transparent
@@ -170,21 +193,34 @@ function BotaoMenu({ aoNaoVouPoder }: { aoNaoVouPoder: () => void }) {
         <Pressable
           style={s.menuFundo}
           onPress={() => setPos(null)}
-          accessibilityLabel="Cerrar"
+          accessibilityLabel={t.chofer.conta.cerrar}
         >
           {pos && (
             <View style={[s.menu, pos]}>
-              <Pressable
-                testID="ch3-no-voy"
-                accessibilityRole="button"
-                onPress={() => {
-                  setPos(null);
-                  aoNaoVouPoder();
-                }}
-                style={({ pressed }) => [s.item, pressed && { opacity: 0.7 }]}
-              >
-                <Text style={s.itemTexto}>{tx.noVoyAPoder}</Text>
-              </Pressable>
+              {itens.map((it, i) => (
+                <Pressable
+                  key={it.testID}
+                  testID={it.testID}
+                  accessibilityRole="button"
+                  onPress={() => {
+                    setPos(null);
+                    it.onPress();
+                  }}
+                  style={({ pressed }) => [
+                    s.item,
+                    i > 0 && s.itemDivisor,
+                    pressed && { opacity: 0.7 },
+                  ]}
+                >
+                  <Icone
+                    nome={it.icone}
+                    cor={cor.branco}
+                    tamanho={24}
+                    traco={2.2}
+                  />
+                  <Text style={s.itemTexto}>{it.titulo}</Text>
+                </Pressable>
+              ))}
             </View>
           )}
         </Pressable>
@@ -280,10 +316,8 @@ const s = StyleSheet.create({
     borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
-    gap: 4,
     backgroundColor: cor.cinza100,
   },
-  ponto: { width: 5, height: 5, borderRadius: 3, backgroundColor: cor.preto },
   menuFundo: { flex: 1, backgroundColor: "rgba(0,0,0,0.5)" },
   menu: {
     position: "absolute",
@@ -292,6 +326,13 @@ const s = StyleSheet.create({
     paddingVertical: 6,
     minWidth: 240,
   },
-  item: { paddingVertical: 18, paddingHorizontal: 22 },
+  item: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+    paddingVertical: 18,
+    paddingHorizontal: 22,
+  },
+  itemDivisor: { borderTopWidth: 1, borderTopColor: cor.noite3 },
   itemTexto: { fontSize: 19, fontWeight: "700", color: cor.branco },
 });
