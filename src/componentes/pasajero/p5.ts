@@ -6,6 +6,8 @@ import type {
   EnvelopeAviso,
   ResultadoApartado,
 } from "@/api/tipos";
+import { horaCurta, placa } from "@/textos/formato";
+import { pasajero } from "@/textos/es/pasajero";
 
 /** Até aqui é "longe" ("José está a 600 m"); de 150 a 400 m, "se acerca" (spec P5). */
 export const PERTO_M = 400;
@@ -196,4 +198,19 @@ export function cacheUtil(
   if (c.apartado.estado === "fechado") return null;
   if (!(agora - c.salvo_em < CACHE_VALIDO_MS)) return null;
   return c;
+}
+
+// ── Compartir mi viaje (spec P5, D-020) ─────────────────────────────────────
+/** Texto do Compartir: carro, placa, chofer, letreiro, hora do Sí e esquina. */
+export function textoCompartir(ap: ApartadoPassageiro): string {
+  const c = ap.carro;
+  return pasajero.p5.textoCompartir({
+    carro: [c.modelo, c.cor].filter(Boolean).join(" "),
+    placa: c.placa ? placa(c.placa) : null,
+    nome: c.nome_chofer || pasajero.p5.oChofer,
+    origem: c.ponta_origem,
+    destino: c.ponta_destino,
+    hora: horaCurta(ap.aceito_em),
+    esquina: ap.esquina_nome,
+  });
 }

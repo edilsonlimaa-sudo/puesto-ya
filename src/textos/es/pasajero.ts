@@ -138,7 +138,24 @@ export const pasajero = {
     yaMeSubi: "Ya me subí",
     porQueCancelas: "¿Por qué cancelas?",
     yaNoLoNecesito: "Ya no lo necesito",
+    noLlego: (nome: string) => `${nome} no llegó`,
     volver: "Volver",
+    compartir: "Compartir",
+    reportar: "Reportar",
+    compartirMiViaje: "Compartir mi viaje",
+    /** Compartir mi viaje (spec P5, D-020): hora do Sí, sem link nem posição. */
+    textoCompartir: (a: {
+      carro: string;
+      placa: string | null;
+      nome: string;
+      origem: string;
+      destino: string;
+      hora: string;
+      esquina: string | null;
+    }) =>
+      `Voy en un ${a.carro}${a.placa ? `, placa ${a.placa}` : ""}, chofer ${a.nome}, ` +
+      `letrero ${a.origem} → ${a.destino}. Lo aparté a las ${a.hora}` +
+      `${a.esquina ? ` en ${a.esquina}` : ""} con Puesto Ya.`,
     // fins
     buenViaje: "¡Buen viaje!",
     marcoQueSubiste: (nome: string) => `${nome} marcó que te subiste.`,

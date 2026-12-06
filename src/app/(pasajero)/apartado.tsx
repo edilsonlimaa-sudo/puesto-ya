@@ -10,7 +10,14 @@ import { CHAVES, queryClient, useEstado } from "@/api/consultas";
 import type { ApartadoPassageiro } from "@/api/tipos";
 import { BotaoAcao } from "@/componentes/BotaoAcao";
 import { CarroLado } from "@/componentes/CarroLado";
-import { Dialogo } from "@/componentes/Dialogo";
+import {
+  IconesViagem,
+  PilulasViagem,
+} from "@/componentes/pasajero/AcoesViagem";
+import {
+  FolhaCancelar,
+  type MotivoCancelar,
+} from "@/componentes/pasajero/FolhaCancelar";
 import { Faixa } from "@/componentes/Faixa";
 import { Icone } from "@/componentes/Icone";
 import {
@@ -184,7 +191,7 @@ export default function P5() {
   const placaTexto = ap.carro.placa ? placa(ap.carro.placa) : "";
 
   async function acao(
-    a: { acao: "ja_subi" } | { acao: "cancelar"; motivo: "nao_preciso" },
+    a: { acao: "ja_subi" } | { acao: "cancelar"; motivo: MotivoCancelar },
   ) {
     setErro(false);
     const { rpc } = await import("@/api/rpc");
@@ -269,6 +276,7 @@ export default function P5() {
             </View>
             {placaTexto ? <Placa texto={placaTexto} /> : null}
           </View>
+          <PilulasViagem apartado={ap} />
         </View>
         <View style={s.fimAcoes}>
           <BotaoAcao
@@ -483,24 +491,31 @@ export default function P5() {
                 onPress={() => acao({ acao: "ja_subi" })}
                 estilo={s.acaoPrincipal}
               />
-              <BotaoAcao
-                testID="p5-cancelar"
-                titulo={tx.cancelarPuesto}
-                variante="texto"
-                onPress={() => setCancelar(true)}
-              />
+              <View style={s.acoes}>
+                <View style={s.acaoCancelar}>
+                  <BotaoAcao
+                    testID="p5-cancelar"
+                    titulo={tx.cancelarPuesto}
+                    variante="texto"
+                    onPress={() => setCancelar(true)}
+                  />
+                </View>
+                <IconesViagem apartado={ap} />
+              </View>
             </>
           ) : (
             <>
               <View style={s.acoes}>
-                <BotaoAcao
-                  testID="p5-cancelar"
-                  avisoSemSinal={null}
-                  titulo={tx.cancelarPuesto}
-                  variante="contorno"
-                  onPress={() => setCancelar(true)}
-                  estilo={s.acaoCancelar}
-                />
+                <View style={s.acaoCancelar}>
+                  <BotaoAcao
+                    testID="p5-cancelar"
+                    avisoSemSinal={null}
+                    titulo={tx.cancelarPuesto}
+                    variante="contorno"
+                    onPress={() => setCancelar(true)}
+                  />
+                </View>
+                <IconesViagem apartado={ap} />
               </View>
               <BotaoAcao
                 testID="p5-ya-me-subi"
@@ -514,18 +529,11 @@ export default function P5() {
         </View>
       </View>
 
-      <Dialogo
+      <FolhaCancelar
         visivel={cancelar}
-        titulo={tx.porQueCancelas}
+        nome={nome}
+        onEscolher={(motivo) => acao({ acao: "cancelar", motivo })}
         onFechar={() => setCancelar(false)}
-        botoes={[
-          {
-            titulo: tx.yaNoLoNecesito,
-            variante: "secundario",
-            onPress: () => acao({ acao: "cancelar", motivo: "nao_preciso" }),
-          },
-          { titulo: tx.volver, onPress: () => setCancelar(false), local: true },
-        ]}
       />
     </View>
   );
@@ -701,7 +709,12 @@ const s = StyleSheet.create({
   miraTexto: { flex: 1, fontSize: 15, lineHeight: 20, color: cor.preto },
   miraPlaca: { fontWeight: "700" },
   pago: { fontSize: 14, color: cor.cinza500, marginTop: 8 },
-  acoes: { flexDirection: "row", gap: 8, marginTop: 14 },
+  acoes: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 8,
+    marginTop: 14,
+  },
   acaoCancelar: { flex: 1 },
   acaoPrincipal: { marginTop: 14 },
   erro: { fontSize: 14, color: cor.vermelho, textAlign: "center" },

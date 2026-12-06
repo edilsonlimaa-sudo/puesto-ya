@@ -14,6 +14,7 @@ import {
   textoFim,
   tipoFim,
   subiPrincipal,
+  textoCompartir,
   tituloAtivo,
   ultimoPingMs,
   zoomApartado,
@@ -238,5 +239,31 @@ describe("cacheUtil (apartado_cache)", () => {
     expect(cacheUtil(c(), 1_000 + CACHE_VALIDO_MS)).toBeNull();
     expect(cacheUtil(c({ estado: "fechado" }), 2_000)).toBeNull();
     expect(cacheUtil(null, 2_000)).toBeNull();
+  });
+});
+
+describe("textoCompartir (PY-208)", () => {
+  it("texto da spec, com a hora do Sí", () => {
+    // 7:12 a. m. no relógio do celular
+    const sim = new Date(2026, 11, 6, 7, 12).toISOString();
+    expect(textoCompartir(ap({ aceito_em: sim }))).toBe(
+      "Voy en un Malibu blanco, placa AB 123 CD, chofer José, letrero " +
+        "Zona Industrial → Centro. Lo aparté a las 7:12 a. m. en " +
+        "Av. Orinoco con Av. Juncal con Puesto Ya.",
+    );
+  });
+  it("sem placa nem esquina: só o que existe, sem link", () => {
+    const sim = new Date(2026, 11, 6, 14, 5).toISOString();
+    const a = ap({ aceito_em: sim, esquina_nome: null });
+    const txt = textoCompartir({ ...a, carro: { ...a.carro, placa: "" } });
+    expect(txt).toBe(
+      "Voy en un Malibu blanco, chofer José, letrero Zona Industrial → " +
+        "Centro. Lo aparté a las 2:05 p. m. con Puesto Ya.",
+    );
+    expect(txt).not.toMatch(/http/);
+  });
+  it("textos da folha de cancelar", () => {
+    expect(pasajero.p5.noLlego("José")).toBe("José no llegó");
+    expect(pasajero.p5.porQueCancelas).toBe("¿Por qué cancelas?");
   });
 });
