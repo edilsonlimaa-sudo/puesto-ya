@@ -1,28 +1,18 @@
 import type { Viagem } from "@/api/tipos";
 
-import {
-  desfechoApagar,
-  horaCurta,
-  linkWhatsApp,
-  rotuloViagem,
-} from "../conta";
+import { desfechoApagar, linkWhatsApp, rotuloViagem } from "../conta";
 
 const v = (nome: string | null, esquina: string | null = null): Viagem => ({
   apartado_id: "ap-1",
-  aceito_em: "2026-12-06T18:15:00Z",
+  // hora local do teste, como no celular (horaCurta de formato.ts)
+  aceito_em: new Date(2026, 11, 6, 14, 15).toISOString(),
   fechado_em: null,
   resultado: null,
   esquina_nome: esquina,
   nome,
-});
-
-describe("horaCurta (Venezuela, UTC−4)", () => {
-  it("tarde, manhã, meio-dia e meia-noite", () => {
-    expect(horaCurta("2026-12-06T18:15:00Z")).toBe("2:15 p. m.");
-    expect(horaCurta("2026-12-06T11:05:00Z")).toBe("7:05 a. m.");
-    expect(horaCurta("2026-12-06T16:00:00Z")).toBe("12:00 p. m.");
-    expect(horaCurta("2026-12-07T04:30:00Z")).toBe("12:30 a. m.");
-  });
+  modelo: null,
+  cor: null,
+  placa: null,
 });
 
 describe("rotuloViagem", () => {

@@ -244,12 +244,14 @@ export default function C6() {
           />
           <Item
             testID="c6-terminos"
+            icone="documento"
             titulo={t.c6.terminos}
             seta
             onPress={() => abrirWeb("terminos")}
           />
           <Item
             testID="c6-escribenos"
+            icone="telefone"
             titulo={t.c6.escribenos}
             seta
             desligado={!whatsapp}
@@ -263,6 +265,7 @@ export default function C6() {
           />
           <Item
             testID="c6-borrar"
+            icone="lixeira"
             titulo={t.c6.borrarCuenta}
             perigo
             ultimo
@@ -372,13 +375,9 @@ export default function C6() {
   );
 }
 
-/** › à direita do item (o "back" do kit, virado). */
+/** › à direita do item */
 function Seta() {
-  return (
-    <View style={s.seta}>
-      <Icone nome="back" cor={cor.cinza500} tamanho={22} traco={2.2} />
-    </View>
-  );
+  return <Icone nome="seguir" cor={cor.cinza500} tamanho={22} traco={2.2} />;
 }
 
 function Item({
@@ -392,7 +391,6 @@ function Item({
   onPress,
 }: {
   testID: string;
-  /** PROVISÓRIO: documento, telefone e lixeira pedidos à base; até lá, só o espaço */
   icone?: NomeIcone;
   titulo: string;
   seta?: boolean;
@@ -505,7 +503,6 @@ const s = StyleSheet.create({
   itemIcone: { width: 24, alignItems: "center" },
   itemTexto: { flex: 1, fontSize: 18, fontWeight: "500", color: cor.preto },
   itemPerigo: { fontWeight: "700", color: cor.vermelho },
-  seta: { transform: [{ rotate: "180deg" }] },
   versao: {
     textAlign: "center",
     fontSize: 14,

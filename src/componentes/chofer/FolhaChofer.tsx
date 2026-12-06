@@ -72,9 +72,7 @@ export function FolhaChofer({
                   testID={b.testID}
                   titulo={b.titulo}
                   onPress={b.onPress}
-                  escuro
-                  // cinza cheio pede uma variante da base; por ora, contorno escuro
-                  variante={b.principal ? "chofer" : "contorno"}
+                  variante={b.principal ? "chofer" : "secundarioChofer"}
                   estilo={ladoALado ? s.botaoLado : undefined}
                 />
               ),

@@ -17,6 +17,9 @@ const viagem = (id: string, nome: string | null): Viagem => ({
   resultado: null,
   esquina_nome: "Av. Bolívar",
   nome,
+  modelo: null,
+  cor: null,
+  placa: null,
 });
 
 describe("motivos por papel", () => {
@@ -109,7 +112,22 @@ describe("sobreQuem", () => {
     expect(r?.nome).toBe("José");
     expect(r?.carro?.replace(/ /g, " ")).toBe("Malibu blanco AB 123 CD");
   });
-  it("passageiro com viagem já fechada: só o nome", () => {
+  it("passageiro com viagem já fechada: o carro vem da viagem", () => {
+    const r = sobreQuem("ap-1", {
+      papel: "passageiro",
+      viagens: [
+        {
+          ...viagem("ap-1", "José"),
+          modelo: "Aveo",
+          cor: "gris",
+          placa: "AB123CD",
+        },
+      ],
+      apartado: null,
+    });
+    expect(r?.carro?.replace(/ /g, " ")).toBe("Aveo gris AB 123 CD");
+  });
+  it("passageiro sem carro conhecido: só o nome", () => {
     expect(
       sobreQuem("ap-1", {
         papel: "passageiro",

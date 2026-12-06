@@ -55,13 +55,13 @@ export function textoParaEnviar(texto: string): string | undefined {
 
 export interface Sobre {
   nome: string;
-  /** "Malibu blanco AB 123 CD": só para o passageiro, quando o carro é conhecido */
+  /** "Malibu blanco AB 123 CD": só para o passageiro */
   carro: string | null;
 }
 
 /**
  * De quem é o reporte. O nome vem das viagens de hoje (estado_atual com viagens) ou,
- * se não estiver lá, do apartado ativo; o carro só do apartado ativo do passageiro.
+ * se não estiver lá, do apartado ativo; o carro (só para o passageiro) da viagem ou do apartado ativo.
  * Sem nome conhecido: null (a linha "Sobre …" não aparece).
  */
 export function sobreQuem(
@@ -82,8 +82,9 @@ export function sobreQuem(
   const atual = e.apartado?.id === apartadoId ? e.apartado.carro : null;
   const nome = viagem?.nome ?? atual?.nome_chofer;
   if (!nome) return null;
-  const partes = [atual?.modelo, atual?.cor].filter(Boolean).join(" ");
-  const placa = atual?.placa ? formatarPlaca(atual.placa) : "";
+  const c = viagem?.placa ? viagem : atual;
+  const partes = [c?.modelo, c?.cor].filter(Boolean).join(" ");
+  const placa = c?.placa ? formatarPlaca(c.placa) : "";
   const carro = [partes, placa].filter(Boolean).join(" ");
   return { nome, carro: carro || null };
 }
