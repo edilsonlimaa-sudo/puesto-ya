@@ -200,7 +200,13 @@ describe("notificação do aviso (spec §3)", () => {
 
   it("toda categoria usada tem botões registrados, com os textos da spec", () => {
     const ids = CATEGORIAS.map((c) => c.id).sort();
-    expect(ids).toEqual(["pedido", "sigues", "tolerancia", "vencido"]);
+    expect(ids).toEqual([
+      "pedido",
+      "rodando",
+      "sigues",
+      "tolerancia",
+      "vencido",
+    ]);
     const tol = CATEGORIAS.find((c) => c.id === "tolerancia")!;
     expect(tol.acoes.map((x) => x.titulo)).toEqual([
       "Espero un poco más",

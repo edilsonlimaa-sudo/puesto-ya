@@ -3,7 +3,8 @@
 // - Expo Go / web: watchPositionAsync com o app aberto (precisão alta, a cada 10 s);
 // - AMBIENTE=local com um traço escolhido no selo LOCAL: posição simulada (PY-304),
 //   com `simulado = true` no ping;
-// - dev build (N1): a task `ping-chofer` com serviço em primeiro plano entra aqui depois.
+// - dev build (N1): a task `ping-chofer` (servicoRodando.ts) recebe as leituras do serviço em
+//   primeiro plano; `deLocation` e `comSimulacao` servem a ela.
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Location from "expo-location";
 
@@ -81,7 +82,7 @@ export async function salvarSimulacao(sim: Simulacao | null): Promise<void> {
 
 // ── GPS real ───────────────────────────────────────────────────────────────
 
-function deLocation(p: Location.LocationObject): Leitura {
+export function deLocation(p: Location.LocationObject): Leitura {
   const vel = p.coords.speed;
   return {
     lat: p.coords.latitude,
@@ -91,6 +92,17 @@ function deLocation(p: Location.LocationObject): Leitura {
     ts: new Date(p.timestamp).toISOString(),
     simulado: p.mocked ?? false,
   };
+}
+
+/**
+ * Na task `ping-chofer` (pode ser um JS novo, sem o store): se o selo LOCAL escolheu um
+ * traço, a leitura do GPS real é trocada pela simulada. Fora do local, devolve a mesma.
+ */
+export async function comSimulacao(l: Leitura): Promise<Leitura> {
+  if (ambienteAtual() !== "local") return l;
+  if (useLocal.getState().simulacao === null) await carregarSimulacao();
+  const sim = simulacaoAtiva();
+  return sim ? leituraSimulada(sim) : l;
 }
 
 /** Uma leitura agora (o [Salir a rodar] manda a posição). null sem permissão ou sem GPS. */

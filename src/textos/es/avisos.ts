@@ -7,6 +7,18 @@ const quem = (nome: string | null, papel: "chofer" | "pasajero") =>
 
 export const avisos = {
   personas: (n: number) => (n === 1 ? "1 persona" : `${n} personas`),
+  // A0: notificação obrigatória do serviço de localização (canal do expo-location)
+  a0: "Compartiendo tu ubicación mientras ruedas",
+  // A1: notificação de trabalho, fixa (spec CH3, §7.5)
+  a1: {
+    titulo: (origem: string, destino: string, livres: number) =>
+      `Rodando · ${origem} → ${destino} · ${livres} ${livres === 1 ? "libre" : "libres"}`,
+    seMontoUno: "Se montó uno",
+    seMonto: (nome: string | null) =>
+      nome ? `Se montó ${nome}` : "Se montó uno",
+    seBajoUno: "Se bajó uno",
+    dejarDeRodar: "Dejar de rodar",
+  },
   // A2 (pedido): título, texto e ações padrão do Android
   a2: {
     titulo: (esquina: string | null) =>

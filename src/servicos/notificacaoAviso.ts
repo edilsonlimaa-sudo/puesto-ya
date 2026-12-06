@@ -9,14 +9,35 @@ import { distanciaFalada } from "@/textos/voz";
 export type CanalAndroid = "rodando" | "pedido" | "llegando" | "avisos";
 
 /** Categorias com botões (spec §3): o toque responde sem abrir o app (pela task). */
-export type Categoria = "pedido" | "tolerancia" | "vencido" | "sigues";
+export type Categoria =
+  | "pedido"
+  | "tolerancia"
+  | "vencido"
+  | "sigues"
+  | "rodando"
+  | "rodando_llegando";
 export const CATEGORIA_PEDIDO = "pedido";
 
-/** O que o notificacoes.ts registra no Android: id da categoria e botões (id, texto). */
-export const CATEGORIAS: {
-  id: Categoria;
-  acoes: { id: string; titulo: string }[];
-}[] = [
+/** Um botão: id da ação, texto e se abre o app (só o [Dejar de rodar] da fixa, arq §7.5). */
+export interface BotaoNotificacao {
+  id: string;
+  titulo: string;
+  abreApp?: boolean;
+}
+
+/** Botões da fixa: o primeiro muda para "Se montó María" a ≤ 150 m (D-054). */
+export function botoesFixa(nomeChegando?: string | null): BotaoNotificacao[] {
+  return [
+    nomeChegando === undefined
+      ? { id: "montou", titulo: avisos.a1.seMontoUno }
+      : { id: "subiu", titulo: avisos.a1.seMonto(nomeChegando) },
+    { id: "baixou", titulo: avisos.a1.seBajoUno },
+    { id: "dejar", titulo: avisos.a1.dejarDeRodar, abreApp: true },
+  ];
+}
+
+/** O que o notificacoes.ts registra no Android. A `rodando_llegando` é registrada na hora, com o nome. */
+export const CATEGORIAS: { id: Categoria; acoes: BotaoNotificacao[] }[] = [
   {
     id: "pedido",
     acoes: [
@@ -45,6 +66,7 @@ export const CATEGORIAS: {
       { id: "dejar", titulo: avisos.botoes.dejarDeRodar },
     ],
   },
+  { id: "rodando", acoes: botoesFixa() },
 ];
 
 export interface NotificacaoAviso {
@@ -223,8 +245,12 @@ export type AcaoNotificacao =
   | {
       tipo: "acao_apartado";
       apartado: string;
-      acao: "nao_estava" | "vencido_si" | "vencido_no";
+      acao: "nao_estava" | "vencido_si" | "vencido_no" | "subiu";
     }
+  /** fixa A1: [Se montó uno] / [Se bajó uno] */
+  | { tipo: "assentos"; mov: "montou" | "baixou" }
+  /** fixa A1: [Dejar de rodar] abre a CH3 no diálogo (arq §7.5) */
+  | { tipo: "abrir_deixar" }
   | { tipo: "sigues"; motivo?: "silencios" | "parado" }
   | { tipo: "deixar_de_rodar"; motivo?: "silencios" | "parado" }
   /** "Espero un poco más": nada no servidor, só tira a notificação (spec CH3) */
@@ -238,9 +264,17 @@ export function acaoDaNotificacao(
   const d = (dados ?? {}) as Record<string, unknown>;
   if (typeof d.entidade_id !== "string") return null;
   const id = d.entidade_id;
+  // a fixa não tem aviso por trás: entidade_id = sessão
   const motivo =
     d.motivo === "silencios" || d.motivo === "parado" ? d.motivo : undefined;
   switch (d.tipo) {
+    case "A1":
+      if (acao === "montou" || acao === "baixou")
+        return { tipo: "assentos", mov: acao };
+      if (acao === "dejar") return { tipo: "abrir_deixar" };
+      return acao === "subiu" && typeof d.apartado_id === "string"
+        ? { tipo: "acao_apartado", apartado: d.apartado_id, acao: "subiu" }
+        : null;
     case "A2":
       return acao === "si" || acao === "no"
         ? { tipo: "responder_pedido", pedido: id, resposta: acao }

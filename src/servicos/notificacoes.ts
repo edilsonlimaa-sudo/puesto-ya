@@ -35,6 +35,7 @@ import {
   idsVencidos,
   notificacaoDe,
 } from "./notificacaoAviso";
+import { ID_FIXA } from "./rodandoLogica";
 
 const android = Platform.OS === "android";
 const DONO = `notif-${Math.random().toString(36).slice(2)}`;
@@ -91,7 +92,7 @@ export async function criarCanais(): Promise<void> {
       c.acoes.map((a) => ({
         identifier: a.id,
         buttonTitle: a.titulo,
-        options: { opensAppToForeground: false },
+        options: { opensAppToForeground: !!a.abreApp },
       })),
     );
   }
@@ -184,31 +185,60 @@ export async function responderPelaAcao(
   const acao = acaoDaNotificacao(r.actionIdentifier, dados);
   if (!acao) return false;
   const id = r.notification.request.identifier;
-  await Notifications.dismissNotificationAsync(id).catch(() => {});
+  // a fixa A1 fica (é repostada com os livres novos); as outras saem na hora
+  if (id !== ID_FIXA)
+    await Notifications.dismissNotificationAsync(id).catch(() => {});
+  const fixa = () => import("./servicoRodando");
   switch (acao.tipo) {
+    case "assentos": {
+      const res = await comSessao(contexto, (rpc) =>
+        rpc.atualizarRodar({
+          op: "assentos",
+          dados: { mov: acao.mov, origem: "notificacao" },
+        }),
+      );
+      if (res?.ok && res.sessao) await (await fixa()).atualizarFixa(res.sessao);
+      break;
+    }
+    case "abrir_deixar":
+      // abre o app (opensAppToForeground): a CH3 mostra o diálogo de "Dejar de rodar"
+      abrirDeixar();
+      break;
     case "responder_pedido":
       await comSessao(contexto, (rpc) =>
         rpc.responderPedido(acao.pedido, acao.resposta),
       );
       break;
-    case "acao_apartado":
-      await comSessao(contexto, (rpc) =>
+    case "acao_apartado": {
+      const res = await comSessao(contexto, (rpc) =>
         rpc.acaoApartado(acao.apartado, { acao: acao.acao }),
       );
+      // [Se montó María] na fixa: volta a "Se montó uno" com os livres novos (D-054)
+      if (res?.ok && res.sessao) await (await fixa()).atualizarFixa(res.sessao);
       break;
+    }
     case "sigues":
       await comSessao(contexto, (rpc) =>
         rpc.atualizarRodar({ op: "sigues", dados: { motivo: acao.motivo } }),
       );
       break;
-    case "deixar_de_rodar":
-      // PY-065: aqui também para o serviço de localização (rodar.ts)
-      await comSessao(contexto, (rpc) => rpc.deixarDeRodar(true, acao.motivo));
+    case "deixar_de_rodar": {
+      // A9 [Dejar de rodar]: também para o GPS e tira a fixa
+      const res = await comSessao(contexto, (rpc) =>
+        rpc.deixarDeRodar(true, acao.motivo),
+      );
+      if (res?.ok) await (await fixa()).desligarEnvio();
       break;
+    }
     case "so_tirar":
       break;
   }
   return true;
+}
+
+/** [Dejar de rodar] da fixa: abre a CH3 com o diálogo (`/rodando?dejar=1`; a trilha lê o parâmetro). */
+function abrirDeixar() {
+  router.replace({ pathname: "/rodando", params: { dejar: "1" } });
 }
 
 /** Toque no corpo de qualquer aviso (PY-191): busca o estado real e a rotaPara decide a tela. */
@@ -259,6 +289,18 @@ export function iniciarNotificacoes(): () => void {
         }
       }),
   );
+  // app aberto pelo [Dejar de rodar] da fixa estando morto: a resposta fica guardada
+  const ultima = Notifications.getLastNotificationResponse();
+  if (
+    ultima &&
+    acaoDaNotificacao(
+      ultima.actionIdentifier,
+      ultima.notification.request.content.data,
+    )?.tipo === "abrir_deixar"
+  ) {
+    Notifications.clearLastNotificationResponse();
+    setTimeout(abrirDeixar, 0);
+  }
   void tirarVencidas();
   const subApp = AppState.addEventListener("change", (s) => {
     if (s === "active") void tirarVencidas();
