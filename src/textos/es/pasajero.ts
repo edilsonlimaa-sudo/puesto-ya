@@ -49,4 +49,43 @@ export const pasajero = {
     limite:
       "Ya buscaste varias veces seguidas. Espera un momento y vuelve a intentar.",
   },
+
+  // P3 · Carros que vienen hacia ti (spec P3; D-036, D-050, D-053, D-055, D-058)
+  p3: {
+    cambiar: "Cambiar",
+    titulo: (n: number) =>
+      n === 1 ? "1 carro viene hacia ti" : `${n} carros vienen hacia ti`,
+    apoio: "El chofer te confirma si pasa por tu esquina.",
+    cuantos: "¿Cuántos?",
+    puestos: (n: number) => (n === 1 ? "1 puesto" : `${n} puestos`),
+    apartar: "Apartar",
+    vazia: "Ahora no viene ningún carro de Puesto Ya hacia tu esquina.",
+    vaziaApoio:
+      "Todavía somos pocos: si ves un por puesto, móntate como siempre.",
+    seActualiza: "La lista se actualiza sola.",
+    cambiarDestino: "Cambiar destino",
+    /** "Actualizado hace 40 s" (dados com mais de 20 s) */
+    actualizado: (s: number) =>
+      s < 60
+        ? `Actualizado hace ${s} s`
+        : `Actualizado hace ${Math.floor(s / 60)} min`,
+    semSinal: "Sin señal. La lista puede estar vieja.",
+    indisponivel: "Ese carro ya no está disponible. Mira los otros.",
+    muitoPerto: "Este carro ya está llegando.",
+    semAvisos: "Sin avisos no sabrás cuándo llega el carro.",
+    activarAvisos: "Activar avisos",
+    apartarIgual: "Apartar igual",
+    limite:
+      "Hiciste varios pedidos seguidos. Espera un rato para apartar otra vez.",
+    /** Os 7 motivos do cartão cinza (D-036, D-055). Outro motivo: o cartão só some. */
+    motivo: {
+      trocou_sentido: "Cambió de sentido",
+      sem_sinal: "Perdimos su señal",
+      lotou: "Se llenó",
+      ja_passou: "Ya pasó tu esquina",
+      outro_pedido: "Está atendiendo otro pedido",
+      deixou_de_rodar: "Dejó de rodar",
+      chegando: "Ya está llegando",
+    },
+  },
 };

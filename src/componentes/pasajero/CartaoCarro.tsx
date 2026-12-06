@@ -1,0 +1,185 @@
+// Cartão de carro da P3 (kit v4 `.pc`; p3-carros.png): letreiro → ponta, distância,
+// carro, puestos desenhados e [Apartar]. Saindo: cinza, com o motivo no lugar do botão.
+// Na v1 o cartão não tem nota (estrelas são v1.1, D-060).
+import { StyleSheet, Text, View } from "react-native";
+
+import type { CarroLista } from "@/api/tipos";
+import { BotaoAcao } from "@/componentes/BotaoAcao";
+import { aDistancia } from "@/textos/formato";
+import { t } from "@/textos/es";
+
+import { cor } from "../tema";
+import { nomeCarro } from "./p3";
+
+const tx = t.pasajero.p3;
+
+export function LetreroPequeno({
+  origem,
+  destino,
+  apagado,
+}: {
+  origem: string;
+  destino: string;
+  apagado?: boolean;
+}) {
+  return (
+    <View style={[s.letrero, apagado && s.letreroApagado]}>
+      <Text
+        style={[s.letreroTexto, apagado && s.textoApagado]}
+        numberOfLines={1}
+      >
+        {origem.toUpperCase()} → {destino.toUpperCase()}
+      </Text>
+    </View>
+  );
+}
+
+function Puestos({ n, apagado }: { n: number; apagado?: boolean }) {
+  return (
+    <View style={s.puestos}>
+      {Array.from({ length: Math.min(n, 6) }, (_, i) => (
+        <View key={i} style={[s.assento, apagado && s.assentoApagado]} />
+      ))}
+      <Text style={[s.puestosTexto, n > 0 && s.puestosComAssento]}>
+        {tx.puestos(n)}
+      </Text>
+    </View>
+  );
+}
+
+export function CartaoCarro({
+  carro,
+  motivo,
+  onApartar,
+  desligado,
+}: {
+  carro: CarroLista;
+  /** texto do cartão cinza; sem ele, o cartão tem [Apartar] */
+  motivo?: string;
+  onApartar?: () => unknown;
+  desligado?: boolean;
+}) {
+  const saindo = motivo !== undefined;
+  return (
+    <View
+      style={[s.cartao, saindo && s.cartaoSaindo]}
+      testID={`p3-carro-${carro.chofer_id}`}
+    >
+      <View style={[s.linha, saindo && s.apagado]}>
+        <LetreroPequeno
+          origem={carro.ponta_origem}
+          destino={carro.ponta_destino}
+          apagado={saindo}
+        />
+        <Text style={s.distancia}>{aDistancia(carro.distancia_m)}</Text>
+      </View>
+      <View style={[s.linha, s.linha2]}>
+        <View style={[s.carro, saindo && s.apagado]}>
+          <Text style={s.nome} numberOfLines={1}>
+            {nomeCarro(carro)}
+          </Text>
+          <Puestos n={carro.livres} apagado={saindo} />
+        </View>
+        {saindo ? (
+          <View style={s.motivo}>
+            <Text style={s.motivoTexto}>{motivo}</Text>
+          </View>
+        ) : (
+          <BotaoAcao
+            testID={`p3-apartar-${carro.chofer_id}`}
+            titulo={tx.apartar}
+            onPress={() => onApartar?.()}
+            desligado={desligado}
+            avisoSemSinal={null}
+            estilo={s.apartar}
+          />
+        )}
+      </View>
+    </View>
+  );
+}
+
+export function CartaoEsqueleto() {
+  return (
+    <View style={[s.cartao, s.esqueleto]}>
+      <View style={s.linha}>
+        <View style={[s.barra, { width: 170, height: 26 }]} />
+        <View style={[s.barra, { width: 70, height: 20 }]} />
+      </View>
+      <View style={[s.linha, s.linha2]}>
+        <View>
+          <View style={[s.barra, { width: 120, height: 20 }]} />
+          <View style={[s.barra, { width: 90, height: 14, marginTop: 8 }]} />
+        </View>
+        <View style={[s.barra, { width: 112, height: 50, borderRadius: 16 }]} />
+      </View>
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  cartao: {
+    backgroundColor: cor.branco,
+    borderRadius: 20,
+    borderWidth: 1.5,
+    borderColor: cor.cinza200,
+    paddingVertical: 11,
+    paddingLeft: 14,
+    paddingRight: 12,
+  },
+  cartaoSaindo: { backgroundColor: cor.cinza100, borderColor: cor.cinza100 },
+  esqueleto: { borderColor: cor.cinza100 },
+  barra: { backgroundColor: cor.cinza100, borderRadius: 8 },
+  linha: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+  },
+  linha2: { marginTop: 7 },
+  apagado: { opacity: 0.45 },
+  letrero: {
+    flexShrink: 1,
+    backgroundColor: cor.amarelo,
+    borderRadius: 7,
+    borderWidth: 1.2,
+    borderColor: "#9C7C00", // --amarelo-linha do kit
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+  },
+  letreroApagado: { backgroundColor: cor.cinza200, borderColor: cor.cinza500 },
+  letreroTexto: {
+    fontSize: 17,
+    fontWeight: "900",
+    letterSpacing: -0.3,
+    color: cor.preto,
+  },
+  textoApagado: { color: cor.cinza700 },
+  distancia: {
+    fontSize: 19,
+    fontWeight: "700",
+    letterSpacing: -0.2,
+    color: cor.preto,
+  },
+  carro: { flexShrink: 1 },
+  nome: { fontSize: 18, lineHeight: 22, fontWeight: "700", color: cor.preto },
+  puestos: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 6 },
+  assento: {
+    width: 12,
+    height: 14,
+    borderRadius: 3.5,
+    backgroundColor: cor.azul,
+  },
+  assentoApagado: { backgroundColor: cor.cinza500 },
+  puestosTexto: { fontSize: 15, fontWeight: "500", color: cor.cinza500 },
+  puestosComAssento: { marginLeft: 6 },
+  apartar: { width: 120 },
+  motivo: {
+    height: 46,
+    paddingHorizontal: 14,
+    borderRadius: 14,
+    backgroundColor: cor.cinza200,
+    justifyContent: "center",
+  },
+  motivoTexto: { fontSize: 16, fontWeight: "700", color: cor.cinza700 },
+});
