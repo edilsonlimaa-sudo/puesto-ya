@@ -12,10 +12,13 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useEstado } from "@/api/consultas";
+import type { PedidoChofer } from "@/api/tipos";
 import { BotaoAcao, useSemSinal } from "@/componentes/BotaoAcao";
 import { Faixa } from "@/componentes/Faixa";
 import { Icone } from "@/componentes/Icone";
 import { GradeAssentos } from "@/componentes/chofer/GradeAssentos";
+import { type FimPedido, pedidoAberto } from "@/componentes/chofer/pedido";
+import { PedidoCH2 } from "@/componentes/chofer/PedidoCH2";
 import {
   reconciliar,
   livresNaTela,
@@ -31,20 +34,41 @@ import {
   desfazerAssento,
   enviarAssentos,
   marcarLleno,
+  marcarPedidoPerdido,
   pararRodar,
   type ResultadoAcao,
   tocarAssento,
   trocarSentido,
   useAssentoPendente,
+  usePedidoPerdido,
   useVolviste,
 } from "@/servicos/rodar";
+import { useAvisos } from "@/servicos/caixaAvisos";
 import { t } from "@/textos/es";
 
 const tx = t.chofer.ch3;
 
 export default function CH3() {
-  const sessao = useEstado().data?.sessao;
+  const estado = useEstado().data;
+  const sessao = estado?.sessao;
   const volviste = useVolviste((s) => s.volviste);
+  const perdido = usePedidoPerdido((s) => s.visivel);
+
+  // CH2: o pedido aberto cobre a CH3 até a resposta (ou a mensagem de 2 s) terminar.
+  const aberto = pedidoAberto(estado);
+  const [naTela, setNaTela] = useState<PedidoChofer | null>(null);
+  const [fechados, setFechados] = useState<string[]>([]);
+  if (aberto && aberto.id !== naTela?.id && !fechados.includes(aberto.id)) {
+    setNaTela(aberto); // ajuste durante o render (pedido novo no estado)
+  }
+  const ultimoAviso = useAvisos((s) =>
+    naTela ? s.porEntidade[naTela.id]?.tipo : undefined,
+  );
+  const fecharPedido = (fim: FimPedido) => {
+    if (naTela) setFechados((f) => [...f.slice(-20), naTela.id]);
+    setNaTela(null);
+    if (fim.tipo === "perdido") marcarPedidoPerdido();
+  };
   const { delta, enviando, falha } = useAssentoPendente();
   const semSinal = useSemSinal();
   const [erro, setErro] = useState<string | null>(null);
@@ -139,6 +163,7 @@ export default function CH3() {
         {!semSinal && (avisoFalha ?? erro) && (
           <Faixa texto={(avisoFalha ?? erro) as string} tipo="erro" />
         )}
+        {perdido && <Faixa texto={tx.perdido} tipo="escuro" />}
         {volviste && <Faixa texto={tx.volviste} tipo="escuro" />}
       </ScrollView>
 
@@ -155,6 +180,15 @@ export default function CH3() {
           else if (r.tipo === "erro") setErro(t.geral.erroServidor);
         }}
       />
+      {naTela && (
+        <PedidoCH2
+          key={naTela.id}
+          pedido={aberto?.id === naTela.id ? aberto : naTela}
+          aindaAberto={aberto?.id === naTela.id}
+          ultimoAviso={ultimoAviso}
+          aoFechar={fecharPedido}
+        />
+      )}
     </SafeAreaView>
   );
 }

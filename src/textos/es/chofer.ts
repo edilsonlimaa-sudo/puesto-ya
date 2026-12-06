@@ -46,5 +46,24 @@ export const chofer = {
     baixouUno: "Se bajó uno",
     deshacer: "Deshacer",
     semSinal: "Sin señal. No te llegan pedidos nuevos.",
+    perdido: "Se te pasó un pedido. No pasa nada.",
+  },
+
+  // CH2 · ¿Pasas por aquí? dentro do app (spec CH2)
+  ch2: {
+    pregunta: "¿Pasas por aquí?",
+    no: "No",
+    si: "Sí, paso",
+    listo: (nome: string | null, esquina: string | null) =>
+      esquina
+        ? `Listo. ${nome ?? "Tu pasajero"} te espera en ${esquina}.`
+        : `Listo. ${nome ?? "Tu pasajero"} te espera.`,
+    cancelado: "Cancelaron el pedido.",
+    semPuestos: "Ya no te quedan puestos libres para este pedido.",
+    vencido: "Se te pasó este pedido.",
+    semSinal: "Sin señal. No pudimos mandar tu respuesta.",
+    // voz depois do Sí: `onde` já sem "Av."; `ref` em minúscula no começo
+    vozTeEspera: (nome: string | null, onde: string, ref: string | null) =>
+      `${nome ?? "Tu pasajero"} te espera en ${onde}${ref ? `, ${ref}` : ""}.`,
   },
 };

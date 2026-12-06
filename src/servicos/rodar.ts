@@ -3,7 +3,9 @@
 // chama ligarEnvio / desligarEnvio / estaRodandoAqui. Nunca rpc.ping nem expo-location.
 // atualizarFixa depois de cada atualizar_rodar (sentido, assentos).
 import { useEffect, useRef } from "react";
-import { AppState } from "react-native";
+import * as Notifications from "expo-notifications";
+import * as Speech from "expo-speech";
+import { AppState, Platform } from "react-native";
 import { create } from "zustand";
 
 import { CHAVES, queryClient } from "@/api/consultas";
@@ -11,6 +13,7 @@ import { ErroSemSinal, ErroSuspenso } from "@/api/resposta";
 import type {
   EstadoAtual,
   OperacaoRodar,
+  PedidoChofer,
   RespostaErro,
   RespostaOk,
   SessaoEstado,
@@ -25,9 +28,13 @@ import {
   somarMov,
   type MovAssento,
 } from "@/componentes/chofer/assentos";
+import type { FimPedido } from "@/componentes/chofer/pedido";
 import { decidirReabertura } from "@/componentes/chofer/rodarLogica";
 import { fabricante } from "@/estado/preparar";
+import { t } from "@/textos/es";
+import { avisos } from "@/textos/es/avisos";
 
+import { aoDecidir } from "./caixaAvisos";
 import { lerPosicaoAtual } from "./localizacao";
 import {
   lerAvisos,
@@ -35,6 +42,7 @@ import {
   lerLocalizacao,
   nomeFabricante,
 } from "./permissoes";
+import { semAvenida } from "./notificacaoAviso";
 import { sessaoAcabou } from "./rodandoLogica";
 import {
   aoPing,
@@ -235,6 +243,16 @@ export function useCicloRodar(sessao: SessaoEstado | null | undefined): void {
       }),
     [],
   );
+  // Pedido chegou (A2), venceu (A3) ou foi cancelado (A4): a CH2 lê o estado.pedido.
+  useEffect(
+    () =>
+      aoDecidir((d) => {
+        const tipo = d.aviso?.tipo;
+        if (tipo === "A2" || tipo === "A3" || tipo === "A4")
+          void queryClient.invalidateQueries({ queryKey: CHAVES.estado });
+      }),
+    [],
+  );
 }
 
 // ── CH3: sentido, assentos, [Lleno] (spec CH3; arq §4.2 atualizar_rodar) ───────
@@ -347,4 +365,85 @@ export async function enviarAssentos(): Promise<void> {
     useAssentoPendente.setState((s) => ({ delta: s.delta - passo }));
   }
   useAssentoPendente.setState({ delta: 0, enviando: false, falha });
+}
+
+// ── CH2: resposta ao pedido dentro do app (spec CH2; arq §4.5) ─────────────────
+
+/**
+ * PROVISÓRIO (aguarda a base exportar o seu): tira a notificação do pedido, o que
+ * corta o som de ~10 s do canal `pedido`, e cala a voz do A2.
+ */
+async function tirarAvisoPedido(pedidoId: string): Promise<void> {
+  try {
+    Speech.stop();
+    if (Platform.OS === "android")
+      await Notifications.dismissNotificationAsync(pedidoId);
+  } catch {
+    // aviso nunca derruba a tela
+  }
+}
+
+/** [Sí, paso] / [No] da CH2. O resultado vira a mensagem de 2 s ou fecha. */
+export async function responderPedido(
+  pedido: PedidoChofer,
+  resposta: "si" | "no",
+): Promise<FimPedido> {
+  void tirarAvisoPedido(pedido.id);
+  const { rpc } = await import("@/api/rpc");
+  let r;
+  try {
+    r = await rpc.responderPedido(pedido.id, resposta);
+  } catch (e) {
+    if (e instanceof ErroSemSinal) return { tipo: "semSinal" };
+    if (e instanceof ErroSuspenso) return { tipo: "some" }; // o estado leva à C8
+    return { tipo: "erro" };
+  } finally {
+    void queryClient.invalidateQueries({ queryKey: CHAVES.estado });
+  }
+  if (!r.ok) {
+    if (r.erro === "vencido") return { tipo: "vencidoResposta" };
+    if (r.erro === "sem_puestos") return { tipo: "semPuestos" };
+    if (r.erro === "estado_mudou") return { tipo: "cancelado" };
+    return { tipo: "erro" };
+  }
+  if (resposta === "no" || !r.apartado) return { tipo: "some" };
+  const a = r.apartado;
+  falar(
+    t.chofer.ch2.vozTeEspera(
+      a.nome,
+      a.esquina_nome ? semAvenida(a.esquina_nome) : avisos.voz.semEsquina,
+      a.referencia
+        ? a.referencia.charAt(0).toLowerCase() + a.referencia.slice(1)
+        : null,
+    ),
+  );
+  return {
+    tipo: "listo",
+    nome: a.nome,
+    esquina: a.esquina_nome,
+    referencia: a.referencia,
+  };
+}
+
+function falar(frase: string): void {
+  try {
+    Speech.speak(frase, { language: "es-419" });
+  } catch {
+    // sem motor de voz: a tela já mostra
+  }
+}
+
+/** "Se te pasó un pedido. No pasa nada." na CH3 depois que o tempo acabou. */
+export const usePedidoPerdido = create<{ visivel: boolean }>()(() => ({
+  visivel: false,
+}));
+let relogioPerdido: ReturnType<typeof setTimeout> | null = null;
+/** Faixa por 10 s (a spec não diz quanto; some antes se outro pedido chegar). */
+export function marcarPedidoPerdido(): void {
+  if (relogioPerdido) clearTimeout(relogioPerdido);
+  usePedidoPerdido.setState({ visivel: true });
+  relogioPerdido = setTimeout(
+    () => usePedidoPerdido.setState({ visivel: false }),
+    10_000,
+  );
 }
