@@ -32,13 +32,13 @@ SELECT interno.vencer_prazos();
 SELECT is(ARRAY[pg_temp.avisos(1, 'A11'), pg_temp.avisos(3, 'A11')], ARRAY[1, 0]::bigint[], '61 s sem ping: A11 uma vez, só para quem parou de pingar');
 SELECT is((SELECT vence_em FROM public.fila_push WHERE tipo = 'A11' AND usuario_id = pg_temp.u('c1')),
   (pg_temp.ses(1)).ultimo_ping_em + interval '30 minutes', 'A11 vale até a sessão cair');
-SELECT is((SELECT dados FROM public.eventos WHERE tipo = 'aviso_sem_ping' AND usuario_id = pg_temp.u('c1')),
+SELECT is((SELECT dados FROM public.eventos WHERE ts >= now() AND tipo = 'aviso_sem_ping' AND usuario_id = pg_temp.u('c1')),
   '{"segundos_sem_ping": 61, "voltou": false}'::jsonb, 'evento aviso_sem_ping');
 
 SELECT testes.avancar(9);
 SELECT pg_temp.ping(1);
 SELECT is((pg_temp.ses(1)).aviso_sem_ping_em, NULL, 'o ping limpa o aviso');
-SELECT is((SELECT dados FROM public.eventos WHERE tipo = 'aviso_sem_ping' AND usuario_id = pg_temp.u('c1')),
+SELECT is((SELECT dados FROM public.eventos WHERE ts >= now() AND tipo = 'aviso_sem_ping' AND usuario_id = pg_temp.u('c1')),
   '{"segundos_sem_ping": 61, "voltou": true, "voltou_apos_s": 9}'::jsonb, 'o próximo ping preenche o voltou');
 SELECT testes.avancar(61);
 SELECT interno.vencer_prazos();

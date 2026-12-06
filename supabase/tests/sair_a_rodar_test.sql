@@ -28,7 +28,7 @@ SELECT is(testes.chamar('00000000-0000-0000-0000-0000000061c1',
 SELECT is(testes.chamar('00000000-0000-0000-0000-0000000061c1',
             $$ SELECT public.sair_a_rodar('Centro', 'La Verga', 'b', 2, 9.75, -63.18) $$) ->> 'erro', 'texto_bloqueado',
   'ponta bloqueada → texto_bloqueado');
-SELECT is((SELECT dados ->> 'texto' FROM public.eventos WHERE tipo = 'letreiro_bloqueado'
+SELECT is((SELECT dados ->> 'texto' FROM public.eventos WHERE ts >= now() AND tipo = 'letreiro_bloqueado'
              AND usuario_id = '00000000-0000-0000-0000-0000000061c1'), 'La Verga',
   'evento letreiro_bloqueado com o texto');
 SELECT is(testes.chamar('00000000-0000-0000-0000-0000000061c1',
@@ -49,7 +49,7 @@ SELECT row_eq($$ SELECT round(extensions.st_y(inicio_aprox::extensions.geometry)
                         char_length(celula_inicio)
                    FROM public.sessoes_rodar WHERE chofer_id = '00000000-0000-0000-0000-0000000061c1' $$,
   ROW(9.75::numeric, -63.18::numeric, 6), 'início arredondado a ~1 km e célula geohash 6');
-SELECT is((SELECT dados ->> 'celula' FROM public.eventos WHERE tipo = 'rodar_inicio'
+SELECT is((SELECT dados ->> 'celula' FROM public.eventos WHERE ts >= now() AND tipo = 'rodar_inicio'
              AND usuario_id = '00000000-0000-0000-0000-0000000061c1'),
           (SELECT celula_inicio FROM public.sessoes_rodar WHERE chofer_id = '00000000-0000-0000-0000-0000000061c1'),
   'evento rodar_inicio com a célula');
@@ -71,7 +71,7 @@ SELECT isnt((SELECT r #>> '{sessao,id}' FROM r2), (SELECT r #>> '{sessao,id}' FR
 SELECT row_eq($$ SELECT estado, motivo_fim FROM public.sessoes_rodar
                   WHERE id = (SELECT (r #>> '{sessao,id}')::uuid FROM r1) $$,
   ROW('fora'::text, 'sem_ping'::text), 'a antiga ficou fora por sem_ping');
-SELECT is((SELECT dados ->> 'motivo' FROM public.eventos WHERE tipo = 'rodar_fim'
+SELECT is((SELECT dados ->> 'motivo' FROM public.eventos WHERE ts >= now() AND tipo = 'rodar_fim'
              AND usuario_id = '00000000-0000-0000-0000-0000000061c1'), 'sem_ping',
   'evento rodar_fim com o motivo');
 

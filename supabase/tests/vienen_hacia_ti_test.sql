@@ -92,7 +92,7 @@ CREATE FUNCTION pg_temp.vienen(cuantos int, exibidos int[], modo text) RETURNS j
 
 SELECT is(jsonb_array_length(pg_temp.vienen(1, '{}', 'abertura') -> 'carros'), 4, 'abertura devolve os carros');
 SELECT pg_temp.vienen(1, '{}', 'lista');
-SELECT is((SELECT count(*)::int FROM public.eventos WHERE tipo = 'lista_exibida'
+SELECT is((SELECT count(*)::int FROM public.eventos WHERE ts >= now() AND tipo = 'lista_exibida'
              AND usuario_id = '00000000-0000-0000-0083-0000000000a1'), 1,
   'lista_exibida só na abertura, não na atualização de 10 s');
 SELECT is(jsonb_array_length(pg_temp.vienen(1, '{}', 'proximo') -> 'carros'), 1, 'proximo: só o primeiro carro');

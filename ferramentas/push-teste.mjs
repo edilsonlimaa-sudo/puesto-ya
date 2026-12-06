@@ -7,43 +7,10 @@
 //   npm run push:teste -- aviso <telefone> <tipo>  qualquer aviso da spec §3 (ex.: +584140000021 B5)
 //   npm run push:teste -- estado [telefone]        token registrado e os últimos pushes
 //
-// Só contas de teste (usuarios.teste). Nada daqui existe fora do modo local.
-import { execFileSync } from "node:child_process";
+// Só contas de teste e as faixas das trilhas (banco-local.mjs). Nada daqui existe fora do modo local.
+import { lit, mensagemDeErro, sql, uid } from "./banco-local.mjs";
 
-const BANCO = [
-  "exec",
-  "-i",
-  "supabase_db_puestoya",
-  "psql",
-  "-U",
-  "postgres",
-  "-q",
-  "-v",
-  "ON_ERROR_STOP=1",
-];
-
-function sql(texto, colunas = false) {
-  return execFileSync(
-    "docker",
-    colunas ? [...BANCO, "-A", "-F", " | "] : [...BANCO, "-At"],
-    {
-      input: texto,
-      encoding: "utf8",
-      stdio: ["pipe", "pipe", "pipe"],
-    },
-  ).trim();
-}
-
-const lit = (s) => `'${String(s).replace(/'/g, "''")}'`;
 const [cmd, a1, a2] = process.argv.slice(2);
-
-function uid(tel) {
-  const id = sql(
-    `select id from public.usuarios where telefone = ${lit(tel)} and teste`,
-  );
-  if (!id) throw new Error(`Nenhuma conta de teste com o telefone ${tel}.`);
-  return id;
-}
 
 const EXEMPLOS = {
   A2: {
@@ -180,11 +147,6 @@ try {
       "Uso: npm run push:teste -- pedido [tel] | aviso <tel> <tipo> | estado [tel]",
     );
 } catch (e) {
-  const msg =
-    String(e.stderr || e.message)
-      .split("\n")
-      .find((l) => /ERRO|ERROR|Nenhuma|ocupadas|Uso/.test(l)) ??
-    String(e.message);
-  console.error(`✖ ${msg.trim()}`);
+  console.error(`✖ ${mensagemDeErro(e)}`);
   process.exit(1);
 }

@@ -26,7 +26,7 @@ SELECT is((SELECT envelope -> 'dados' FROM public.fila_push WHERE usuario_id = p
   'A2 ao chofer: esquina, referência, cuantos e distância, sem o nome da passageira (D-019)');
 SELECT is((SELECT pedidos_recebidos FROM public.sessoes_rodar WHERE chofer_id = pg_temp.u('c1')), 1,
   'pedidos_recebidos + 1');
-SELECT is((SELECT dados ->> 'origem' FROM public.eventos WHERE tipo = 'pedido_criado' AND usuario_id = pg_temp.u('a1')),
+SELECT is((SELECT dados ->> 'origem' FROM public.eventos WHERE ts >= now() AND tipo = 'pedido_criado' AND usuario_id = pg_temp.u('a1')),
   'lista', 'evento pedido_criado');
 SELECT is((SELECT r #>> '{pedido,chofer,nome}' FROM r1), 'José', 'devolve o pedido com o chofer (P4)');
 
@@ -37,7 +37,7 @@ SELECT is(testes.chamar(pg_temp.u('a2'), format('SELECT public.vienen_hacia_ti(%
             (SELECT b2 FROM bs), ARRAY[pg_temp.u('c1')])) #>> '{saidas,0,motivo}',
   'outro_pedido', 'na lista da outra: "Está atendiendo otro pedido"');
 SELECT is(pg_temp.apartar('a2', (SELECT b2 FROM bs), 'c2') ->> 'erro', 'muito_perto', 'a < 150 m: muito_perto');
-SELECT is((SELECT count(*)::int FROM public.eventos WHERE tipo = 'pedido_recusado_perto'), 1,
+SELECT is((SELECT count(*)::int FROM public.eventos WHERE ts >= now() AND tipo = 'pedido_recusado_perto'), 1,
   'evento pedido_recusado_perto');
 SELECT is(pg_temp.apartar('a2', (SELECT b2 FROM bs), 'c3', 2) ->> 'erro', 'indisponivel',
   '¿Cuántos? 2 num carro com 1 libre: indisponivel');

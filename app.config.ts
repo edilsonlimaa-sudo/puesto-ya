@@ -4,8 +4,8 @@ import type { ConfigContext, ExpoConfig } from "expo/config";
 
 import { lerAmbiente, validarBuild } from "./src/config/ambiente.ts";
 
-// O app.json continua sendo a base; aqui só entram as guardas do modo local (D-064, PY-300)
-// e o google-services.json do Firebase (PY-005).
+// O app.json continua sendo a base; aqui só entram as guardas do modo local (D-064, PY-300),
+// o google-services.json do Firebase (PY-005) e o manifest final da loja (PY-132).
 export default ({ config }: ConfigContext): ExpoConfig => {
   const ambiente = lerAmbiente(process.env.EXPO_PUBLIC_AMBIENTE);
   validarBuild(ambiente, process.env.EAS_BUILD_PROFILE);
@@ -14,12 +14,25 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   // na máquina, do arquivo na raiz. Sem ele o build sai sem FCM (só o push local).
   const googleServices =
     process.env.GOOGLE_SERVICES_JSON ??
-    (existsSync("./google-services.json") ? "./google-services.json" : undefined);
+    (existsSync("./google-services.json")
+      ? "./google-services.json"
+      : undefined);
+
+  // PY-132: o app.json já bloqueia o que a Play barra (localização em segundo plano, SMS,
+  // bateria, tela cheia). O SYSTEM_ALERT_WINDOW, que o modelo do Expo põe para as
+  // ferramentas de dev, sai só dos builds de loja (preview, production).
+  const perfil = process.env.EAS_BUILD_PROFILE;
+  const daLoja = perfil === "preview" || perfil === "production";
+  const bloqueadas = [
+    ...(config.android?.blockedPermissions ?? []),
+    ...(daLoja ? ["android.permission.SYSTEM_ALERT_WINDOW"] : []),
+  ];
 
   return {
     ...config,
     android: {
       ...config.android,
+      blockedPermissions: bloqueadas,
       ...(googleServices ? { googleServicesFile: googleServices } : {}),
     },
   } as ExpoConfig;

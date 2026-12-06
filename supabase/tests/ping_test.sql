@@ -84,7 +84,7 @@ SELECT ok((SELECT gps_simulado FROM ses), 'ping simulado marca gps_simulado na s
 -- Sinal perdido e recuperado (> ping_vivo_s)
 SELECT testes.avancar(120);
 SELECT pg_temp.ping(9.7520, -63.1800, 0, 10, interno.agora());
-SELECT is((SELECT dados ->> 'duracao_s' FROM public.eventos WHERE tipo = 'sinal_recuperado'
+SELECT is((SELECT dados ->> 'duracao_s' FROM public.eventos WHERE ts >= now() AND tipo = 'sinal_recuperado'
              AND usuario_id = '00000000-0000-0000-0000-0000000062c1'), '120',
   'ping depois de 120 s grava sinal_recuperado com a duração');
 

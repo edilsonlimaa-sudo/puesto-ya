@@ -64,7 +64,7 @@ SELECT is(testes.avancar(90), '2027-01-10 08:01:30-04'::timestamptz, 'avancar(90
 SELECT testes.jwt('00000000-0000-0000-0000-0000000000c1');
 SELECT interno.registrar_evento('teste_py042', '{"a":1}');
 SELECT row_eq(
-  $$ SELECT usuario_id, papel, ts, dados FROM public.eventos WHERE tipo = 'teste_py042' $$,
+  $$ SELECT usuario_id, papel, ts, dados FROM public.eventos WHERE ts >= now() AND tipo = 'teste_py042' $$,
   ROW('00000000-0000-0000-0000-0000000000c1'::uuid, 'chofer'::text,
       '2027-01-10 08:01:30-04'::timestamptz, '{"a":1}'::jsonb),
   'registrar_evento grava usuário, papel, ts do relógio e dados'

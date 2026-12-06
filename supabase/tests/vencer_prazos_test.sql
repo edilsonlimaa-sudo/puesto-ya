@@ -51,7 +51,7 @@ SELECT is(pg_temp.n('c2', 'A2'), 2, 'reapresenta uma vez só');
 SELECT testes.avancar(13);  -- 23,1 s
 SELECT interno.vencer_prazos();
 SELECT is(pg_temp.estado((SELECT id FROM p2)), 'sem_resposta', 'recibo + 23 s sem resposta: sem_resposta');
-SELECT is((SELECT dados ->> 'repostado' FROM public.eventos WHERE tipo = 'pedido_resposta'
+SELECT is((SELECT dados ->> 'repostado' FROM public.eventos WHERE ts >= now() AND tipo = 'pedido_resposta'
             AND dados ->> 'pedido_id' = (SELECT id FROM p2)::text), 'true', 'evento pedido_resposta com repostado');
 
 -- ── item podre não trava os outros (begin…exception) ───────────────────────
@@ -68,7 +68,7 @@ SELECT interno.vencer_prazos();
 SELECT is(jsonb_build_array(pg_temp.estado((SELECT id FROM p3)), pg_temp.estado((SELECT id FROM p4))),
   '["criado", "sem_recibo"]'::jsonb, 'o item que dá erro é pulado; o outro vence');
 SELECT interno.vencer_prazos();
-SELECT is((SELECT count(*)::int FROM public.eventos WHERE tipo = 'cron_erro' AND dados ->> 'id' = (SELECT id FROM p3)::text),
+SELECT is((SELECT count(*)::int FROM public.eventos WHERE ts >= now() AND tipo = 'cron_erro' AND dados ->> 'id' = (SELECT id FROM p3)::text),
   1, 'cron_erro no máximo 1 vez a cada 5 min por item');
 
 SELECT is((SELECT schedule FROM cron.job WHERE jobname = 'vencer-prazos'), '2 seconds', 'job vencer-prazos a cada 2 s');

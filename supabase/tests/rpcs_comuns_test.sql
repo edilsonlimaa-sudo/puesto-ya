@@ -35,7 +35,7 @@ SELECT is(testes.chamar('00000000-0000-0000-0000-0000000004a1',
 SELECT row_eq($$ SELECT primeiro_nome, papel, termos_aceitos_em IS NOT NULL FROM public.usuarios
                   WHERE id = '00000000-0000-0000-0000-0000000004a1' $$,
   ROW('Ana'::text, 'passageiro'::text, true), 'nome sem espaços, papel e termos gravados');
-SELECT is((SELECT dados ->> 'papel' FROM public.eventos WHERE tipo = 'conta_criada'
+SELECT is((SELECT dados ->> 'papel' FROM public.eventos WHERE ts >= now() AND tipo = 'conta_criada'
              AND usuario_id = '00000000-0000-0000-0000-0000000004a1'), 'passageiro',
   'evento conta_criada com o papel');
 

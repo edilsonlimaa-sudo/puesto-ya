@@ -33,7 +33,7 @@ CREATE TEMP TABLE rec AS SELECT pg_temp.recibo(1, (SELECT id FROM p1)) AS r;
 SELECT is((SELECT r ->> 'estado' FROM rec), 'entregue', 'recibo dentro de 5 s: entregue');
 SELECT is((SELECT expira_em - recibo_em FROM public.pedidos WHERE id = (SELECT id FROM p1)), interval '23 seconds',
   'prazo da resposta: recibo + 20 + 3 s');
-SELECT is((SELECT dados ->> 'canal' FROM public.eventos WHERE tipo = 'pedido_entregue'), 'push', 'evento pedido_entregue');
+SELECT is((SELECT dados ->> 'canal' FROM public.eventos WHERE ts >= now() AND tipo = 'pedido_entregue'), 'push', 'evento pedido_entregue');
 SELECT is(pg_temp.recibo(1, (SELECT id FROM p1)) ->> 'expira_em', (SELECT r ->> 'expira_em' FROM rec),
   'segundo recibo só devolve o prazo');
 SELECT testes.avancar(22.9);

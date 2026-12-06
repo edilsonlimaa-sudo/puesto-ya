@@ -1,0 +1,275 @@
+// Cenas para as trilhas testarem sozinhas no modo LOCAL (base, 2026-12-06).
+// Faz o papel do "outro lado" pelas RPCs reais, como o app dele faria.
+//
+// Para a trilha Passageiro (o chofer de teste José, +584140000011, faz o outro lado):
+//   npm run cena -- chofer-perto <tel-passageira> [metros=600]  José rodando para a ponta da
+//                                                   busca aberta dela, vindo do sul a N metros
+//   npm run cena -- atender <si|no> [espera_s=3]    espera o próximo pedido para o José (até 90 s),
+//                                                   dá o recibo na hora e responde depois de N s
+//   npm run cena -- andar <m> [<m> …]               o José manda pings a essas distâncias da
+//                                                   esquina do apartado dele, 4 s entre eles
+//                                                   (≤ 400 m: B4; ≤ 150 m: B5 e a tolerância)
+//   npm run cena -- chofer <acao>                   ação do José no apartado: subiu, nao_estava,
+//                                                   nao_vou_poder_passar, vencido_si, vencido_no,
+//                                                   deixar (deixa de rodar)
+// Para a trilha Chofer (uma passageira de teste faz o outro lado):
+//   npm run push:teste -- pedido <tel-chofer>      pedido de verdade para você (já existia)
+//   npm run cena -- passageira <acao> <tel-chofer>  ação da passageira no seu pedido/apartado:
+//                                                   cancelar (Ya no lo necesito), nao_chegou
+//                                                   (José no llegó), ja_subi, cancelar-pedido
+//   npm run cena -- andar <m> [<m> …] --chofer <tel> pings da SUA conta (com o app parado)
+// Geral:
+//   npm run cena -- estado <tel>                    sessão, pedido e apartado abertos
+//
+// Só contas de teste e as faixas das trilhas. Nada daqui existe fora do modo local.
+import {
+  comoUsuario,
+  esperar,
+  lit,
+  mensagemDeErro,
+  sql,
+  uid,
+} from "./banco-local.mjs";
+
+const JOSE = "+584140000011";
+const SUL = 110600; // m por grau de latitude, aqui
+
+const args = process.argv.slice(2);
+const iChofer = args.indexOf("--chofer");
+const telChofer = iChofer >= 0 ? args.splice(iChofer, 2)[1] : JOSE;
+const [cmd, ...resto] = args;
+
+function exigirOk(r, oque) {
+  if (!r?.ok) throw new Error(`${oque}: ${JSON.stringify(r?.erro ?? r)}`);
+  return r;
+}
+
+function apartadoDoChofer(ch) {
+  const linha =
+    sql(`select a.id, extensions.st_y(a.esquina::extensions.geometry), extensions.st_x(a.esquina::extensions.geometry)
+                       from public.apartados a where a.chofer_id = ${lit(ch)} and a.estado <> 'fechado'
+                      order by a.aceito_em desc limit 1`);
+  if (!linha) throw new Error("Esse chofer não tem apartado aberto.");
+  const [id, lat, lng] = linha.split("|");
+  return { id, lat: Number(lat), lng: Number(lng) };
+}
+
+/** José rodando para a ponta da busca aberta da passageira, vindo do sul a `metros`. */
+function choferPerto(telPass, metros = 600) {
+  const pa = uid(telPass);
+  const ch = uid(telChofer);
+  const b =
+    sql(`select b.ponta, extensions.st_y(b.esquina::extensions.geometry), extensions.st_x(b.esquina::extensions.geometry)
+                   from public.buscas b where b.passageiro_id = ${lit(pa)} and b.encerrada_em is null
+                  order by b.criada_em desc limit 1`);
+  if (!b)
+    throw new Error(
+      "Essa passageira não tem busca aberta (marque a esquina na P2 antes).",
+    );
+  const [ponta, lat, lng] = b.split("|");
+  // sessão nova para a ponta dela (a de antes, se houver, sai)
+  sql(
+    `select testes.chamar(${lit(ch)}, 'select public.deixar_de_rodar(true)')`,
+  );
+  exigirOk(
+    comoUsuario(
+      ch,
+      `select public.sair_a_rodar('Centro', ${lit(ponta)}, 'b', 3, ${Number(lat) - 0.02}, ${lng})`,
+    ),
+    "sair_a_rodar",
+  );
+  sql(`
+    do $$
+    declare
+      v_ses uuid := (select id from public.sessoes_rodar where chofer_id = ${lit(ch)} and estado = 'rodando');
+      ag timestamptz := interno.agora();
+      p0 extensions.geography := extensions.st_setsrid(extensions.st_makepoint(${lng}, ${lat} - ${metros} / ${SUL}.0), 4326)::extensions.geography;
+    begin
+      insert into public.posicoes_chofer (sessao_id, chofer_id, geo, precisao_m, atualizado_em,
+                                          m1_geo, m1_em, m2_geo, m2_em, m3_geo, m3_em)
+      values (v_ses, ${lit(ch)}, p0, 10, ag - interval '5 seconds', p0, ag - interval '5 seconds',
+              extensions.st_setsrid(extensions.st_makepoint(${lng}, ${lat} - (${metros} + 100) / ${SUL}.0), 4326)::extensions.geography,
+              ag - interval '25 seconds',
+              extensions.st_setsrid(extensions.st_makepoint(${lng}, ${lat} - (${metros} + 200) / ${SUL}.0), 4326)::extensions.geography,
+              ag - interval '45 seconds')
+      on conflict (sessao_id) do update set geo = excluded.geo, atualizado_em = excluded.atualizado_em,
+         m1_geo = excluded.m1_geo, m1_em = excluded.m1_em, m2_geo = excluded.m2_geo, m2_em = excluded.m2_em,
+         m3_geo = excluded.m3_geo, m3_em = excluded.m3_em;
+      update public.sessoes_rodar set ultimo_ping_em = ag - interval '5 seconds' where id = v_ses;
+    end $$;`);
+  console.log(
+    `✔ ${telChofer} rodando para "${ponta}", a ${metros} m da esquina, vindo na direção dela.`,
+  );
+  console.log(
+    "  Ele aparece na lista da P3 na próxima atualização. Antes de tocar [Apartar]: npm run cena -- atender si",
+  );
+}
+
+/** Espera o próximo pedido, dá o recibo na hora (o pedido vence em 5 s sem ele) e responde. */
+async function atender(resposta, esperaS = 3) {
+  if (resposta !== "si" && resposta !== "no")
+    throw new Error("Uso: atender <si|no> [espera_s]");
+  const ch = uid(telChofer);
+  console.log(`… esperando um pedido para ${telChofer} (até 90 s)`);
+  const ate = Date.now() + 90_000;
+  while (Date.now() < ate) {
+    const id =
+      sql(`select id from public.pedidos where chofer_id = ${lit(ch)} and estado = 'criado'
+                     and criado_em > now() - interval '10 seconds' order by criado_em desc limit 1`);
+    if (id) {
+      exigirOk(
+        comoUsuario(
+          ch,
+          `select public.recibo('pedido', ${lit(id)}, 'realtime')`,
+        ),
+        "recibo",
+      );
+      console.log(
+        `✔ pedido chegou; recibo dado. Respondendo "${resposta}" em ${esperaS} s…`,
+      );
+      await esperar(Number(esperaS) * 1000);
+      const r = comoUsuario(
+        ch,
+        `select public.responder_pedido(${lit(id)}, ${lit(resposta)})`,
+      );
+      console.log(
+        r?.ok
+          ? `✔ respondeu ${resposta}.`
+          : `✖ responder_pedido: ${JSON.stringify(r?.erro ?? r)}`,
+      );
+      return;
+    }
+    await esperar(400);
+  }
+  throw new Error("Nenhum pedido chegou em 90 s.");
+}
+
+/** Pings do chofer a essas distâncias da esquina do apartado dele, 4 s entre eles. */
+async function andar(distancias) {
+  if (!distancias.length) throw new Error("Uso: andar <m> [<m> …]");
+  const ch = uid(telChofer);
+  for (const [i, m] of distancias.entries()) {
+    const a = apartadoDoChofer(ch);
+    const lat = a.lat - Number(m) / SUL;
+    const r = comoUsuario(
+      ch,
+      `select public.ping(${lat}, ${a.lng}, 20, 10, ${lit(new Date().toISOString())}, false)`,
+    );
+    const d = r?.distancias?.find((x) => x.apartado_id === a.id);
+    console.log(
+      r?.ok
+        ? `✔ ping a ${m} m: ${d ? `${d.estado}, ${d.distancia_m} m` : "sem apartado no retorno"}`
+        : `✖ ping: ${JSON.stringify(r?.erro ?? r)}`,
+    );
+    if (i < distancias.length - 1) await esperar(4000);
+  }
+}
+
+function acaoChofer(acao) {
+  const ch = uid(telChofer);
+  if (acao === "deixar") {
+    const r = comoUsuario(ch, "select public.deixar_de_rodar(true)");
+    console.log(
+      r?.ok ? "✔ deixou de rodar." : `✖ ${JSON.stringify(r?.erro ?? r)}`,
+    );
+    return;
+  }
+  const validas = [
+    "subiu",
+    "nao_estava",
+    "nao_vou_poder_passar",
+    "vencido_si",
+    "vencido_no",
+  ];
+  if (!validas.includes(acao))
+    throw new Error(`Uso: chofer <${validas.join("|")}|deixar>`);
+  const a = apartadoDoChofer(ch);
+  const r = comoUsuario(
+    ch,
+    `select public.acao_apartado(${lit(a.id)}, ${lit(acao)})`,
+  );
+  console.log(r?.ok ? `✔ ${acao}.` : `✖ ${JSON.stringify(r?.erro ?? r)}`);
+}
+
+function acaoPassageira(acao, telCh) {
+  const ch = uid(telCh);
+  if (acao === "cancelar-pedido") {
+    const linha =
+      sql(`select id, passageiro_id from public.pedidos where chofer_id = ${lit(ch)}
+                        and estado in ('criado','entregue') order by criado_em desc limit 1`);
+    if (!linha) throw new Error("Nenhum pedido aberto para esse chofer.");
+    const [id, pa] = linha.split("|");
+    const r = comoUsuario(pa, `select public.cancelar_pedido(${lit(id)})`);
+    console.log(
+      r?.ok
+        ? "✔ a passageira cancelou o pedido."
+        : `✖ ${JSON.stringify(r?.erro ?? r)}`,
+    );
+    return;
+  }
+  const mapa = {
+    cancelar: ["cancelar", "nao_preciso"],
+    nao_chegou: ["cancelar", "nao_chegou"],
+    ja_subi: ["ja_subi", null],
+  };
+  if (!mapa[acao])
+    throw new Error(
+      "Uso: passageira <cancelar|nao_chegou|ja_subi|cancelar-pedido> <tel-chofer>",
+    );
+  const linha =
+    sql(`select id, passageiro_id from public.apartados where chofer_id = ${lit(ch)}
+                      and estado <> 'fechado' order by aceito_em desc limit 1`);
+  if (!linha) throw new Error("Esse chofer não tem apartado aberto.");
+  const [id, pa] = linha.split("|");
+  const [a, motivo] = mapa[acao];
+  const r = comoUsuario(
+    pa,
+    `select public.acao_apartado(${lit(id)}, ${lit(a)}${motivo ? `, ${lit(motivo)}` : ""})`,
+  );
+  console.log(
+    r?.ok ? `✔ a passageira fez ${acao}.` : `✖ ${JSON.stringify(r?.erro ?? r)}`,
+  );
+}
+
+function estado(tel) {
+  const id = uid(tel);
+  console.log(
+    sql(
+      `select s.estado as sessao, s.ponta_a, s.ponta_b, s.sentido, s.livres, s.ocupados, s.apartados_n
+                     from public.sessoes_rodar s where s.chofer_id = ${lit(id)} order by s.iniciou_em desc limit 1`,
+      true,
+    ),
+  );
+  console.log(
+    sql(
+      `select p.estado as pedido, to_char(p.criado_em, 'HH24:MI:SS') criado, p.recibo_canal, to_char(p.expira_em, 'HH24:MI:SS') expira
+                     from public.pedidos p where p.chofer_id = ${lit(id)} or p.passageiro_id = ${lit(id)}
+                    order by p.criado_em desc limit 2`,
+      true,
+    ),
+  );
+  console.log(
+    sql(
+      `select a.estado as apartado, a.resultado, a.distancia_atual_m, to_char(a.tolerancia_fim, 'HH24:MI:SS') tolerancia_fim
+                     from public.apartados a where a.chofer_id = ${lit(id)} or a.passageiro_id = ${lit(id)}
+                    order by a.aceito_em desc limit 2`,
+      true,
+    ),
+  );
+}
+
+try {
+  if (cmd === "chofer-perto") choferPerto(resto[0], Number(resto[1] ?? 600));
+  else if (cmd === "atender") await atender(resto[0], resto[1] ?? 3);
+  else if (cmd === "andar") await andar(resto);
+  else if (cmd === "chofer") acaoChofer(resto[0]);
+  else if (cmd === "passageira") acaoPassageira(resto[0], resto[1]);
+  else if (cmd === "estado") estado(resto[0]);
+  else
+    console.log(
+      "Uso: npm run cena -- chofer-perto | atender | andar | chofer | passageira | estado (veja o topo de ferramentas/cena.mjs)",
+    );
+} catch (e) {
+  console.error(`✖ ${mensagemDeErro(e)}`);
+  process.exit(1);
+}

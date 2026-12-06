@@ -43,7 +43,7 @@ SELECT interno.vencer_prazos();
 SELECT is(ARRAY[(pg_temp.a(1)).estado, (pg_temp.a(1)).sem_recibo::text,
                 ((pg_temp.a(1)).tolerancia_fim = interno.agora() + interval '60 seconds')::text],
   ARRAY['tolerancia', 'true', 'true'], 'aos 30,1 s sem recibo: tolerancia de 60 s, sem_recibo (D-044)');
-SELECT is((SELECT dados FROM public.eventos WHERE tipo = 'tolerancia_inicio' AND dados ->> 'apartado_id' = (SELECT id FROM ap WHERE n = 1)::text),
+SELECT is((SELECT dados FROM public.eventos WHERE ts >= now() AND tipo = 'tolerancia_inicio' AND dados ->> 'apartado_id' = (SELECT id FROM ap WHERE n = 1)::text),
   jsonb_build_object('apartado_id', (SELECT id FROM ap WHERE n = 1), 'com_recibo', false), 'evento tolerancia_inicio sem recibo');
 
 -- o teto passa no meio da tolerância: nada vence; o ping também não mexe no estado

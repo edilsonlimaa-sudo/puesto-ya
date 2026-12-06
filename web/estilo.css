@@ -1,0 +1,44 @@
+/* Páginas públicas do Puesto Ya (spec §7). Uma folha só, sem fontes externas. */
+:root {
+  --texto: #1b1b1f;
+  --texto2: #55575e;
+  --fundo: #ffffff;
+  --linha: #e3e4e8;
+  --azul: #1f6feb;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --texto: #ececf1;
+    --texto2: #a8abb5;
+    --fundo: #121316;
+    --linha: #2b2d33;
+    --azul: #6ea8ff;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--fundo);
+  color: var(--texto);
+  font: 17px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+main { max-width: 680px; margin: 0 auto; padding: 24px 16px 48px; }
+header { margin-bottom: 8px; }
+.marca { font-weight: 800; font-size: 20px; color: var(--azul); text-decoration: none; }
+h1 { font-size: 28px; line-height: 1.2; margin: 16px 0 8px; }
+h2 { font-size: 19px; margin: 28px 0 6px; }
+p, li { margin: 6px 0; }
+.apoio { color: var(--texto2); font-size: 15px; }
+table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 15px; }
+th, td { text-align: left; vertical-align: top; padding: 8px 6px; border-bottom: 1px solid var(--linha); }
+th { color: var(--texto2); font-weight: 600; }
+a { color: var(--azul); }
+footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--linha); font-size: 15px; }
+footer a { margin-right: 16px; }
+@media (max-width: 480px) {
+  table, thead, tbody, tr, th, td { display: block; }
+  thead { display: none; }
+  tr { border-bottom: 1px solid var(--linha); padding: 8px 0; }
+  td { border: 0; padding: 2px 0; }
+  td:first-child { font-weight: 600; }
+}

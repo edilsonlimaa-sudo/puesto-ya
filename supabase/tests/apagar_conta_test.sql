@@ -40,7 +40,7 @@ SELECT is(pg_temp.apagar('c1') ->> 'ok', 'true', 'chofer suspenso, sem pendênci
 SELECT is(pg_temp.rastro('c1'), 0::bigint, 'nenhuma linha com o telefone dele; eventos sem o usuario_id');
 SELECT is((SELECT count(*) FROM public.carros WHERE chofer_id = pg_temp.u('c1')), 0::bigint, 'carro apagado');
 SELECT is((SELECT chofer_id FROM public.apartados WHERE id = (SELECT id FROM ap)), NULL, 'o apartado fica, sem o chofer');
-SELECT ok(EXISTS (SELECT 1 FROM public.eventos WHERE tipo = 'conta_apagada' AND dados = '{"origem": "app"}' AND usuario_id IS NULL),
+SELECT ok(EXISTS (SELECT 1 FROM public.eventos WHERE ts >= now() AND tipo = 'conta_apagada' AND dados = '{"origem": "app"}' AND usuario_id IS NULL),
   'evento conta_apagada (app), anônimo');
 
 -- passageira pelo K-9

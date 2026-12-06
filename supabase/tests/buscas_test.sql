@@ -47,7 +47,7 @@ SELECT is(testes.chamar('00000000-0000-0000-0000-0000000082a1', $$ SELECT public
 -- ── limite: 6 em 10 min (a 7ª é recusada) ─────────────────────────────────
 SELECT pg_temp.busca('Centro') FROM generate_series(1, 4);   -- 6 no total
 SELECT is(pg_temp.busca('Tipuro') ->> 'erro', 'limite', '7ª busca em 10 min → limite');
-SELECT is((SELECT dados ->> 'tipo' FROM public.eventos WHERE tipo = 'limite_atingido'
+SELECT is((SELECT dados ->> 'tipo' FROM public.eventos WHERE ts >= now() AND tipo = 'limite_atingido'
              AND usuario_id = '00000000-0000-0000-0000-0000000082a1'), 'busca',
   'evento limite_atingido {tipo: busca}');
 SELECT testes.avancar(10 * 60 + 1);

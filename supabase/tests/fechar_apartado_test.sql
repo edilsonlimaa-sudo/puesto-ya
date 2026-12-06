@@ -35,7 +35,7 @@ SELECT is(pg_temp.assentos(1), '[1, 3, 0]'::jsonb, 'subiu: apartados − N, ocup
 SELECT ok(pg_temp.tem('c1', 'A8'), 'A8 ao chofer');
 SELECT is((SELECT encerrada_motivo FROM public.buscas WHERE id = (SELECT b FROM bs WHERE n = 1)), 'subiu',
   'a busca termina com "subiu"');
-SELECT is((SELECT dados ->> 'resultado' FROM public.eventos WHERE tipo = 'apartado_fechado'
+SELECT is((SELECT dados ->> 'resultado' FROM public.eventos WHERE ts >= now() AND tipo = 'apartado_fechado'
             AND dados ->> 'apartado_id' = (SELECT id FROM ap WHERE n = 1)::text), 'subiu_passageiro', 'evento apartado_fechado');
 
 -- ── subiu (chofer, pelo assento) ───────────────────────────────────────────

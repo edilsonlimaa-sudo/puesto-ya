@@ -17,7 +17,7 @@ BEGIN
   RETURN (SELECT id FROM public.apartados WHERE passageiro_id = pg_temp.u('a' || n));
 END $$;
 CREATE FUNCTION pg_temp.ev(tipo text, chofer text) RETURNS SETOF jsonb LANGUAGE sql AS $$
-  SELECT dados FROM public.eventos WHERE tipo = $1 AND usuario_id = pg_temp.u($2) ORDER BY id $$;
+  SELECT dados FROM public.eventos WHERE ts >= now() AND tipo = $1 AND usuario_id = pg_temp.u($2) ORDER BY id $$;
 
 -- ── A10: c1 não responde em 30 min; c2 responde ────────────────────────────
 CREATE TEMP TABLE ap AS SELECT n, pg_temp.apartar(n) AS id FROM generate_series(1, 2) n;

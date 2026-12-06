@@ -47,7 +47,7 @@ SELECT ok(pg_temp.inv() AND (SELECT livres = 0 FROM ses), 'a recusa não mexeu n
 SELECT is(pg_temp.op('assentos', '{"mov":"subiu","origem":"tela"}') ->> 'campo', 'mov',
   'mov desconhecido → invalido/mov');
 SELECT row_eq($$ SELECT (dados ->> 'de')::int, (dados ->> 'para')::int, dados ->> 'origem'
-                   FROM public.eventos WHERE tipo = 'assentos_alterados'
+                   FROM public.eventos WHERE ts >= now() AND tipo = 'assentos_alterados'
                     AND usuario_id = '00000000-0000-0000-0000-0000000063c1' AND dados ->> 'origem' = 'lleno' $$,
   ROW(2, 0, 'lleno'::text), 'evento assentos_alterados com de, para e origem');
 
@@ -65,7 +65,7 @@ SELECT testes.avancar(20);
 SELECT pg_temp.ping(9.7520, 0);
 SELECT is(pg_temp.op('letreiro', '{"ponta_a":"Centro","ponta_b":"Los Guaritos"}') #>> '{sessao,ponta_b}',
   'Los Guaritos', '2 pings parado: letreiro trocado');
-SELECT is((SELECT dados #>> '{antes,ponta_b}' FROM public.eventos WHERE tipo = 'letreiro_editado'
+SELECT is((SELECT dados #>> '{antes,ponta_b}' FROM public.eventos WHERE ts >= now() AND tipo = 'letreiro_editado'
              AND usuario_id = '00000000-0000-0000-0000-0000000063c1'), 'Tipuro',
   'evento letreiro_editado com o antes');
 SELECT is(pg_temp.op('letreiro', '{"ponta_a":"Centro","ponta_b":"La Verga"}') ->> 'erro', 'texto_bloqueado',
@@ -80,7 +80,7 @@ SELECT is(pg_temp.op('sentido', '{"confirmado":false}') ->> 'erro', 'tem_apartad
   'com apartado e sem confirmação → tem_apartados');
 SELECT pg_temp.op('sentido', '{"confirmado":true}');
 SELECT ok((SELECT sentido = 'b' FROM ses)
-          AND EXISTS (SELECT 1 FROM public.eventos WHERE tipo = 'sentido_trocado'
+          AND EXISTS (SELECT 1 FROM public.eventos WHERE ts >= now() AND tipo = 'sentido_trocado'
                        AND usuario_id = '00000000-0000-0000-0000-0000000063c1'
                        AND dados ->> 'com_apartados' = 'true'),
   'confirmado: troca e o evento diz com_apartados');
@@ -97,7 +97,7 @@ SELECT is(pg_temp.deixar(true, 'silencios') #>> '{sessao,motivo_fim}', 'com_apar
   'confirmado com apartado: fecha como com_apartados');
 SELECT ok((SELECT count(*) = 0 FROM public.posicoes_chofer
             WHERE chofer_id = '00000000-0000-0000-0000-0000000063c1')
-          AND EXISTS (SELECT 1 FROM public.eventos WHERE tipo = 'sigues_rodando'
+          AND EXISTS (SELECT 1 FROM public.eventos WHERE ts >= now() AND tipo = 'sigues_rodando'
                        AND usuario_id = '00000000-0000-0000-0000-0000000063c1' AND dados ->> 'resposta' = 'dejar'),
   'posição apagada e sigues_rodando(dejar) gravado');
 SELECT is(pg_temp.deixar(false) #>> '{sessao,estado}', 'fora', 'já fora: ok de novo (toque duplo)');

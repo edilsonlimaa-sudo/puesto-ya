@@ -16,7 +16,7 @@ SELECT is(public.otp_liberar('584111234567', 'cel-a') ->> 'erro', 'numero_invali
 -- ── Liberar e consumir ──────────────────────────────────────────────────────
 SELECT is(public.otp_liberar('584141230001', 'cel-a'), '{"ok":true,"canal":"sms","alertar":false}'::jsonb,
   'primeiro pedido liberado pelo canal do config');
-SELECT is((SELECT dados FROM public.eventos WHERE tipo = 'otp_pedido'), '{"canal":"sms","tentativa":1}'::jsonb,
+SELECT is((SELECT dados FROM public.eventos WHERE ts >= now() AND tipo = 'otp_pedido'), '{"canal":"sms","tentativa":1}'::jsonb,
   'evento otp_pedido com canal e tentativa');
 SELECT is(public.otp_consumir('584141230001'), '{"ok":true,"canal":"sms"}'::jsonb,
   'hook consome a liberação (telefone da Auth sem "+")');
@@ -60,7 +60,7 @@ VALUES ('+584145550009', 'cel-t9', 'sms', 'enviado', interno.agora()),
        ('+584145550010', 'cel-t10', 'sms', 'enviado', interno.agora());
 SELECT is(public.otp_liberar('584141238886', 'cel-w'), '{"ok":false,"erro":"teto","alertar":false}'::jsonb,
   'teto atingido → erro teto, sem liberar');
-SELECT is((SELECT count(*)::int FROM public.eventos WHERE tipo = 'sms_teto'), 1, 'um evento sms_teto por hora');
+SELECT is((SELECT count(*)::int FROM public.eventos WHERE ts >= now() AND tipo = 'sms_teto'), 1, 'um evento sms_teto por hora');
 
 -- ── Quem chama ──────────────────────────────────────────────────────────────
 SELECT ok(has_function_privilege('service_role', 'public.otp_liberar(text, text, text)', 'EXECUTE')
