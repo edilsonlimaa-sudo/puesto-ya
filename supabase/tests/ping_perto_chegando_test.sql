@@ -47,7 +47,7 @@ SELECT pg_temp.ping(1, 390);
 SELECT is(ARRAY[(pg_temp.a(1)).estado, ((pg_temp.a(1)).perto_em = interno.agora())::text], ARRAY['perto', 'true'],
   'a 390 m vira perto');
 SELECT is(pg_temp.avisos(1, 'B4'), 1::bigint, 'B4 à passageira');
-SELECT is((SELECT envelope -> 'dados' FROM public.fila_push WHERE tipo = 'B4'),
+SELECT is((SELECT envelope -> 'dados' FROM public.fila_push WHERE tipo = 'B4' AND envelope ->> 'entidade_id' = (pg_temp.a(1)).id::text),
   '{"nome_chofer": "José", "distancia_m": 390}'::jsonb, 'B4 leva o nome do chofer e a distância');
 SELECT pg_temp.ping(1, 300);
 SELECT is(pg_temp.avisos(1, 'B4'), 1::bigint, 'B4 uma vez só');
@@ -61,7 +61,7 @@ CREATE TEMP TABLE r1 AS SELECT pg_temp.ping(1, 140) AS r;
 SELECT is(ARRAY[(pg_temp.a(1)).estado, ((pg_temp.a(1)).chegou_em = interno.agora())::text], ARRAY['chegando', 'true'],
   'a 140 m vira chegando, com chegou_em');
 SELECT is(ARRAY[pg_temp.avisos(1, 'B5'), pg_temp.avisos(1, 'A6')], ARRAY[1, 1]::bigint[], 'B5 à passageira e A6 ao chofer');
-SELECT is((SELECT vence_em FROM public.fila_push WHERE tipo = 'B5'), interno.agora() + interval '90 seconds',
+SELECT is((SELECT vence_em FROM public.fila_push WHERE tipo = 'B5' AND envelope ->> 'entidade_id' = (pg_temp.a(1)).id::text), interno.agora() + interval '90 seconds',
   'B5 vale até o fim mais tardio da tolerância (30 s + 60 s)');
 SELECT is((SELECT r #>> '{distancias,0,estado}' FROM r1), 'chegando', 'o retorno do ping já traz chegando');
 SELECT pg_temp.ping(1, 100);

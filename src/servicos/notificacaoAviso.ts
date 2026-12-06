@@ -3,20 +3,56 @@
 import type { EnvelopeAviso } from "@/api/tipos";
 import { avisos } from "@/textos/es/avisos";
 import { metros } from "@/textos/formato";
+import { distanciaFalada } from "@/textos/voz";
 
 /** Canais da spec §3 (o `localizacao` é do expo-location). ID e importância não mudam depois de publicados. */
 export type CanalAndroid = "rodando" | "pedido" | "llegando" | "avisos";
 
+/** Categorias com botões (spec §3): o toque responde sem abrir o app (pela task). */
+export type Categoria = "pedido" | "tolerancia" | "vencido" | "sigues";
 export const CATEGORIA_PEDIDO = "pedido";
-export const ACAO_SI = "si";
-export const ACAO_NO = "no";
+
+/** O que o notificacoes.ts registra no Android: id da categoria e botões (id, texto). */
+export const CATEGORIAS: {
+  id: Categoria;
+  acoes: { id: string; titulo: string }[];
+}[] = [
+  {
+    id: "pedido",
+    acoes: [
+      { id: "no", titulo: avisos.a2.no },
+      { id: "si", titulo: avisos.a2.si },
+    ],
+  },
+  {
+    id: "tolerancia",
+    acoes: [
+      { id: "esperar", titulo: avisos.botoes.esperoUnPoco },
+      { id: "nao_estava", titulo: avisos.botoes.noEstaba },
+    ],
+  },
+  {
+    id: "vencido",
+    acoes: [
+      { id: "si", titulo: avisos.botoes.si },
+      { id: "no", titulo: avisos.botoes.no },
+    ],
+  },
+  {
+    id: "sigues",
+    acoes: [
+      { id: "si", titulo: avisos.botoes.si },
+      { id: "dejar", titulo: avisos.botoes.dejarDeRodar },
+    ],
+  },
+];
 
 export interface NotificacaoAviso {
   canal: CanalAndroid;
   titulo: string;
   corpo?: string;
-  /** ações [No] [Sí, paso] (só A2) */
-  categoria?: typeof CATEGORIA_PEDIDO;
+  /** botões: A2 [No] [Sí, paso], A7 [Espero un poco más] [No estaba], A9 [Sí] [Dejar de rodar], A10 [Sí] [No] */
+  categoria?: Categoria;
   /** fala uma vez por aviso_id (efeito) */
   voz?: string;
   /** recibo ao servidor (efeito): A2 → pedido, B5 → chegada */
@@ -36,14 +72,6 @@ const numero = (v: unknown): number | null =>
 /** "Av. Orinoco con Av. Juncal" → "Orinoco con Juncal" (spec: sem "Av." na voz). */
 export function semAvenida(esquina: string): string {
   return esquina.replace(/(^|\s)Avs?\.\s*/g, "$1").trim();
-}
-
-/** "a seiscientos metros" fica com o motor de voz: o número vai em algarismos. */
-function distanciaFalada(m: number): string {
-  const r = Math.round(m / 50) * 50;
-  if (r >= 1000)
-    return `${String(Math.round(r / 100) / 10).replace(".", ",")} kilómetros`;
-  return `${r} metros`;
 }
 
 function pedido(env: EnvelopeAviso): NotificacaoAviso {
@@ -103,13 +131,16 @@ export function notificacaoDe(env: EnvelopeAviso): NotificacaoAviso {
     case "A6":
       return simples(avisos.a6(nome), { voz: avisos.a6(nome) });
     case "A7":
-      return simples(avisos.a7(nome), { voz: avisos.a7(nome) });
+      return simples(avisos.a7(nome), {
+        voz: avisos.a7(nome),
+        categoria: "tolerancia",
+      });
     case "A8":
       return simples(avisos.a8(nome), { voz: avisos.a8(nome) });
     case "A9":
-      return simples(avisos.a9);
+      return simples(avisos.a9, { categoria: "sigues" });
     case "A10":
-      return simples(avisos.a10(nome));
+      return simples(avisos.a10(nome), { categoria: "vencido" });
     case "A11":
       return simples(avisos.a11);
     case "B1":
@@ -174,13 +205,74 @@ export function avisoDoPayload(x: unknown, profundidade = 0): unknown {
   return null;
 }
 
-/** Toque em [No] / [Sí, paso] → resposta ao pedido. Outra ação ou toque no corpo → null. */
-export function respostaDaAcao(
+/** O que vai no `data` da notificação postada: o bastante para a ação e para tirar a vencida. */
+export function dadosDaNotificacao(env: EnvelopeAviso): Record<string, string> {
+  const d: Record<string, string> = {
+    tipo: env.tipo,
+    entidade_id: env.entidade_id,
+    aviso_id: env.aviso_id,
+    vence_em: env.vence_em,
+  };
+  if (env.dados.motivo === "silencios" || env.dados.motivo === "parado")
+    d.motivo = env.dados.motivo;
+  return d;
+}
+
+export type AcaoNotificacao =
+  | { tipo: "responder_pedido"; pedido: string; resposta: "si" | "no" }
+  | {
+      tipo: "acao_apartado";
+      apartado: string;
+      acao: "nao_estava" | "vencido_si" | "vencido_no";
+    }
+  | { tipo: "sigues"; motivo?: "silencios" | "parado" }
+  | { tipo: "deixar_de_rodar"; motivo?: "silencios" | "parado" }
+  /** "Espero un poco más": nada no servidor, só tira a notificação (spec CH3) */
+  | { tipo: "so_tirar" };
+
+/** Toque num botão → o que fazer. Toque no corpo ou botão desconhecido → null (abre o app). */
+export function acaoDaNotificacao(
   acao: string,
   dados: unknown,
-): { pedido: string; resposta: "si" | "no" } | null {
-  if (acao !== ACAO_SI && acao !== ACAO_NO) return null;
+): AcaoNotificacao | null {
   const d = (dados ?? {}) as Record<string, unknown>;
-  if (d.tipo !== "A2" || typeof d.entidade_id !== "string") return null;
-  return { pedido: d.entidade_id, resposta: acao };
+  if (typeof d.entidade_id !== "string") return null;
+  const id = d.entidade_id;
+  const motivo =
+    d.motivo === "silencios" || d.motivo === "parado" ? d.motivo : undefined;
+  switch (d.tipo) {
+    case "A2":
+      return acao === "si" || acao === "no"
+        ? { tipo: "responder_pedido", pedido: id, resposta: acao }
+        : null;
+    case "A7":
+      if (acao === "esperar") return { tipo: "so_tirar" };
+      return acao === "nao_estava"
+        ? { tipo: "acao_apartado", apartado: id, acao: "nao_estava" }
+        : null;
+    case "A10":
+      if (acao === "si")
+        return { tipo: "acao_apartado", apartado: id, acao: "vencido_si" };
+      return acao === "no"
+        ? { tipo: "acao_apartado", apartado: id, acao: "vencido_no" }
+        : null;
+    case "A9":
+      if (acao === "si") return { tipo: "sigues", motivo };
+      return acao === "dejar" ? { tipo: "deixar_de_rodar", motivo } : null;
+    default:
+      return null;
+  }
+}
+
+/** Notificações postadas cujo aviso já venceu (D-037: aviso vencido não fica na tela). */
+export function idsVencidos(
+  postadas: { identifier: string; data: unknown }[],
+  agoraServidorMs: number,
+): string[] {
+  return postadas
+    .filter((n) => {
+      const v = (n.data as { vence_em?: unknown } | null)?.vence_em;
+      return typeof v === "string" && Date.parse(v) <= agoraServidorMs;
+    })
+    .map((n) => n.identifier);
 }

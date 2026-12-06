@@ -49,10 +49,10 @@ SELECT testes.avancar(31);
 SELECT is(jsonb_array_length(public.reivindicar_push(50) -> 'avisos'), 2,
   'reivindicado há > 30 s sem marca (Edge morreu) volta para a fila');
 
--- marcações
+-- marcações (só as linhas deste teste: o banco local é compartilhado)
 CREATE TEMP TABLE ids AS SELECT
-  (SELECT id FROM public.fila_push WHERE tipo = 'A2') AS a2,
-  (SELECT id FROM public.fila_push WHERE tipo = 'B1') AS b1;
+  (SELECT id FROM public.fila_push WHERE tipo = 'A2' AND usuario_id = '00000000-0000-0000-0024-0000000000a1') AS a2,
+  (SELECT id FROM public.fila_push WHERE tipo = 'B1' AND usuario_id = '00000000-0000-0000-0024-0000000000a2') AS b1;
 SELECT public.marcar_push((SELECT a2 FROM ids), false, 'INTERNAL');
 SELECT is((SELECT tentativas::int FROM public.fila_push WHERE id = (SELECT a2 FROM ids)), 1,
   'erro temporário: tentativas + 1');

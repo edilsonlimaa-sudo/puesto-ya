@@ -3,7 +3,10 @@ import type { EnvelopeAviso, TipoAviso } from "@/api/tipos";
 import {
   avisoDoPayload,
   notificacaoDe,
-  respostaDaAcao,
+  acaoDaNotificacao,
+  CATEGORIAS,
+  dadosDaNotificacao,
+  idsVencidos,
   semAvenida,
 } from "../notificacaoAviso";
 
@@ -58,7 +61,7 @@ describe("notificação do aviso (spec §3)", () => {
       titulo: "¿Pasas por Av. Orinoco con Av. Juncal?",
       corpo: "Frente a la farmacia · 1 persona, a 600 m",
       categoria: "pedido",
-      voz: "¿Pasas por Orinoco con Juncal, frente a la farmacia? Una persona, a 600 metros.",
+      voz: "¿Pasas por Orinoco con Juncal, frente a la farmacia? Una persona, a seiscientos metros.",
       recibo: "pedido",
       tirarAntes: false,
     });
@@ -71,7 +74,7 @@ describe("notificação do aviso (spec §3)", () => {
     expect(n.titulo).toBe("¿Pasas por aquí?");
     expect(n.corpo).toBe("2 personas, a 300 m");
     expect(n.voz).toBe(
-      "¿Pasas por la esquina que te marcamos en el mapa? Dos personas, a 300 metros.",
+      "¿Pasas por la esquina que te marcamos en el mapa? Dos personas, a trescientos metros.",
     );
   });
 
@@ -120,7 +123,13 @@ describe("notificação do aviso (spec §3)", () => {
         env(tipo, { nome: "María", nome_chofer: "José", distancia_m: 150 }),
       );
       expect(n.titulo.length).toBeGreaterThan(0);
-      expect(n.categoria === "pedido").toBe(tipo === "A2");
+      const cat = {
+        A2: "pedido",
+        A7: "tolerancia",
+        A9: "sigues",
+        A10: "vencido",
+      } as Record<string, string>;
+      expect(n.categoria).toBe(cat[tipo]);
       expect(!!n.voz).toBe(["A2", "A5", "A6", "A7", "A8"].includes(tipo));
     }
   });
@@ -146,20 +155,78 @@ describe("notificação do aviso (spec §3)", () => {
     expect(avisoDoPayload(null)).toBeNull();
   });
 
-  it("ação da notificação vira resposta ao pedido", () => {
-    const dados = { tipo: "A2", entidade_id: "ped-1" };
-    expect(respostaDaAcao("si", dados)).toEqual({
-      pedido: "ped-1",
+  it("botões das notificações viram a ação certa no servidor", () => {
+    const a = (tipo: string, acao: string, extra = {}) =>
+      acaoDaNotificacao(acao, { tipo, entidade_id: "e-1", ...extra });
+    expect(a("A2", "si")).toEqual({
+      tipo: "responder_pedido",
+      pedido: "e-1",
       resposta: "si",
     });
-    expect(respostaDaAcao("no", dados)).toEqual({
-      pedido: "ped-1",
+    expect(a("A2", "no")).toEqual({
+      tipo: "responder_pedido",
+      pedido: "e-1",
       resposta: "no",
     });
+    expect(a("A7", "esperar")).toEqual({ tipo: "so_tirar" });
+    expect(a("A7", "nao_estava")).toEqual({
+      tipo: "acao_apartado",
+      apartado: "e-1",
+      acao: "nao_estava",
+    });
+    expect(a("A10", "si")).toEqual({
+      tipo: "acao_apartado",
+      apartado: "e-1",
+      acao: "vencido_si",
+    });
+    expect(a("A10", "no")).toEqual({
+      tipo: "acao_apartado",
+      apartado: "e-1",
+      acao: "vencido_no",
+    });
+    expect(a("A9", "si", { motivo: "parado" })).toEqual({
+      tipo: "sigues",
+      motivo: "parado",
+    });
+    expect(a("A9", "dejar", { motivo: "silencios" })).toEqual({
+      tipo: "deixar_de_rodar",
+      motivo: "silencios",
+    });
+    expect(a("A2", "expo.modules.notifications.actions.DEFAULT")).toBeNull();
+    expect(a("B1", "si")).toBeNull();
+    expect(a("A10", "nao_estava")).toBeNull();
+    expect(acaoDaNotificacao("si", null)).toBeNull();
+  });
+
+  it("toda categoria usada tem botões registrados, com os textos da spec", () => {
+    const ids = CATEGORIAS.map((c) => c.id).sort();
+    expect(ids).toEqual(["pedido", "sigues", "tolerancia", "vencido"]);
+    const tol = CATEGORIAS.find((c) => c.id === "tolerancia")!;
+    expect(tol.acoes.map((x) => x.titulo)).toEqual([
+      "Espero un poco más",
+      "No estaba",
+    ]);
+  });
+
+  it("dados da notificação e as vencidas", () => {
+    const d = dadosDaNotificacao(env("A9", { motivo: "parado" }));
+    expect(d).toEqual({
+      tipo: "A9",
+      entidade_id: "ent-1",
+      aviso_id: "av-1",
+      vence_em: "2026-12-05T12:00:30Z",
+      motivo: "parado",
+    });
+    const agora = Date.parse("2026-12-05T12:00:31Z");
     expect(
-      respostaDaAcao("expo.modules.notifications.actions.DEFAULT", dados),
-    ).toBeNull();
-    expect(respostaDaAcao("si", { tipo: "B1", entidade_id: "x" })).toBeNull();
-    expect(respostaDaAcao("si", null)).toBeNull();
+      idsVencidos(
+        [
+          { identifier: "velha", data: { vence_em: "2026-12-05T12:00:30Z" } },
+          { identifier: "valida", data: { vence_em: "2026-12-05T12:05:00Z" } },
+          { identifier: "fixa", data: {} },
+        ],
+        agora,
+      ),
+    ).toEqual(["velha"]);
   });
 });

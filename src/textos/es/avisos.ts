@@ -62,6 +62,14 @@ export const avisos = {
     ) =>
       `¿Pasas por ${esquina}${referencia ? `, ${referencia}` : ""}? ${pessoas}, a ${distancia}.`,
   },
+  // Botões das notificações A7, A9 e A10 (spec CH3)
+  botoes: {
+    esperoUnPoco: "Espero un poco más",
+    noEstaba: "No estaba",
+    si: "Sí",
+    no: "No",
+    dejarDeRodar: "Dejar de rodar",
+  },
   // Nomes dos canais nos ajustes do Android (spec §3)
   canais: {
     rodando: "Rodando",

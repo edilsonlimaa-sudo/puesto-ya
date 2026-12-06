@@ -59,7 +59,7 @@ SELECT interno.vencer_prazos();
 SELECT is(ARRAY[(pg_temp.a(1)).estado, (pg_temp.a(2)).estado], ARRAY['tolerancia', 'tolerancia_vencida'],
   'acabou a tolerância do 2, não a do 1');
 SELECT is(pg_temp.avisos(2, 'A7'), 1::bigint, 'A7 ao chofer do 2');
-SELECT is((SELECT envelope -> 'dados' FROM public.fila_push WHERE tipo = 'A7'), '{"nome": "María", "puestos": 1}'::jsonb,
+SELECT is((SELECT envelope -> 'dados' FROM public.fila_push WHERE tipo = 'A7' AND envelope ->> 'entidade_id' = (pg_temp.a(2)).id::text), '{"nome": "María", "puestos": 1}'::jsonb,
   'A7 com o nome dela (já houve Sí)');
 
 -- fim da tolerância do 1, depois do teto: SEMPRE A7

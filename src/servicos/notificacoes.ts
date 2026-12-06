@@ -2,7 +2,9 @@
 //
 // - Canais na primeira abertura: `rodando`, `pedido` (som ~10 s), `llegando`, `avisos`.
 //   O `localizacao` é do expo-location. ID e importância não mudam depois de publicados.
-// - Categoria `pedido` com [No] [Sí, paso] sem abrir o app.
+// - Botões sem abrir o app: A2 [No] [Sí, paso], A7 [Espero un poco más] [No estaba],
+//   A9 [Sí] [Dejar de rodar], A10 [Sí] [No] (PY-178). Tocar no corpo abre `/` e a
+//   rotaPara decide pelo estado real (PY-191). Aviso vencido sai da gaveta (D-037).
 // - Toda decisão da caixa de avisos (Realtime ou push, app na frente, no fundo ou morto)
 //   reposta a notificação com identifier = entidade; efeitos (voz, recibo) uma vez por aviso_id.
 // - Token do FCM em `push_tokens` (só num build com google-services.json; no Expo Go e na web, não).
@@ -13,21 +15,25 @@ import {
   AndroidNotificationVisibility,
 } from "expo-notifications";
 import * as Speech from "expo-speech";
+import { router } from "expo-router";
 import { AppState, Platform } from "react-native";
 
+import { CHAVES, queryClient } from "@/api/consultas";
 import type { Contexto } from "@/api/sessao";
 import type { Decisao } from "@/estado/avisos";
+import { agoraServidor } from "@/estado/relogio";
+import { useLocal } from "@/estado/store";
 import { instalacaoId } from "@/local/instalacao";
 import { avisos } from "@/textos/es/avisos";
 
 import { aoDecidir } from "./caixaAvisos";
 import { temNativo } from "./capacidades";
 import {
-  ACAO_NO,
-  ACAO_SI,
-  CATEGORIA_PEDIDO,
+  acaoDaNotificacao,
+  CATEGORIAS,
+  dadosDaNotificacao,
+  idsVencidos,
   notificacaoDe,
-  respostaDaAcao,
 } from "./notificacaoAviso";
 
 const android = Platform.OS === "android";
@@ -79,18 +85,16 @@ export async function criarCanais(): Promise<void> {
       importance: AndroidImportance.HIGH,
     }),
   ]);
-  await Notifications.setNotificationCategoryAsync(CATEGORIA_PEDIDO, [
-    {
-      identifier: ACAO_NO,
-      buttonTitle: avisos.a2.no,
-      options: { opensAppToForeground: false },
-    },
-    {
-      identifier: ACAO_SI,
-      buttonTitle: avisos.a2.si,
-      options: { opensAppToForeground: false },
-    },
-  ]);
+  for (const c of CATEGORIAS) {
+    await Notifications.setNotificationCategoryAsync(
+      c.id,
+      c.acoes.map((a) => ({
+        identifier: a.id,
+        buttonTitle: a.titulo,
+        options: { opensAppToForeground: false },
+      })),
+    );
+  }
 }
 
 // ── decisão → notificação + efeitos ───────────────────────────────────────
@@ -113,11 +117,7 @@ export async function aplicarDecisao(d: Decisao): Promise<void> {
       content: {
         title: n.titulo,
         body: n.corpo,
-        data: {
-          tipo: d.aviso.tipo,
-          entidade_id: d.entidade_id,
-          aviso_id: d.aviso.aviso_id,
-        },
+        data: dadosDaNotificacao(d.aviso),
         categoryIdentifier: n.categoria,
         priority:
           n.canal === "pedido" || n.canal === "llegando"
@@ -126,6 +126,7 @@ export async function aplicarDecisao(d: Decisao): Promise<void> {
       },
       trigger: { channelId: n.canal },
     });
+    void tirarVencidas();
     if (!d.rodarEfeitos) return;
     if (n.voz) Speech.speak(n.voz, { language: "es-419" });
     if (n.recibo) {
@@ -147,19 +148,73 @@ export async function aplicarDecisao(d: Decisao): Promise<void> {
 // Registrado ao importar: vale no app e na task de fundo (headless), sem duplicar.
 aoDecidir((d) => void aplicarDecisao(d));
 
-// ── ação [No] / [Sí, paso] ─────────────────────────────────────────────────
+/** Tira da gaveta os avisos cujo `vence_em` passou (hora do servidor). */
+export async function tirarVencidas(): Promise<void> {
+  if (!android) return;
+  try {
+    const postadas = await Notifications.getPresentedNotificationsAsync();
+    const ids = idsVencidos(
+      postadas.map((n) => ({
+        identifier: n.request.identifier,
+        data: n.request.content.data,
+      })),
+      agoraServidor(useLocal.getState().diferencaRelogioMs),
+    );
+    await Promise.all(
+      ids.map((id) => Notifications.dismissNotificationAsync(id)),
+    );
+  } catch {
+    // limpeza; nunca atrapalha
+  }
+}
+
+// ── botões das notificações (PY-025, PY-178) ──────────────────────────────
+/**
+ * Toque num botão: tira a notificação (corta o som do `pedido`) e chama o servidor.
+ * Devolve false se não era um botão nosso (toque no corpo: quem chamou abre o app).
+ */
 export async function responderPelaAcao(
   r: Notifications.NotificationResponse,
   contexto: Contexto,
-): Promise<void> {
-  const dados = r.notification.request.content.data;
-  const resp = respostaDaAcao(r.actionIdentifier, dados);
-  if (!resp) return;
-  // a notificação sai na hora: corta o som do canal `pedido`
-  await Notifications.dismissNotificationAsync(resp.pedido).catch(() => {});
-  await comSessao(contexto, (rpc) =>
-    rpc.responderPedido(resp.pedido, resp.resposta),
-  );
+): Promise<boolean> {
+  const dados = r.notification.request.content.data as Record<
+    string,
+    unknown
+  > | null;
+  const acao = acaoDaNotificacao(r.actionIdentifier, dados);
+  if (!acao) return false;
+  const id = r.notification.request.identifier;
+  await Notifications.dismissNotificationAsync(id).catch(() => {});
+  switch (acao.tipo) {
+    case "responder_pedido":
+      await comSessao(contexto, (rpc) =>
+        rpc.responderPedido(acao.pedido, acao.resposta),
+      );
+      break;
+    case "acao_apartado":
+      await comSessao(contexto, (rpc) =>
+        rpc.acaoApartado(acao.apartado, { acao: acao.acao }),
+      );
+      break;
+    case "sigues":
+      await comSessao(contexto, (rpc) =>
+        rpc.atualizarRodar({ op: "sigues", dados: { motivo: acao.motivo } }),
+      );
+      break;
+    case "deixar_de_rodar":
+      // PY-065: aqui também para o serviço de localização (rodar.ts)
+      await comSessao(contexto, (rpc) => rpc.deixarDeRodar(true, acao.motivo));
+      break;
+    case "so_tirar":
+      break;
+  }
+  return true;
+}
+
+/** Toque no corpo de qualquer aviso (PY-191): busca o estado real e a rotaPara decide a tela. */
+function abrirPeloAviso() {
+  void queryClient.invalidateQueries({ queryKey: CHAVES.estado });
+  router.replace("/");
 }
 
 // ── token do FCM ─────────────────────────────────────────────────────────
@@ -194,8 +249,20 @@ export function iniciarNotificacoes(): () => void {
     },
   });
   const subResposta = Notifications.addNotificationResponseReceivedListener(
-    (r) => void responderPelaAcao(r, "frente"),
+    (r) =>
+      void responderPelaAcao(r, "frente").then((era) => {
+        if (
+          !era &&
+          r.actionIdentifier === Notifications.DEFAULT_ACTION_IDENTIFIER
+        ) {
+          abrirPeloAviso();
+        }
+      }),
   );
+  void tirarVencidas();
+  const subApp = AppState.addEventListener("change", (s) => {
+    if (s === "active") void tirarVencidas();
+  });
   const subToken = Notifications.addPushTokenListener(
     (t) => void registrarToken(String(t.data)),
   );
@@ -210,6 +277,7 @@ export function iniciarNotificacoes(): () => void {
   });
   return () => {
     subResposta.remove();
+    subApp.remove();
     subToken.remove();
     desligarAuth();
   };
