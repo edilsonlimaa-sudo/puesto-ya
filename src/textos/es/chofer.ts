@@ -106,5 +106,7 @@ export const chofer = {
   conta: {
     // PROVISÓRIO: aguarda o fundador (rótulo de acessibilidade do ✕ e do fundo do menu)
     cerrar: "Cerrar",
+    // PROVISÓRIO: aguarda o fundador ("Reportar un viaje de hoy" sem apartados nas últimas 24 h)
+    semViagens: "No tienes viajes en las últimas 24 horas.",
   },
 };

@@ -2,7 +2,6 @@
 // Contrato de rota (também usado pela trilha Passageiro, P5 e "No me he subido"):
 //   /cuenta/reportar?apartado=<id>&motivo=<motivo opcional, já marcado>
 // Entradas: P5, ⋮ da CH3, C6 "Reportar un viaje de hoy", "No me he subido".
-import { useQuery } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import {
@@ -30,6 +29,7 @@ import {
   textoParaEnviar,
   type Desfecho,
 } from "@/componentes/chofer/reportar";
+import { useViagens } from "@/componentes/chofer/useViagens";
 import { Icone } from "@/componentes/Icone";
 import { cor, espaco } from "@/componentes/tema";
 import { inicial } from "@/estado/conta";
@@ -38,19 +38,6 @@ import { t } from "@/textos/es";
 function fechar() {
   if (router.canGoBack()) router.back();
   else router.replace("/");
-}
-
-/** Os apartados das últimas 24 h trazem o nome da outra pessoa (estado_atual com viagens). */
-function useViagens() {
-  return useQuery({
-    queryKey: ["viagens"],
-    queryFn: async () => {
-      const { rpc } = await import("@/api/rpc");
-      const r = await rpc.estadoAtual(true);
-      if (!r.ok) throw new Error(r.erro);
-      return r.viagens ?? [];
-    },
-  });
 }
 
 export default function C7() {
