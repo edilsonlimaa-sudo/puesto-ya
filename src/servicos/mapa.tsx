@@ -15,8 +15,9 @@ export type { Coordenada } from "./mapaTiles";
 export interface MarcadorMapa {
   id: string;
   coord: Coordenada;
-  /** "voce": pino azul (com rótulo "Tú"); "carro": carro com a distância */
-  tipo: "voce" | "carro";
+  /** "voce": pino azul (com rótulo "Tú", P3); "gps": bolinha azul na posição
+   *  real do GPS (rótulo "Tú" à direita, P2); "carro": carro com a distância */
+  tipo: "voce" | "gps" | "carro";
   /** texto já pronto da tela, ex. "Tú", "600 m" */
   rotulo?: string;
   /** carro que saiu da lista (cartão cinza) */

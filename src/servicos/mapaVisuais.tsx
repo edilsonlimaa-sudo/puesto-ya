@@ -13,6 +13,21 @@ import {
 } from "./mapaLogica";
 
 export function MarcadorVisual({ m }: { m: MarcadorMapa }) {
+  if (m.tipo === "gps") {
+    // bolinha azul na posição real (.me-dot do kit) e "Tú" azul à direita
+    // (.me-label da p2-esquina: 16 px à direita, 1 px abaixo do centro)
+    return (
+      <View style={estilos.gpsCaixa} pointerEvents="none">
+        <View style={estilos.gpsHalo} />
+        <View style={estilos.gpsPonto} />
+        {m.rotulo ? (
+          <View style={estilos.gpsRotulo}>
+            <Text style={estilos.gpsRotuloTexto}>{m.rotulo}</Text>
+          </View>
+        ) : null}
+      </View>
+    );
+  }
   if (m.tipo === "voce") {
     // pino azul com a ponta no ponto; "Tú" à esquerda (p3-carros.png)
     return (
@@ -69,6 +84,10 @@ export function AtribuicaoOsm() {
   );
 }
 
+const GPS = CAIXA_MARCADOR.gps;
+const GPS_PONTO = 16; // com a borda branca de 3 px dentro (box-sizing do kit)
+const GPS_HALO = GPS_PONTO + 2 * 22; // box-shadow 0 0 0 22px
+const GPS_ROTULO_ALTURA = 20;
 const VOCE = CAIXA_MARCADOR.voce;
 const CARRO = CAIXA_MARCADOR.carro;
 const CARRO_LARGURA = 36;
@@ -87,6 +106,52 @@ const estilos = StyleSheet.create({
     paddingVertical: 1,
   },
   atribuicaoTexto: { fontSize: 10, color: cor.cinza700 },
+
+  // bolinha do GPS com o centro no centro da caixa
+  gpsCaixa: { width: GPS.largura, height: GPS.altura },
+  gpsHalo: {
+    position: "absolute",
+    left: GPS.largura / 2 - GPS_HALO / 2,
+    top: GPS.altura / 2 - GPS_HALO / 2,
+    width: GPS_HALO,
+    height: GPS_HALO,
+    borderRadius: GPS_HALO / 2,
+    backgroundColor: "rgba(11,79,214,0.12)",
+  },
+  gpsPonto: {
+    position: "absolute",
+    left: GPS.largura / 2 - GPS_PONTO / 2,
+    top: GPS.altura / 2 - GPS_PONTO / 2,
+    width: GPS_PONTO,
+    height: GPS_PONTO,
+    borderRadius: GPS_PONTO / 2,
+    backgroundColor: cor.azul,
+    borderWidth: 3,
+    borderColor: cor.branco,
+    // 0 1px 4px rgba(0,0,0,.3)
+    shadowColor: "#000",
+    shadowOpacity: 0.3,
+    shadowRadius: 2,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 2,
+  },
+  gpsRotulo: {
+    position: "absolute",
+    left: GPS.largura / 2 + 16,
+    top: GPS.altura / 2 + 1 - GPS_ROTULO_ALTURA / 2,
+    height: GPS_ROTULO_ALTURA,
+    justifyContent: "center",
+  },
+  gpsRotuloTexto: {
+    color: cor.azul,
+    fontWeight: "700",
+    fontSize: 15,
+    lineHeight: 15,
+    // contorno branco para ler em cima do mapa
+    textShadowColor: cor.branco,
+    textShadowRadius: 4,
+    textShadowOffset: { width: 0, height: 0 },
+  },
 
   // pino de 32×44 com a ponta no centro da caixa
   voceCaixa: { width: VOCE.largura, height: VOCE.altura },

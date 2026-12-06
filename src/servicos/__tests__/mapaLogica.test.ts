@@ -81,4 +81,31 @@ describe("mapaLogica", () => {
     // não mexe na lista da tela
     expect(entrada.map((m) => m.id)).toEqual(["voce", "a", "b", "c"]);
   });
+
+  it("a bolinha do GPS fica embaixo de tudo (z-index do kit)", () => {
+    const gps: MarcadorMapa = {
+      id: "gps",
+      coord: MATURIN,
+      tipo: "gps",
+      rotulo: "Tú",
+    };
+    const carro: MarcadorMapa = { id: "c", coord: MATURIN, tipo: "carro" };
+    const apagado: MarcadorMapa = { ...carro, id: "x", apagado: true };
+    const pino: MarcadorMapa = { id: "pino", coord: MATURIN, tipo: "voce" };
+    expect(
+      ordenarMarcadores([pino, carro, gps, apagado]).map((m) => m.id),
+    ).toEqual(["gps", "x", "c", "pino"]);
+  });
+
+  it("a caixa do GPS cabe o halo de 22 px e o rótulo 16 px à direita", () => {
+    const { largura, altura } = CAIXA_MARCADOR.gps;
+    expect(altura).toBeGreaterThanOrEqual(16 + 2 * 22);
+    expect(largura).toBeGreaterThanOrEqual(16 + 2 * 22);
+    // espaço à direita do centro para "Tú" (rótulo começa 16 px depois)
+    expect(largura / 2 - 16).toBeGreaterThanOrEqual(40);
+    expect(cantoDaCaixa("gps", { x: 240, y: 420 })).toEqual({
+      left: 240 - largura / 2,
+      top: 420 - altura / 2,
+    });
+  });
 });

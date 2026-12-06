@@ -44,10 +44,12 @@ export function mesmoCentro(a: Coordenada, b: Coordenada): boolean {
  * Assim o MapLibre ancora em "center" sem deslocamento, e o mapa de reserva
  * posiciona com `left = x - largura/2`, `top = y - altura/2`.
  *  - voce: a ponta do pino fica no centro; o rótulo ("Tú") à esquerda do pino.
+ *  - gps: o centro da bolinha fica no centro; o halo em volta; o rótulo à direita.
  *  - carro: o centro do carro fica no centro; o rótulo (distância) em cima, à direita.
  */
 export const CAIXA_MARCADOR = {
   voce: { largura: 160, altura: 88 },
+  gps: { largura: 120, altura: 60 },
   carro: { largura: 240, altura: 96 },
 } as const satisfies Record<
   MarcadorMapa["tipo"],
@@ -63,8 +65,10 @@ export function cantoDaCaixa(
   return { left: p.x - c.largura / 2, top: p.y - c.altura / 2 };
 }
 
-/** Ordem de desenho: carros apagados embaixo, depois os ativos, "Tú" por cima. */
+/** Ordem de desenho (como os z-index do kit): a bolinha do GPS embaixo de tudo,
+ *  depois os carros apagados, os ativos e o pino "Tú" por cima. */
 export function ordenarMarcadores(marcadores: MarcadorMapa[]): MarcadorMapa[] {
-  const peso = (m: MarcadorMapa) => (m.tipo === "voce" ? 2 : m.apagado ? 0 : 1);
+  const peso = (m: MarcadorMapa) =>
+    m.tipo === "gps" ? -1 : m.tipo === "voce" ? 2 : m.apagado ? 0 : 1;
   return [...marcadores].sort((a, b) => peso(a) - peso(b));
 }
