@@ -65,6 +65,21 @@ const DESENHOS = {
   ),
   lixeira: <Path d="M4.5 6.5h15M9.5 6.5V4h5v2.5M6.5 6.5l1 14h9l1-14" />,
   seguir: <Path d="M9 5l7 7-7 7" />,
+  // P5: compartir e sem sinal (share e nosignal do kit)
+  compartir: (
+    <>
+      <Circle cx="18" cy="5.5" r="2.5" />
+      <Circle cx="6" cy="12" r="2.5" />
+      <Circle cx="18" cy="18.5" r="2.5" />
+      <Path d="M8.2 10.8l7.6-4.1M8.2 13.2l7.6 4.1" />
+    </>
+  ),
+  semSinal: (
+    <>
+      <Path d="M3 20h2M8 20v-4M13 20v-8M18 20V7" />
+      <Path d="M4 4l16 16" />
+    </>
+  ),
   plus: <Path d="M12 5v14M5 12h14" />,
   minus: <Path d="M5 12h14" />,
   bell: (
