@@ -3,9 +3,8 @@
 // chama ligarEnvio / desligarEnvio / estaRodandoAqui. Nunca rpc.ping nem expo-location.
 // atualizarFixa depois de cada atualizar_rodar (sentido, assentos).
 import { useEffect, useRef } from "react";
-import * as Notifications from "expo-notifications";
 import * as Speech from "expo-speech";
-import { AppState, Platform } from "react-native";
+import { AppState } from "react-native";
 import { create } from "zustand";
 
 import { CHAVES, queryClient } from "@/api/consultas";
@@ -44,6 +43,7 @@ import {
   nomeFabricante,
 } from "./permissoes";
 import { semAvenida } from "./notificacaoAviso";
+import { aoEsperarMais, marcarEsperouMais, tirarAviso } from "./notificacoes";
 import { sessaoAcabou } from "./rodandoLogica";
 import {
   aoPing,
@@ -437,21 +437,6 @@ export async function enviarAssentos(): Promise<void> {
 
 // ── CH2: resposta ao pedido dentro do app (spec CH2; arq §4.5) ─────────────────
 
-/**
- * PROVISÓRIO (aguarda a base exportar o seu): tira a notificação da entidade (o
- * `identifier` é o id do pedido/apartado), o que corta o som de ~10 s do canal
- * `pedido`, e cala a voz (A2, A7).
- */
-async function tirarAviso(entidadeId: string): Promise<void> {
-  try {
-    Speech.stop();
-    if (Platform.OS === "android")
-      await Notifications.dismissNotificationAsync(entidadeId);
-  } catch {
-    // aviso nunca derruba a tela
-  }
-}
-
 /** [Sí, paso] / [No] da CH2. O resultado vira a mensagem de 2 s ou fecha. */
 export async function responderPedido(
   pedido: PedidoChofer,
@@ -608,8 +593,12 @@ export function mostrarFaixaCH3(texto: string): void {
 export const useEsperando = create<Record<string, true>>()(() => ({}));
 export function esperarMais(apartadoId: string): void {
   useEsperando.setState({ [apartadoId]: true });
+  // grava como a notificação grava: tela e gaveta concordam mesmo depois de reabrir
+  void marcarEsperouMais(apartadoId);
   void tirarAviso(apartadoId);
 }
+// [Espero un poco más] tocado na notificação com o app aberto
+aoEsperarMais((apartadoId) => useEsperando.setState({ [apartadoId]: true }));
 
 /** A9 e A10 já respondidos aqui, por `aviso_id` (o aviso continua na caixa até vencer). */
 export const useRespondidos = create<Record<string, true>>()(() => ({}));

@@ -78,6 +78,7 @@ import {
   usePedidoPerdido,
   useVolviste,
 } from "@/servicos/rodar";
+import { esperouMais } from "@/servicos/notificacoes";
 import { useAvisos } from "@/servicos/caixaAvisos";
 import { t } from "@/textos/es";
 import { avisos } from "@/textos/es/avisos";
@@ -146,6 +147,15 @@ export default function CH3() {
     const id = setInterval(() => setAgora(Date.now()), 30_000);
     return () => clearInterval(id);
   }, []);
+
+  // A7 [Espero un poco más] tocado na notificação com o app fechado: a escolha ficou gravada
+  const idsApartados = (estado?.apartados ?? []).map((a) => a.id).join(",");
+  useEffect(() => {
+    for (const id of idsApartados ? idsApartados.split(",") : [])
+      void esperouMais(id).then((sim) => {
+        if (sim) useEsperando.setState({ [id]: true });
+      });
+  }, [idsApartados]);
 
   // [Dejar de rodar] da notificação fixa abre `/rodando?dejar=1` (notificacoes.ts)
   useEffect(() => {
@@ -288,8 +298,7 @@ export default function CH3() {
             <BotaoAcao
               testID="ch3-no-estaba"
               titulo={avisos.botoes.noEstaba}
-              variante="contorno"
-              escuro
+              variante="contornoNoite"
               onPress={async () =>
                 mostrarErro(await acaoChofer(destaque.id, "nao_estava"))
               }
@@ -314,8 +323,7 @@ export default function CH3() {
         <BotaoAcao
           testID="ch3-lleno"
           titulo={tx.lleno}
-          variante="contorno"
-          escuro
+          variante="contornoChofer"
           desligado={livres === 0}
           avisoSemSinal={null}
           onPress={async () => mostrarErro(await marcarLleno())}
