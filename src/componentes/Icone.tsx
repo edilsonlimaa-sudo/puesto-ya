@@ -53,6 +53,18 @@ const DESENHOS = {
       <Circle cx="12" cy="18.5" r="1.3" />
     </>
   ),
+  // C6 (c6-mi-cuenta-chofer.html): documento, telefone (phone do kit), lixeira, seguir (chevron do kit)
+  documento: (
+    <>
+      <Path d="M6 3h8.5L19 7.5V21H6z" />
+      <Path d="M14 3v5h5M9 12.5h7M9 16.5h7" />
+    </>
+  ),
+  telefone: (
+    <Path d="M6.5 3.5h3l1.5 4.5-2.2 1.4a11 11 0 0 0 5.8 5.8l1.4-2.2 4.5 1.5v3a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 4.5 5.7a2 2 0 0 1 2-2.2z" />
+  ),
+  lixeira: <Path d="M4.5 6.5h15M9.5 6.5V4h5v2.5M6.5 6.5l1 14h9l1-14" />,
+  seguir: <Path d="M9 5l7 7-7 7" />,
   plus: <Path d="M12 5v14M5 12h14" />,
   minus: <Path d="M5 12h14" />,
   bell: (

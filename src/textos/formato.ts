@@ -40,3 +40,16 @@ export function telefone(e164: string): string {
   const m = /^\+58(\d{3})(\d{3})(\d{4})$/.exec(e164);
   return m ? `+58 ${m[1]} ${m[2]} ${m[3]}` : e164;
 }
+
+/**
+ * Hora curta do celular, como na C6: "2:15 p. m.", "11:05 a. m.", "12:00 p. m.".
+ * Montada à mão: o toLocaleTimeString varia entre versões do Android (e usa espaço especial).
+ */
+export function horaCurta(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const h = d.getHours();
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  const mm = String(d.getMinutes()).padStart(2, "0");
+  return `${h12}:${mm} ${h < 12 ? "a. m." : "p. m."}`;
+}

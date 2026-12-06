@@ -1,4 +1,11 @@
-import { aDistancia, decimal, metros, placa, telefone } from "../formato";
+import {
+  aDistancia,
+  decimal,
+  horaCurta,
+  metros,
+  placa,
+  telefone,
+} from "../formato";
 import { t } from "../es";
 
 describe("formato", () => {
@@ -40,5 +47,18 @@ describe("textos com variáveis", () => {
     expect(t.c2.subtitulo("whatsapp", "+584141234567")).toBe(
       "Lo mandamos por WhatsApp al +58 414 123 4567.",
     );
+  });
+});
+
+describe("horaCurta (C6)", () => {
+  // horários montados na hora local do teste, como no celular
+  const local = (h: number, m: number) =>
+    new Date(2026, 11, 6, h, m).toISOString();
+  it("12 horas com a. m. / p. m., como na spec", () => {
+    expect(horaCurta(local(14, 15))).toBe("2:15 p. m.");
+    expect(horaCurta(local(11, 5))).toBe("11:05 a. m.");
+    expect(horaCurta(local(12, 0))).toBe("12:00 p. m.");
+    expect(horaCurta(local(0, 30))).toBe("12:30 a. m.");
+    expect(horaCurta("lixo")).toBe("");
   });
 });
