@@ -28,6 +28,7 @@ import {
   TEXTO_MAX,
   textoParaEnviar,
   type Desfecho,
+  voltaParaP5,
 } from "@/componentes/chofer/reportar";
 import { useViagens } from "@/componentes/chofer/useViagens";
 import { Icone } from "@/componentes/Icone";
@@ -81,6 +82,11 @@ export default function C7() {
       });
       const d = desfecho(r);
       if (d === "erro") setFalha(t.geral.erroServidor);
+      else if (voltaParaP5(params.motivo, d))
+        router.replace({
+          pathname: "/apartado",
+          params: { apartado: apartadoId, reportado: "1" },
+        });
       else setFim(d);
     } catch (e) {
       setFalha(

@@ -8,6 +8,7 @@ import {
   sobreQuem,
   TEXTO_MAX,
   textoParaEnviar,
+  voltaParaP5,
 } from "../reportar";
 
 const viagem = (id: string, nome: string | null): Viagem => ({
@@ -149,5 +150,17 @@ describe("desfecho", () => {
     expect(
       desfecho({ ok: false, agora, erro: "invalido", campo: "motivo" }),
     ).toBe("erro");
+  });
+});
+
+describe("voltaParaP5 (No me he subido)", () => {
+  it("marcou_que_subi enviado ou já reportado volta à P5", () => {
+    expect(voltaParaP5("marcou_que_subi", "enviado")).toBe(true);
+    expect(voltaParaP5(["marcou_que_subi"], "jaReportado")).toBe(true);
+  });
+  it("erro fica na C7; outros motivos mostram o fim da C7", () => {
+    expect(voltaParaP5("marcou_que_subi", "erro")).toBe(false);
+    expect(voltaParaP5("outro", "enviado")).toBe(false);
+    expect(voltaParaP5(undefined, "enviado")).toBe(false);
   });
 });

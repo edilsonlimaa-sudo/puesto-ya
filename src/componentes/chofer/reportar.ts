@@ -97,3 +97,16 @@ export function desfecho(r: Resposta<{ report_id: string }>): Desfecho {
   if (r.erro === "ja_reportado") return "jaReportado";
   return "erro";
 }
+
+/**
+ * Vindo do "No me he subido" da P5 (spec P5): o fim aparece na própria P5
+ * ("Recibimos tu reporte…" + [Buscar otro carro]); a C7 não mostra a tela de enviado.
+ * Contrato com a trilha Passageiro: /apartado?apartado=<id>&reportado=1.
+ */
+export function voltaParaP5(
+  motivoDaRota: string | string[] | undefined,
+  d: Desfecho,
+): boolean {
+  const m = Array.isArray(motivoDaRota) ? motivoDaRota[0] : motivoDaRota;
+  return m === "marcou_que_subi" && d !== "erro";
+}
