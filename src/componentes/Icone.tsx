@@ -24,6 +24,16 @@ const DESENHOS = {
       <Path d="M4.5 20.5c1.2-3.8 4-5.5 7.5-5.5s6.3 1.7 7.5 5.5" />
     </>
   ),
+  // trocar: "swap" do kit, no [Cambiar a …] da CH3
+  trocar: <Path d="M8 20V4M4 8l4-4 4 4M16 4v16M12 16l4 4 4-4" />,
+  // volante: assento "Tú" da ch3-rodando.html
+  volante: (
+    <>
+      <Circle cx="12" cy="12" r="8.5" />
+      <Circle cx="12" cy="12" r="2" />
+      <Path d="M3.8 10.5h6.3M13.9 10.5h6.3M12 14v6.5" />
+    </>
+  ),
   plus: <Path d="M12 5v14M5 12h14" />,
   minus: <Path d="M5 12h14" />,
   bell: (
