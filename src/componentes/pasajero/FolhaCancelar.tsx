@@ -98,12 +98,7 @@ const s = StyleSheet.create({
     marginTop: 24,
   },
   opcoes: { gap: 14, marginTop: 22 },
-  opcao: {
-    height: 64,
-    borderRadius: 22,
-    alignItems: "flex-start",
-    paddingHorizontal: 22,
-  },
+  opcao: { height: 64, borderRadius: 22 },
   volver: { height: 60, alignItems: "center", justifyContent: "center" },
   volverTexto: { fontSize: 19, fontWeight: "700", color: cor.cinza700 },
 });

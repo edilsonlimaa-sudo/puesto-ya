@@ -79,3 +79,78 @@ export function estadoBusca(e: EntradaBusca): EstadoBusca {
 }
 
 export type OrigemDestino = "grade" | "texto" | "lo_de_siempre";
+
+// ── "¿Lo de siempre?" (spec P1; D-015; arq §9.6) ─────────────────────────────
+// Só no celular: ponta + esquina + referência de quem chegou a subir. As 2 mais
+// recentes e diferentes.
+
+export interface LoDeSiempre {
+  ponta: string;
+  lat: number;
+  lng: number;
+  /** nome da esquina como o servidor guardou na busca ("Av. Orinoco con Av. Juncal") */
+  esquina_nome: string | null;
+  referencia: string | null;
+}
+
+export const MAX_LO_DE_SIEMPRE = 2;
+/** Esquinas a menos disso são a mesma (a busca já arredonda a ~50 m, D-058). */
+export const MESMA_ESQUINA_M = 60;
+
+function metrosEntre(a: Posicao, b: Posicao): number {
+  const kLat = 111_320;
+  const kLng = kLat * Math.cos(((a.lat + b.lat) / 2) * (Math.PI / 180));
+  return Math.hypot((a.lat - b.lat) * kLat, (a.lng - b.lng) * kLng);
+}
+
+function normalizarPonta(p: string): string {
+  return p.normalize("NFD").replace(/[̀-ͯ]/g, "").trim().toLowerCase();
+}
+
+/** Mesma ponta (sem caixa nem acento) na mesma esquina. */
+export function mesmoLoDeSiempre(a: LoDeSiempre, b: LoDeSiempre): boolean {
+  return (
+    normalizarPonta(a.ponta) === normalizarPonta(b.ponta) &&
+    metrosEntre(a, b) < MESMA_ESQUINA_M
+  );
+}
+
+/** O novo vai na frente; o igual a ele sai; ficam só os 2 mais recentes. */
+export function incluirLoDeSiempre(
+  lista: LoDeSiempre[],
+  novo: LoDeSiempre,
+): LoDeSiempre[] {
+  return [novo, ...lista.filter((x) => !mesmoLoDeSiempre(x, novo))].slice(
+    0,
+    MAX_LO_DE_SIEMPRE,
+  );
+}
+
+export function quitarLoDeSiempre(
+  lista: LoDeSiempre[],
+  item: LoDeSiempre,
+): LoDeSiempre[] {
+  return lista.filter((x) => !mesmoLoDeSiempre(x, item));
+}
+
+/** O que veio do disco, só com itens válidos (o formato pode ter mudado). */
+export function lerListaLoDeSiempre(v: unknown): LoDeSiempre[] {
+  if (!Array.isArray(v)) return [];
+  return v
+    .filter(
+      (x): x is LoDeSiempre =>
+        !!x &&
+        typeof x.ponta === "string" &&
+        x.ponta.trim() !== "" &&
+        typeof x.lat === "number" &&
+        typeof x.lng === "number",
+    )
+    .map((x) => ({
+      ponta: x.ponta,
+      lat: x.lat,
+      lng: x.lng,
+      esquina_nome: typeof x.esquina_nome === "string" ? x.esquina_nome : null,
+      referencia: typeof x.referencia === "string" ? x.referencia : null,
+    }))
+    .slice(0, MAX_LO_DE_SIEMPRE);
+}

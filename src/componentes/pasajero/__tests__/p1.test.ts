@@ -3,6 +3,11 @@ import { pasajero } from "@/textos/es/pasajero";
 import {
   estadoBusca,
   estadoGrade,
+  incluirLoDeSiempre,
+  lerListaLoDeSiempre,
+  type LoDeSiempre,
+  mesmoLoDeSiempre,
+  quitarLoDeSiempre,
   limparTexto,
   MAX_TEXTO,
   type EntradaGrade,
@@ -117,5 +122,66 @@ describe("textos da P1", () => {
   });
   it("botão de buscar com o texto", () => {
     expect(pasajero.p1.buscar("Juanico")).toBe('Buscar "Juanico"');
+  });
+});
+
+describe("¿Lo de siempre? (PY-207)", () => {
+  const item = (
+    ponta: string,
+    lat = 9.7393,
+    lng = -63.2026,
+    esquina_nome: string | null = "Av. Orinoco con Av. Juncal",
+  ): LoDeSiempre => ({ ponta, lat, lng, esquina_nome, referencia: null });
+
+  it("guarda as 2 mais recentes, a nova na frente", () => {
+    let l: LoDeSiempre[] = [];
+    l = incluirLoDeSiempre(l, item("Centro"));
+    l = incluirLoDeSiempre(l, item("UDO"));
+    l = incluirLoDeSiempre(l, item("Los Godos"));
+    expect(l.map((x) => x.ponta)).toEqual(["Los Godos", "UDO"]);
+  });
+  it("a mesma combinação não se repete: sobe para a frente", () => {
+    let l = [item("UDO"), item("Centro")];
+    // mesma ponta (outra caixa e acento) a ~20 m: é a mesma
+    l = incluirLoDeSiempre(l, item("céntro", 9.7394, -63.2027));
+    expect(l.map((x) => x.ponta)).toEqual(["céntro", "UDO"]);
+  });
+  it("mesma ponta em outra esquina, ou outra ponta na mesma esquina: diferentes", () => {
+    expect(
+      mesmoLoDeSiempre(item("Centro"), item("Centro", 9.7493, -63.2026)),
+    ).toBe(false);
+    expect(mesmoLoDeSiempre(item("Centro"), item("UDO"))).toBe(false);
+    const l = incluirLoDeSiempre(
+      [item("Centro")],
+      item("Centro", 9.7493, -63.2026),
+    );
+    expect(l).toHaveLength(2);
+  });
+  it("Quitar tira só aquela", () => {
+    const l = quitarLoDeSiempre([item("UDO"), item("Centro")], item("centro"));
+    expect(l.map((x) => x.ponta)).toEqual(["UDO"]);
+  });
+  it("lê do disco só itens válidos, no máximo 2", () => {
+    expect(lerListaLoDeSiempre(null)).toEqual([]);
+    expect(lerListaLoDeSiempre({})).toEqual([]);
+    expect(
+      lerListaLoDeSiempre([
+        { ponta: "", lat: 1, lng: 1 },
+        { ponta: "Centro", lat: "x", lng: 1 },
+        { ponta: "UDO", lat: 1, lng: 2 },
+        item("Centro"),
+        item("Los Godos"),
+      ]),
+    ).toEqual([
+      { ponta: "UDO", lat: 1, lng: 2, esquina_nome: null, referencia: null },
+      item("Centro"),
+    ]);
+  });
+  it("textos da spec", () => {
+    expect(pasajero.p1.loDeSiempre).toBe("¿Lo de siempre?");
+    expect(pasajero.p1.enEsquina("Av. Orinoco con Av. Juncal")).toBe(
+      "en Av. Orinoco con Av. Juncal",
+    );
+    expect(pasajero.p1.quitar).toBe("Quitar");
   });
 });

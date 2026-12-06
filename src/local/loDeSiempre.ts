@@ -1,7 +1,15 @@
 // O que a passageira guarda só no celular (D-015, D-019): nada disto vai ao servidor.
 // - Última esquina usada: a P2 abre nela quando não há GPS (spec P2, "Sem GPS").
-// - "¿Lo de siempre?" (PY-207) entra aqui.
+// - "¿Lo de siempre?" (PY-207): as 2 combinações mais recentes e diferentes; a regra
+//   fica na p1.ts (pura).
 import AsyncStorage from "@react-native-async-storage/async-storage";
+
+import {
+  incluirLoDeSiempre,
+  lerListaLoDeSiempre,
+  type LoDeSiempre,
+  quitarLoDeSiempre,
+} from "@/componentes/pasajero/p1";
 
 const CHAVE_ULTIMA_ESQUINA = "pasajero_ultima_esquina";
 
@@ -38,4 +46,36 @@ export async function salvarUltimaEsquina(e: EsquinaGuardada): Promise<void> {
   } catch {
     // sem espaço no aparelho: a P2 só não abre na última esquina
   }
+}
+
+// ── "¿Lo de siempre?" (PY-207) ───────────────────────────────────────────────
+const DISCO_LO_DE_SIEMPRE = "lo_de_siempre";
+/** Chave do TanStack Query da lista (P1 lê; P5 invalida ao salvar). */
+export const CHAVE_LO_DE_SIEMPRE = ["pasajero", "loDeSiempre"] as const;
+
+export async function lerLoDeSiempre(): Promise<LoDeSiempre[]> {
+  try {
+    const bruto = await AsyncStorage.getItem(DISCO_LO_DE_SIEMPRE);
+    return lerListaLoDeSiempre(bruto ? JSON.parse(bruto) : null);
+  } catch {
+    return [];
+  }
+}
+
+async function gravar(lista: LoDeSiempre[]): Promise<void> {
+  try {
+    await AsyncStorage.setItem(DISCO_LO_DE_SIEMPRE, JSON.stringify(lista));
+  } catch {
+    // sem espaço no aparelho: a P1 só não mostra o cartão
+  }
+}
+
+/** Chamado quando o apartado chega a subiu_* (spec P5). */
+export async function salvarLoDeSiempre(item: LoDeSiempre): Promise<void> {
+  await gravar(incluirLoDeSiempre(await lerLoDeSiempre(), item));
+}
+
+/** Toque longo → "Quitar" (spec P1). */
+export async function quitarDoLoDeSiempre(item: LoDeSiempre): Promise<void> {
+  await gravar(quitarLoDeSiempre(await lerLoDeSiempre(), item));
 }
