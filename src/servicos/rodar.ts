@@ -567,8 +567,29 @@ export function esperarMais(apartadoId: string): void {
   void tirarAviso(apartadoId);
 }
 
-/** A10 já respondidos aqui (o aviso continua na caixa até vencer). */
-export const useA10Respondidos = create<Record<string, true>>()(() => ({}));
+/** A9 e A10 já respondidos aqui, por `aviso_id` (o aviso continua na caixa até vencer). */
+export const useRespondidos = create<Record<string, true>>()(() => ({}));
+function marcarRespondido(avisoId: string): void {
+  useRespondidos.setState({ [avisoId]: true });
+}
+
+/**
+ * A9 "¿Sigues rodando?" dentro do app (spec CH3): [Sí] zera os silêncios;
+ * [Dejar de rodar] confirma (é a resposta ao A9, sem perguntar de novo).
+ */
+export async function responderSigues(
+  a9: { avisoId: string; entidadeId: string; motivo?: "silencios" | "parado" },
+  resposta: "si" | "dejar",
+): Promise<ResultadoAcao> {
+  const r =
+    resposta === "si"
+      ? await atualizar({ op: "sigues", dados: { motivo: a9.motivo } })
+      : await pararRodar(true, a9.motivo);
+  if (r.tipo === "semSinal" || r.tipo === "erro") return r;
+  marcarRespondido(a9.avisoId);
+  void tirarAviso(a9.entidadeId);
+  return { tipo: "ok" };
+}
 
 export type AcaoChofer =
   "nao_estava" | "nao_vou_poder_passar" | "vencido_si" | "vencido_no";
@@ -580,6 +601,8 @@ export type AcaoChofer =
 export async function acaoChofer(
   apartadoId: string,
   acao: AcaoChofer,
+  /** do A10, para não perguntar de novo */
+  avisoId?: string,
 ): Promise<ResultadoAcao> {
   const { rpc } = await import("@/api/rpc");
   let r;
@@ -590,8 +613,7 @@ export async function acaoChofer(
     if (e instanceof ErroSuspenso) return { tipo: "ok" }; // o estado leva à C8
     return { tipo: "erro" };
   }
-  if (acao === "vencido_si" || acao === "vencido_no")
-    useA10Respondidos.setState({ [apartadoId]: true });
+  if (avisoId) marcarRespondido(avisoId);
   void tirarAviso(apartadoId);
   void queryClient.invalidateQueries({ queryKey: CHAVES.estado });
   if (!r.ok)

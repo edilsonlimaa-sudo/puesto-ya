@@ -47,6 +47,9 @@ export const chofer = {
     deshacer: "Deshacer",
     semSinal: "Sin señal. No te llegan pedidos nuevos.",
     perdido: "Se te pasó un pedido. No pasa nada.",
+    // 30 min sem nenhum pedido, 1 vez por turno (D-053)
+    pocos:
+      "Todavía somos pocos por aquí. Mientras más pasajeros usen Puesto Ya, más pedidos te llegan.",
     // cartão "Te espera María" (sem mapa na v1) e assento Apartado (PY-117)
     teEspera: (nome: string | null, n: number) =>
       `Te espera ${nome ?? "tu pasajero"} · ${n === 1 ? "1 persona" : `${n} personas`}`,

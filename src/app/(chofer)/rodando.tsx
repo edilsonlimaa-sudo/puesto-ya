@@ -23,11 +23,15 @@ import {
   CartaoCompacto,
 } from "@/componentes/chofer/CartaoApartado";
 import { FolhaChofer } from "@/componentes/chofer/FolhaChofer";
+import {
+  a9Pendente,
+  a10Pendente,
+  mostrarPocos,
+} from "@/componentes/chofer/avisosCH3";
 import { GradeAssentos } from "@/componentes/chofer/GradeAssentos";
 import { type FimPedido, pedidoAberto } from "@/componentes/chofer/pedido";
 import { PedidoCH2 } from "@/componentes/chofer/PedidoCH2";
 import {
-  a10Pendente,
   cartoes,
   emDestaque,
   modoCartao,
@@ -58,11 +62,12 @@ import {
   marcarLleno,
   marcarPedidoPerdido,
   pararRodar,
+  responderSigues,
   type ResultadoAcao,
   tocarApartado,
   tocarAssento,
   trocarSentido,
-  useA10Respondidos,
+  useRespondidos,
   useApartadoPendente,
   useAssentoPendente,
   useDistancias,
@@ -113,9 +118,9 @@ export default function CH3() {
   const [naoVou, setNaoVou] = useState<ApartadoChofer | null>(null);
   const esperando = useEsperando();
   const faixa = useFaixaCH3((s) => s.texto);
-  // A10 "¿Se montó María?": o aviso mais velho ainda válido e não respondido aqui
+  // A10 "¿Se montó María?" e A9 "¿Sigues rodando?": avisos válidos não respondidos aqui
   const porEntidade = useAvisos((s) => s.porEntidade);
-  const respondidos = useA10Respondidos();
+  const respondidos = useRespondidos();
   const dif = useLocal((s) => s.diferencaRelogioMs);
   const [agora, setAgora] = useState(() => Date.now());
   const { dejar: dejarParam } = useLocalSearchParams<{ dejar?: string }>();
@@ -130,7 +135,7 @@ export default function CH3() {
     return () => sub.remove();
   }, []);
 
-  // o A10 vale 30 min: o relógio só precisa andar de vez em quando
+  // A9 (10 min), A10 (30 min) e "Todavía somos pocos" (30 min): relógio lento basta
   useEffect(() => {
     const id = setInterval(() => setAgora(Date.now()), 30_000);
     return () => clearInterval(id);
@@ -164,9 +169,12 @@ export default function CH3() {
   const destaque = lista[0];
   const modo = destaque ? modoCartao(destaque, esperando) : "normal";
   const quemEspera = destaque?.nome ?? null;
-  const a10 = naTela
-    ? null
-    : a10Pendente(porEntidade, respondidos, agoraServidor(dif, agora));
+  const agoraSrv = agoraServidor(dif, agora);
+  // com a CH2 na frente não se pergunta nada; o A10 vem antes do A9
+  const a10 = naTela ? null : a10Pendente(porEntidade, respondidos, agoraSrv);
+  const a9 =
+    naTela || a10 ? null : a9Pendente(porEntidade, respondidos, agoraSrv);
+  const pocos = mostrarPocos(sessao, agoraSrv);
   const donos = donosDosApartados(apartados, pend?.id ?? null);
 
   const livres = livresNaTela(contagem, delta);
@@ -342,6 +350,7 @@ export default function CH3() {
         {faixa && <Faixa texto={faixa} tipo="escuro" />}
         {perdido && <Faixa texto={tx.perdido} tipo="escuro" />}
         {volviste && <Faixa texto={tx.volviste} tipo="escuro" />}
+        {pocos && <Faixa texto={tx.pocos} tipo="escuro" />}
       </ScrollView>
 
       <BotaoAcao
@@ -416,7 +425,9 @@ export default function CH3() {
             testID: "ch3-a10-si",
             onPress: async () => {
               if (a10)
-                mostrarErro(await acaoChofer(a10.apartadoId, "vencido_si"));
+                mostrarErro(
+                  await acaoChofer(a10.apartadoId, "vencido_si", a10.avisoId),
+                );
             },
           },
           {
@@ -424,11 +435,36 @@ export default function CH3() {
             testID: "ch3-a10-no",
             onPress: async () => {
               if (a10)
-                mostrarErro(await acaoChofer(a10.apartadoId, "vencido_no"));
+                mostrarErro(
+                  await acaoChofer(a10.apartadoId, "vencido_no", a10.avisoId),
+                );
             },
           },
         ]}
         // o A10 só sai com [Sí] ou [No] (o Voltar do Android não responde por ele)
+        onFechar={() => {}}
+      />
+      <FolhaChofer
+        visivel={a9 !== null}
+        titulo={avisos.a9}
+        botoes={[
+          {
+            titulo: avisos.botoes.si,
+            principal: true,
+            testID: "ch3-a9-si",
+            onPress: async () => {
+              if (a9) mostrarErro(await responderSigues(a9, "si"));
+            },
+          },
+          {
+            titulo: avisos.botoes.dejarDeRodar,
+            testID: "ch3-a9-dejar",
+            onPress: async () => {
+              if (a9) mostrarErro(await responderSigues(a9, "dejar"));
+            },
+          },
+        ]}
+        // sem resposta, nada acontece (spec §6.3): Voltar só não responde
         onFechar={() => {}}
       />
       {naTela && (

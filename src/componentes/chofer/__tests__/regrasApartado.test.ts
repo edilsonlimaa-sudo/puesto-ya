@@ -1,17 +1,11 @@
-import type { ApartadoChofer, EnvelopeAviso } from "@/api/tipos";
+import type { ApartadoChofer } from "@/api/tipos";
 
 import {
   comApartadoFechado,
   donosDosApartados,
   indiceEntreApartados,
 } from "../assentos";
-import {
-  a10Pendente,
-  cartoes,
-  chegou,
-  emDestaque,
-  modoCartao,
-} from "../regrasApartado";
+import { cartoes, chegou, emDestaque, modoCartao } from "../regrasApartado";
 
 const ap = (
   id: string,
@@ -104,41 +98,5 @@ describe("modo do cartão (A7)", () => {
     const l = [ap("a", 100), ap("m", 300, { estado: "tolerancia_vencida" })];
     expect(emDestaque(l, {}).map((a) => a.id)).toEqual(["m", "a"]);
     expect(emDestaque(l, { m: true }).map((a) => a.id)).toEqual(["a", "m"]);
-  });
-});
-
-describe("A10 pendente", () => {
-  const env = (
-    id: string,
-    tipo: string,
-    vence: string,
-    enviado = "2026-12-06T10:00:00Z",
-  ) =>
-    ({
-      aviso_id: `x${id}`,
-      tipo,
-      entidade_id: id,
-      seq: 1,
-      vence_em: vence,
-      enviado_em: enviado,
-      dados: { nome: "María" },
-    }) as EnvelopeAviso;
-  const agora = Date.parse("2026-12-06T10:05:00Z");
-
-  it("pega o A10 válido e não respondido", () => {
-    const c = {
-      p: env("p", "A2", "2026-12-06T11:00:00Z"),
-      m: env("m", "A10", "2026-12-06T10:30:00Z"),
-    };
-    expect(a10Pendente(c, {}, agora)).toEqual({
-      apartadoId: "m",
-      nome: "María",
-    });
-    expect(a10Pendente(c, { m: true }, agora)).toBeNull();
-  });
-  it("vencido não pergunta", () => {
-    expect(
-      a10Pendente({ m: env("m", "A10", "2026-12-06T10:01:00Z") }, {}, agora),
-    ).toBeNull();
   });
 });
