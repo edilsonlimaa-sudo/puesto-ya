@@ -82,6 +82,11 @@ export const chofer = {
       `Se cerró el apartado de ${nome ?? "tu pasajero"}.`,
     seMontoPregunta: (nome: string | null) =>
       `¿Se montó ${nome ?? "tu pasajero"}?`,
+    // tocar na etiqueta edita o letreiro, só parado (spec CH3; D-028)
+    cambiarLetrero: "Cambiar el letrero",
+    letreroParado: "Con el carro parado puedes cambiar el letrero.",
+    // PROVISÓRIO: aguarda o fundador (a spec não dá o texto do botão de salvar na CH3)
+    guardarLetrero: "Guardar",
   },
 
   // CH2 · ¿Pasas por aquí? dentro do app (spec CH2)

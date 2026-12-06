@@ -22,6 +22,7 @@ import {
   CartaoApartado,
   CartaoCompacto,
 } from "@/componentes/chofer/CartaoApartado";
+import { EditarLetreiro } from "@/componentes/chofer/EditarLetreiro";
 import { FolhaChofer } from "@/componentes/chofer/FolhaChofer";
 import {
   a9Pendente,
@@ -62,6 +63,7 @@ import {
   esperarMais,
   marcarLleno,
   marcarPedidoPerdido,
+  mostrarFaixaCH3,
   pararRodar,
   responderSigues,
   type ResultadoAcao,
@@ -119,6 +121,8 @@ export default function CH3() {
   const [pergunta, setPergunta] = useState<"sentido" | "dejar" | null>(null);
   /** ⋮ [No voy a poder pasar]: "¿Le avisamos a María…?" */
   const [naoVou, setNaoVou] = useState<ApartadoChofer | null>(null);
+  /** toque na etiqueta: troca o letreiro (só parado; o servidor confere) */
+  const [letreiro, setLetreiro] = useState(false);
   const esperando = useEsperando();
   const faixa = useFaixaCH3((s) => s.texto);
   const semLocalizacao = useLocalizacaoPerdida((s) => s.perdida);
@@ -259,7 +263,11 @@ export default function CH3() {
   return (
     <SafeAreaView style={s.tela}>
       <ScrollView contentContainerStyle={s.conteudo}>
-        <EtiquetaRodando sessao={sessao} />
+        <EtiquetaRodando
+          sessao={sessao}
+          dica={tx.cambiarLetrero}
+          aoTocar={() => setLetreiro(true)}
+        />
 
         <BotaoSentido
           titulo={tx.cambiarA(origem)}
@@ -384,6 +392,15 @@ export default function CH3() {
         estilo={s.dejar}
         onPress={() => dejar(false)}
       />
+      {letreiro && (
+        <EditarLetreiro
+          sessao={sessao}
+          aoFechar={(r) => {
+            setLetreiro(false);
+            if (r?.tipo === "emMovimento") mostrarFaixaCH3(tx.letreroParado);
+          }}
+        />
+      )}
       <FolhaChofer
         visivel={pergunta === "sentido"}
         titulo={tx.cambiarComApartado(quemEspera)}

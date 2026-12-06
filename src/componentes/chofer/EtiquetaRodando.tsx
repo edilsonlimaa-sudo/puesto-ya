@@ -1,5 +1,5 @@
 // Etiqueta grande da CH3: "ZONA INDUSTRIAL →" pequeno e o destino grande (ch3-rodando.png).
-import { StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import type { SessaoEstado } from "@/api/tipos";
 import { cor } from "@/componentes/tema";
@@ -13,23 +13,34 @@ export function origemDestino(
     : { origem: s.ponta_a, destino: s.ponta_b };
 }
 
-/** Destino grande sem quebrar: encolhe com o comprimento (28..64). */
+/**
+ * Destino grande sem quebrar: encolhe com o comprimento (28..64). Maiúsculas em 900
+ * são largas (~0,78 da altura); na web o adjustsFontSizeToFit não encolhe.
+ */
 export function tamanhoDestino(texto: string, largura = 300): number {
   const n = Math.max(texto.trim().length, 1);
-  return Math.max(28, Math.min(64, Math.floor(largura / (n * 0.62))));
+  return Math.max(28, Math.min(64, Math.floor(largura / (n * 0.78))));
 }
 
 export function EtiquetaRodando({
   sessao,
+  aoTocar,
+  dica,
 }: {
   sessao: Pick<SessaoEstado, "ponta_a" | "ponta_b" | "sentido">;
+  /** tocar edita o letreiro (CH3, só parado) */
+  aoTocar?: () => void;
+  dica?: string;
 }) {
   const { origem, destino } = origemDestino(sessao);
   return (
-    <View
-      style={s.placa}
-      accessible
+    <Pressable
+      style={({ pressed }) => [s.placa, pressed && { opacity: 0.85 }]}
+      disabled={!aoTocar}
+      onPress={aoTocar}
+      accessibilityRole={aoTocar ? "button" : undefined}
       accessibilityLabel={`${origem} → ${destino}`}
+      accessibilityHint={dica}
       testID="ch3-etiqueta"
     >
       <View style={s.borda}>
@@ -44,7 +55,7 @@ export function EtiquetaRodando({
           {destino.toUpperCase()}
         </Text>
       </View>
-    </View>
+    </Pressable>
   );
 }
 

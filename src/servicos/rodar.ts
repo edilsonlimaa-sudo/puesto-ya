@@ -19,6 +19,9 @@ import type {
   SessaoEstado,
 } from "@/api/tipos";
 import {
+  type Campo,
+  type ErroPonta,
+  falhaDoServidor,
   faltaPassoEssencial,
   type Letreiro,
 } from "@/componentes/chofer/letreiro";
@@ -338,6 +341,41 @@ async function atualizar(o: OperacaoRodar): Promise<ResultadoAcao> {
   if (!r.ok) {
     if (r.erro === "tem_apartados") return { tipo: "temApartados" };
     // estado_mudou (tela velha): redesenha com o estado real, sem erro na tela
+    void queryClient.invalidateQueries({ queryKey: CHAVES.estado });
+    return r.erro === "estado_mudou" ? { tipo: "ok" } : { tipo: "erro" };
+  }
+  gravarSessao(r.sessao);
+  if (r.sessao) void atualizarFixa(r.sessao);
+  return { tipo: "ok" };
+}
+
+export type ResultadoLetreiro =
+  | ResultadoAcao
+  /** "Con el carro parado puedes cambiar el letrero." (D-028: só parado, < 5 km/h) */
+  | { tipo: "emMovimento" }
+  | { tipo: "ponta"; campo: Campo; erro: ErroPonta };
+
+/** Toque na etiqueta da CH3: troca as pontas. Quem sabe se está parado é o servidor. */
+export async function editarLetreiro(
+  pontaA: string,
+  pontaB: string,
+): Promise<ResultadoLetreiro> {
+  const { rpc } = await import("@/api/rpc");
+  let r;
+  try {
+    r = await rpc.atualizarRodar({
+      op: "letreiro",
+      dados: { ponta_a: pontaA.trim(), ponta_b: pontaB.trim() },
+    });
+  } catch (e) {
+    if (e instanceof ErroSemSinal) return { tipo: "semSinal" };
+    if (e instanceof ErroSuspenso) return { tipo: "ok" };
+    return { tipo: "erro" };
+  }
+  if (!r.ok) {
+    if (r.erro === "em_movimento") return { tipo: "emMovimento" };
+    const f = falhaDoServidor(r);
+    if (f.tipo === "ponta") return f;
     void queryClient.invalidateQueries({ queryKey: CHAVES.estado });
     return r.erro === "estado_mudou" ? { tipo: "ok" } : { tipo: "erro" };
   }
