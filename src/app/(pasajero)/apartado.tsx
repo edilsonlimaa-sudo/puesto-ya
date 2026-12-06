@@ -11,20 +11,32 @@ import type { ApartadoPassageiro } from "@/api/tipos";
 import { BotaoAcao } from "@/componentes/BotaoAcao";
 import { CarroLado } from "@/componentes/CarroLado";
 import { Dialogo } from "@/componentes/Dialogo";
+import { Faixa } from "@/componentes/Faixa";
 import { Icone } from "@/componentes/Icone";
 import {
+  lerApartadoCache,
+  limparApartadoCache,
+  salvarApartadoCache,
+} from "@/componentes/pasajero/apartadoCache";
+import {
+  type ApartadoCache,
   agoraMs,
-  DIJO_QUE_SI_MS,
+  cacheUtil,
+  contagem,
   distanciaAtual,
+  estadoAtivo,
   faseP5,
   fracaoBarra,
   mostrarDijoQueSi,
+  subiPrincipal,
   textoFim,
   tipoFim,
-  tituloAtivo,
+  ultimoPingMs,
   zoomApartado,
 } from "@/componentes/pasajero/p5";
 import { cor, espaco, raio } from "@/componentes/tema";
+import { agoraServidor, segundosAte } from "@/estado/relogio";
+import { useLocal } from "@/estado/store";
 import { useAvisos } from "@/servicos/caixaAvisos";
 import { Mapa, type MarcadorMapa } from "@/servicos/mapa";
 import { usePosicoes } from "@/servicos/realtime";
@@ -33,6 +45,7 @@ import { t } from "@/textos/es";
 
 const tx = t.pasajero.p5;
 const SOBREPOSICAO_FOLHA = 28;
+const VIGIAR_MS = 5000;
 
 function nomeCarro(ap: ApartadoPassageiro): string {
   return [ap.carro.modelo, ap.carro.cor].filter(Boolean).join(" ");
@@ -51,7 +64,39 @@ function Placa({ texto }: { texto: string }) {
 export default function P5() {
   const insets = useSafeAreaInsets();
   const estado = useEstado();
-  const aberto = estado.data?.apartado ?? null;
+  const offline = useLocal((x) => x.online === false);
+  const diferenca = useLocal((x) => x.diferencaRelogioMs);
+  // Relógio da tela: 1 s na contagem da tolerância, 5 s no resto ("Sin señal de José").
+  const [agora, setAgora] = useState(agoraMs);
+  const [rapido, setRapido] = useState(false);
+  useEffect(() => {
+    const id = setInterval(() => setAgora(agoraMs()), rapido ? 1000 : 5000);
+    return () => clearInterval(id);
+  }, [rapido]);
+
+  // Sem estado do servidor (abriu sem rede): o apartado_cache (arq §9.6).
+  const [cache, setCache] = useState<ApartadoCache | null>(null);
+  const semEstado = !estado.data;
+  useEffect(() => {
+    if (!semEstado) return;
+    let vivo = true;
+    void lerApartadoCache().then((c) => {
+      if (vivo) setCache(c);
+    });
+    return () => {
+      vivo = false;
+    };
+  }, [semEstado]);
+  const doCache = semEstado ? cacheUtil(cache, agora) : null;
+
+  const aberto =
+    estado.data?.apartado ??
+    (doCache
+      ? {
+          ...doCache.apartado,
+          distancia_m: doCache.distancia_m ?? doCache.apartado.distancia_m,
+        }
+      : null);
   const busca = estado.data?.busca ?? null;
 
   // O último apartado visto aqui: quando fecha, o estado_atual já não o traz.
@@ -63,8 +108,14 @@ export default function P5() {
   const [esquina, setEsquina] = useState<{ lat: number; lng: number } | null>(
     null,
   );
-  if (busca && (busca.lat !== esquina?.lat || busca.lng !== esquina?.lng)) {
-    setEsquina({ lat: busca.lat, lng: busca.lng });
+  const esquinaAgora = busca
+    ? { lat: busca.lat, lng: busca.lng }
+    : (doCache?.esquina ?? null);
+  if (
+    esquinaAgora &&
+    (esquinaAgora.lat !== esquina?.lat || esquinaAgora.lng !== esquina?.lng)
+  ) {
+    setEsquina(esquinaAgora);
   }
 
   const [fimLocal, setFimLocal] = useState<ApartadoPassageiro | null>(null);
@@ -81,16 +132,44 @@ export default function P5() {
     if (nenhum) router.replace("/destino" as Href);
   }, [nenhum]);
 
-  // "¡José dijo que sí!" no primeiro minuto do apartado.
-  const [agora] = useState(agoraMs);
-  const [toastVisto, setToastVisto] = useState(false);
-  const aceitoEm = f.fase === "nenhum" ? null : f.apartado.aceito_em;
+  // O canal trouxe outro estado (chegou aos 150 m, tolerância): busca o estado real,
+  // que traz o tolerancia_fim da contagem.
+  const estadoCanal = posicao?.estado;
+  const estadoTela = f.fase === "ativo" ? f.apartado.estado : null;
   useEffect(() => {
-    if (!aceitoEm) return;
-    const falta = Date.parse(aceitoEm) + DIJO_QUE_SI_MS - agoraMs();
-    const id = setTimeout(() => setToastVisto(true), Math.max(0, falta));
-    return () => clearTimeout(id);
-  }, [aceitoEm]);
+    if (estadoCanal && estadoTela && estadoCanal !== estadoTela)
+      void queryClient.invalidateQueries({ queryKey: CHAVES.estado });
+  }, [estadoCanal, estadoTela]);
+  // chegando → tolerancia (30 s sem recibo) e tolerancia → tolerancia_vencida vêm do
+  // cron, sem aviso à passageira nem ping novo: nesses estados a tela busca o estado.
+  const vigiar =
+    !offline && (estadoTela === "chegando" || estadoTela === "tolerancia");
+  useEffect(() => {
+    if (!vigiar) return;
+    const id = setInterval(
+      () => void queryClient.invalidateQueries({ queryKey: CHAVES.estado }),
+      VIGIAR_MS,
+    );
+    return () => clearInterval(id);
+  }, [vigiar]);
+
+  // apartado_cache: guarda a cada ping com o apartado aberto; some no fim.
+  const doServidor = estado.data?.apartado ?? null;
+  const fim = f.fase === "fim";
+  useEffect(() => {
+    if (fim) void limparApartadoCache();
+  }, [fim]);
+  useEffect(() => {
+    if (!doServidor) return;
+    void salvarApartadoCache({
+      apartado: doServidor,
+      esquina,
+      carro: posicao ? { lat: posicao.lat, lng: posicao.lng } : null,
+      distancia_m: distanciaAtual(doServidor, posicao),
+      salvo_em: agoraMs(),
+    });
+  }, [doServidor, esquina, posicao]);
+
   const [maior, setMaior] = useState(0);
 
   const [cancelar, setCancelar] = useState(false);
@@ -152,12 +231,14 @@ export default function P5() {
               {titulo}
             </Text>
           </View>
-          <BotaoAcao
-            testID="p5-buscar-otro"
-            titulo={tx.buscarOtro}
-            local
-            onPress={buscarOtro}
-          />
+          <View style={s.fimAcoes}>
+            <BotaoAcao
+              testID="p5-buscar-otro"
+              titulo={tx.buscarOtro}
+              local
+              onPress={buscarOtro}
+            />
+          </View>
         </View>
       );
     }
@@ -220,23 +301,56 @@ export default function P5() {
   const distancia = distanciaAtual(ap, posicao);
   if (distancia !== null && distancia > maior) setMaior(distancia);
   const d = distancia !== null ? metros(distancia) : null;
-  const titulo =
-    d === null
-      ? tx.barraSemDistancia(nome)
-      : tituloAtivo(distancia) === "perto"
-        ? tx.perto(nome, d)
-        : tx.longe(nome, d);
-  const fracao = fracaoBarra(distancia, maior);
+  const ea = estadoAtivo({
+    estado: ap.estado,
+    distancia,
+    ultimoPing: ultimoPingMs(ap, posicao),
+    agoraServidor: agoraServidor(diferenca, agora),
+  });
+  if (rapido !== (ea === "llegando")) setRapido(ea === "llegando");
+  const titulo = (() => {
+    switch (ea) {
+      case "llegando":
+        return tx.llegando(nome);
+      case "acabou":
+        return tx.acabou;
+      case "semSinal":
+        return d
+          ? tx.semSinalChofer(nome, d)
+          : tx.semSinalChoferSemDistancia(nome);
+      case "perto":
+        return d ? tx.perto(nome, d) : tx.barraSemDistancia(nome);
+      default:
+        return d ? tx.longe(nome, d) : tx.barraSemDistancia(nome);
+    }
+  })();
+  // 1:00 até o servidor marcar o início (recibo do B5 ou 30 s); depois, o tolerancia_fim.
+  const relogio =
+    ea !== "llegando"
+      ? null
+      : ap.tolerancia_fim
+        ? contagem(segundosAte(ap.tolerancia_fim, diferenca, agora))
+        : contagem(60);
+  const semSinal = ea === "semSinal";
+  const principal = subiPrincipal(ea);
+  const fracao =
+    ea === "llegando" || ea === "acabou" ? 1 : fracaoBarra(distancia, maior);
 
   const marcadores: MarcadorMapa[] = [];
   if (esquina)
     marcadores.push({ id: "tu", coord: esquina, tipo: "voce", rotulo: tx.tu });
-  if (posicao)
+  const coordCarro = posicao
+    ? { lat: posicao.lat, lng: posicao.lng }
+    : (doCache?.carro ?? null);
+  if (coordCarro)
     marcadores.push({
       id: ap.id,
-      coord: { lat: posicao.lat, lng: posicao.lng },
+      coord: coordCarro,
       tipo: "carro",
-      rotulo: `${ap.carro.ponta_origem.toUpperCase()} → ${ap.carro.ponta_destino.toUpperCase()}`,
+      apagado: semSinal,
+      rotulo: semSinal
+        ? (d ?? undefined)
+        : `${ap.carro.ponta_origem.toUpperCase()} → ${ap.carro.ponta_destino.toUpperCase()}`,
     });
   const zoom = zoomApartado(distancia);
   const alturaMapa = Math.max(
@@ -257,7 +371,8 @@ export default function P5() {
       <View style={[s.mapa, { height: alturaMapa }]}>
         {esquina && alturaMapa > 0 && (
           <Mapa
-            key={zoom}
+            // a folha muda de altura entre os estados: o mapa redesenha no novo tamanho
+            key={`${zoom}-${Math.round(alturaMapa)}`}
             centro={esquina}
             zoom={zoom}
             marcadores={marcadores}
@@ -266,7 +381,15 @@ export default function P5() {
         )}
       </View>
 
-      {!toastVisto && mostrarDijoQueSi(ap.aceito_em, agora) && (
+      {offline && (
+        <Faixa
+          texto={tx.semSinalPasajera}
+          tipo="escuro"
+          icone={<Icone nome="semSinal" cor={cor.branco} tamanho={20} />}
+          estilo={{ ...s.faixaTopo, top: insets.top + 6 }}
+        />
+      )}
+      {!offline && mostrarDijoQueSi(ap.aceito_em, agora) && (
         <View
           style={[s.toast, { top: insets.top + 6 }]}
           testID="p5-dijo-que-si"
@@ -281,21 +404,50 @@ export default function P5() {
         onLayout={(e) => setAlturaFolha(e.nativeEvent.layout.height)}
       >
         <View style={s.escura}>
-          <Text style={s.titulo} testID="p5-titulo">
-            {titulo}
-          </Text>
-          <Text style={s.apoio}>{tx.apoioEspera}</Text>
+          <View style={s.tituloLinha}>
+            {semSinal && (
+              <View style={s.tituloIcone}>
+                <Icone nome="semSinal" cor={cor.noiteTexto2} tamanho={26} />
+              </View>
+            )}
+            <Text
+              style={[s.titulo, relogio !== null && s.tituloLlegando]}
+              testID="p5-titulo"
+            >
+              {titulo}
+            </Text>
+            {relogio !== null && (
+              <Text style={s.relogio} testID="p5-contagem">
+                {relogio}
+              </Text>
+            )}
+          </View>
+          {(ea === "longe" || ea === "perto") && (
+            <Text style={s.apoio}>{tx.apoioEspera}</Text>
+          )}
           <View style={s.barra}>
             <View style={s.trilho} />
-            <View style={[s.feito, { width: `${fracao * 100}%` }]} />
-            <View style={[s.bolaCarro, { left: `${fracao * 100}%` }]} />
+            {!semSinal && (
+              <View style={[s.feito, { width: `${fracao * 100}%` }]} />
+            )}
+            <View
+              style={[
+                s.bolaCarro,
+                semSinal && s.bolaApagada,
+                {
+                  left: `${fracao * 100}%`,
+                  // 0 → começo; 1 → encostado no Tú (como em p5-llegando.png)
+                  marginLeft: -54 * fracao,
+                },
+              ]}
+            />
             <View style={s.bolaTu}>
               <View style={s.bolaTuMiolo} />
             </View>
           </View>
           <View style={s.rotulos}>
-            <Text style={s.rotuloCarro}>
-              {d ? tx.barra(nome, d) : tx.barraSemDistancia(nome)}
+            <Text style={[s.rotuloCarro, semSinal && s.rotuloApagado]}>
+              {d && !semSinal ? tx.barra(nome, d) : tx.barraSemDistancia(nome)}
             </Text>
             <Text style={s.rotuloTu}>{tx.tu}</Text>
           </View>
@@ -322,21 +474,42 @@ export default function P5() {
           ) : null}
           <Text style={s.pago}>{t.pasajero.pago}</Text>
 
-          <View style={s.acoes}>
-            <BotaoAcao
-              testID="p5-cancelar"
-              titulo={tx.cancelarPuesto}
-              variante="contorno"
-              onPress={() => setCancelar(true)}
-              estilo={s.acaoCancelar}
-            />
-          </View>
-          <BotaoAcao
-            testID="p5-ya-me-subi"
-            titulo={tx.yaMeSubi}
-            variante="texto"
-            onPress={() => acao({ acao: "ja_subi" })}
-          />
+          {principal ? (
+            <>
+              <BotaoAcao
+                testID="p5-ya-me-subi"
+                avisoSemSinal={null}
+                titulo={tx.yaMeSubi}
+                onPress={() => acao({ acao: "ja_subi" })}
+                estilo={s.acaoPrincipal}
+              />
+              <BotaoAcao
+                testID="p5-cancelar"
+                titulo={tx.cancelarPuesto}
+                variante="texto"
+                onPress={() => setCancelar(true)}
+              />
+            </>
+          ) : (
+            <>
+              <View style={s.acoes}>
+                <BotaoAcao
+                  testID="p5-cancelar"
+                  avisoSemSinal={null}
+                  titulo={tx.cancelarPuesto}
+                  variante="contorno"
+                  onPress={() => setCancelar(true)}
+                  estilo={s.acaoCancelar}
+                />
+              </View>
+              <BotaoAcao
+                testID="p5-ya-me-subi"
+                titulo={tx.yaMeSubi}
+                variante="texto"
+                onPress={() => acao({ acao: "ja_subi" })}
+              />
+            </>
+          )}
           {erro && <Text style={s.erro}>{t.geral.erroServidor}</Text>}
         </View>
       </View>
@@ -400,12 +573,25 @@ const s = StyleSheet.create({
     paddingHorizontal: espaco.margem,
     paddingBottom: 28 + 26,
   },
+  faixaTopo: { position: "absolute", left: 16, right: 16 },
+  tituloLinha: { flexDirection: "row", alignItems: "center", gap: 10 },
+  tituloIcone: { alignSelf: "flex-start", paddingTop: 2 },
   titulo: {
+    flex: 1,
     fontSize: 26,
     lineHeight: 30,
     fontWeight: "700",
     letterSpacing: -0.6,
     color: cor.branco,
+  },
+  tituloLlegando: { fontSize: 22, lineHeight: 27 },
+  relogio: {
+    fontSize: 58,
+    lineHeight: 64,
+    fontWeight: "700",
+    letterSpacing: -2,
+    color: cor.amarelo,
+    fontVariant: ["tabular-nums"],
   },
   apoio: {
     fontSize: 15,
@@ -441,6 +627,7 @@ const s = StyleSheet.create({
     borderWidth: 4,
     borderColor: cor.noite,
   },
+  bolaApagada: { backgroundColor: cor.cinza500 },
   bolaTu: {
     position: "absolute",
     right: 0,
@@ -464,6 +651,7 @@ const s = StyleSheet.create({
   },
   rotuloCarro: { fontSize: 15, fontWeight: "700", color: cor.branco },
   rotuloTu: { fontSize: 15, fontWeight: "700", color: cor.noiteTexto2 },
+  rotuloApagado: { color: cor.noiteTexto2 },
   painel: {
     marginTop: -26,
     backgroundColor: cor.branco,
@@ -515,6 +703,7 @@ const s = StyleSheet.create({
   pago: { fontSize: 14, color: cor.cinza500, marginTop: 8 },
   acoes: { flexDirection: "row", gap: 8, marginTop: 14 },
   acaoCancelar: { flex: 1 },
+  acaoPrincipal: { marginTop: 14 },
   erro: { fontSize: 14, color: cor.vermelho, textAlign: "center" },
   // fins
   fimCentro: {

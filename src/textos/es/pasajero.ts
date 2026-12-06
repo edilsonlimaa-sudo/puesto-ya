@@ -122,6 +122,13 @@ export const pasajero = {
     perto: (nome: string, d: string) => `${nome} se acerca · ${d}`,
     apoioEspera:
       "Espéralo en la esquina, mirando la calle. El aviso puede llegar tarde.",
+    llegando: (nome: string) =>
+      `${nome} está llegando. Párate en la esquina: tienes 1 minuto.`,
+    acabou: "Se acabó tu minuto. Si ves el carro, sácale la mano.",
+    semSinalChofer: (nome: string, d: string) =>
+      `Sin señal de ${nome} · última vez a ${d}`,
+    semSinalChoferSemDistancia: (nome: string) => `Sin señal de ${nome}`,
+    semSinalPasajera: "Sin señal. Los datos de tu carro están guardados.",
     barra: (nome: string, d: string) => `${nome}, a ${d}`,
     barraSemDistancia: (nome: string) => nome,
     tu: "Tú",

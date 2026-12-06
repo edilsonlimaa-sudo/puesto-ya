@@ -106,6 +106,53 @@ export function tituloAtivo(distancia: number | null): TituloAtivo {
   return distancia !== null && distancia <= PERTO_M ? "perto" : "longe";
 }
 
+/** Chofer sem ping há mais que isso está "sin señal" (ping_vivo_s, spec §4.3). */
+export const SEM_SINAL_CHOFER_MS = 40_000;
+
+export type EstadoAtivo = TituloAtivo | "llegando" | "acabou" | "semSinal";
+
+/** O ping mais novo que a tela conhece: o do canal ou o do estado. */
+export function ultimoPingMs(
+  ap: Pick<ApartadoPassageiro, "ultimo_ping_em">,
+  posicao: { ultimo_ping_em?: string | null } | undefined,
+): number | null {
+  const ts = [posicao?.ultimo_ping_em, ap.ultimo_ping_em]
+    .map((x) => (x ? Date.parse(x) : NaN))
+    .filter(Number.isFinite);
+  return ts.length ? Math.max(...ts) : null;
+}
+
+/**
+ * Estado da folha escura (spec P5, tabela). A tolerância corre no servidor mesmo
+ * sem sinal do chofer, por isso llegando/acabou vêm antes do "Sin señal de José".
+ */
+export function estadoAtivo(a: {
+  estado: ApartadoPassageiro["estado"];
+  distancia: number | null;
+  ultimoPing: number | null;
+  agoraServidor: number;
+}): EstadoAtivo {
+  if (a.estado === "tolerancia_vencida") return "acabou";
+  if (a.estado === "chegando" || a.estado === "tolerancia") return "llegando";
+  if (
+    a.ultimoPing !== null &&
+    a.agoraServidor - a.ultimoPing > SEM_SINAL_CHOFER_MS
+  )
+    return "semSinal";
+  return tituloAtivo(a.distancia);
+}
+
+/** "Ya me subí" vira o botão principal quando o carro chegou (D-024). */
+export function subiPrincipal(e: EstadoAtivo): boolean {
+  return e === "llegando" || e === "acabou";
+}
+
+/** Contagem da tolerância: "1:00" → "0:00". */
+export function contagem(segundos: number): string {
+  const s = Math.max(0, Math.floor(segundos));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
 /** Quanto da barra José ↔ Tú já foi andado (0 a 1), contra a maior distância vista. */
 export function fracaoBarra(distancia: number | null, maior: number): number {
   if (distancia === null || maior <= 0) return 0;
@@ -125,4 +172,28 @@ export function zoomApartado(distancia: number | null): number {
   if (distancia <= 300) return 16;
   if (distancia <= 650) return 15;
   return 14;
+}
+
+// ── apartado_cache (arq §9.6) ────────────────────────────────────────────────
+/** Um apartado vive no máximo ~13 min (10 + tolerância + 2, spec §4.2). */
+export const CACHE_VALIDO_MS = 20 * 60_000;
+
+export interface ApartadoCache {
+  apartado: ApartadoPassageiro;
+  esquina: { lat: number; lng: number } | null;
+  /** posição do carro no último ping visto (para o mapa) */
+  carro: { lat: number; lng: number } | null;
+  distancia_m: number | null;
+  salvo_em: number;
+}
+
+/** O cache serve se é recente e de um apartado que ainda estava aberto. */
+export function cacheUtil(
+  c: ApartadoCache | null,
+  agora: number,
+): ApartadoCache | null {
+  if (!c || !c.apartado?.id || !c.apartado.carro) return null;
+  if (c.apartado.estado === "fechado") return null;
+  if (!(agora - c.salvo_em < CACHE_VALIDO_MS)) return null;
+  return c;
 }

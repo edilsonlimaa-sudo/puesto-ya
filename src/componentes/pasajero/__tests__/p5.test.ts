@@ -2,14 +2,20 @@ import type { ApartadoPassageiro, EnvelopeAviso } from "@/api/tipos";
 import { pasajero } from "@/textos/es/pasajero";
 
 import {
+  cacheUtil,
+  CACHE_VALIDO_MS,
+  contagem,
   distanciaAtual,
+  estadoAtivo,
   faseP5,
   fracaoBarra,
   mostrarDijoQueSi,
   resultadoDoAviso,
   textoFim,
   tipoFim,
+  subiPrincipal,
   tituloAtivo,
+  ultimoPingMs,
   zoomApartado,
 } from "../p5";
 
@@ -149,5 +155,88 @@ describe("distância e barra", () => {
     const t0 = Date.parse("2026-12-06T10:00:00Z");
     expect(mostrarDijoQueSi("2026-12-06T10:00:00Z", t0 + 30_000)).toBe(true);
     expect(mostrarDijoQueSi("2026-12-06T10:00:00Z", t0 + 61_000)).toBe(false);
+  });
+});
+
+describe("estadoAtivo (PY-175)", () => {
+  const T = Date.parse("2026-12-06T10:05:00Z");
+  const base = { distancia: 600, ultimoPing: T - 5_000, agoraServidor: T };
+  it("longe / perto pela distância", () => {
+    expect(estadoAtivo({ ...base, estado: "ativo" })).toBe("longe");
+    expect(estadoAtivo({ ...base, estado: "perto", distancia: 400 })).toBe(
+      "perto",
+    );
+  });
+  it("chegando e tolerancia: llegando; tolerancia_vencida: acabou", () => {
+    expect(estadoAtivo({ ...base, estado: "chegando" })).toBe("llegando");
+    expect(estadoAtivo({ ...base, estado: "tolerancia" })).toBe("llegando");
+    expect(estadoAtivo({ ...base, estado: "tolerancia_vencida" })).toBe(
+      "acabou",
+    );
+  });
+  it("sem ping há mais de 40 s: sin señal; a tolerância vem antes", () => {
+    const velho = { ...base, ultimoPing: T - 41_000 };
+    expect(estadoAtivo({ ...velho, estado: "ativo" })).toBe("semSinal");
+    expect(
+      estadoAtivo({ ...base, ultimoPing: T - 40_000, estado: "ativo" }),
+    ).toBe("longe");
+    expect(estadoAtivo({ ...velho, estado: "tolerancia" })).toBe("llegando");
+    expect(estadoAtivo({ ...base, ultimoPing: null, estado: "ativo" })).toBe(
+      "longe",
+    );
+  });
+  it("Ya me subí é o principal só no llegando e no acabou", () => {
+    expect(subiPrincipal("llegando")).toBe(true);
+    expect(subiPrincipal("acabou")).toBe(true);
+    expect(subiPrincipal("longe")).toBe(false);
+    expect(subiPrincipal("semSinal")).toBe(false);
+  });
+  it("ultimoPingMs: o mais novo entre canal e estado", () => {
+    expect(
+      ultimoPingMs(
+        { ultimo_ping_em: "2026-12-06T10:00:00Z" },
+        { ultimo_ping_em: "2026-12-06T10:00:10Z" },
+      ),
+    ).toBe(Date.parse("2026-12-06T10:00:10Z"));
+    expect(ultimoPingMs({ ultimo_ping_em: null }, undefined)).toBeNull();
+  });
+  it("contagem m:ss", () => {
+    expect(contagem(60)).toBe("1:00");
+    expect(contagem(42)).toBe("0:42");
+    expect(contagem(5.9)).toBe("0:05");
+    expect(contagem(-3)).toBe("0:00");
+  });
+  it("textos da spec", () => {
+    const p = pasajero.p5;
+    expect(p.llegando("José")).toBe(
+      "José está llegando. Párate en la esquina: tienes 1 minuto.",
+    );
+    expect(p.acabou).toBe(
+      "Se acabó tu minuto. Si ves el carro, sácale la mano.",
+    );
+    expect(p.semSinalChofer("José", "300 m")).toBe(
+      "Sin señal de José · última vez a 300 m",
+    );
+    expect(p.semSinalPasajera).toBe(
+      "Sin señal. Los datos de tu carro están guardados.",
+    );
+  });
+});
+
+describe("cacheUtil (apartado_cache)", () => {
+  const c = (over: Partial<ApartadoPassageiro> = {}, salvo_em = 1_000) => ({
+    apartado: ap(over),
+    esquina: null,
+    carro: null,
+    distancia_m: 300,
+    salvo_em,
+  });
+  it("recente e aberto: serve", () => {
+    expect(cacheUtil(c(), 1_000 + 60_000)?.distancia_m).toBe(300);
+  });
+  it("velho, fechado ou vazio: não serve", () => {
+    expect(cacheUtil(c(), 1_000 + CACHE_VALIDO_MS)).toBeNull();
+    expect(cacheUtil(c({ estado: "fechado" }), 2_000)).toBeNull();
+    expect(cacheUtil(null, 2_000)).toBeNull();
   });
 });
