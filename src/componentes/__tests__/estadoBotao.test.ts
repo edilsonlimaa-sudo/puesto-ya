@@ -31,4 +31,26 @@ describe("BotaoAcao: regra de sinal (R7, D-053)", () => {
       estadoBotao({ online: true, ocupado: false, desligado: true }).ativo,
     ).toBe(false);
   });
+
+  it("sem sinal com o texto da tela, ou sem texto (a tela mostra o aviso dela) — PY-190", () => {
+    expect(
+      estadoBotao({
+        online: false,
+        ocupado: false,
+        avisoSemSinal: "Sin señal. La lista puede estar vieja.",
+      }),
+    ).toEqual({
+      ativo: false,
+      aviso: "Sin señal. La lista puede estar vieja.",
+    });
+    expect(
+      estadoBotao({ online: false, ocupado: false, avisoSemSinal: null }),
+    ).toEqual({
+      ativo: false,
+      aviso: null,
+    });
+    expect(
+      estadoBotao({ online: true, ocupado: false, avisoSemSinal: null }).ativo,
+    ).toBe(true);
+  });
 });

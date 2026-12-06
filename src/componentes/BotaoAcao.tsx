@@ -29,8 +29,18 @@ interface Props {
   local?: boolean;
   /** Fundo escuro (telas do chofer). */
   escuro?: boolean;
+  /**
+   * Sem sinal (PY-190): sem valor = "Sin señal. Intenta otra vez."; texto = o da tela;
+   * null = nada embaixo do botão (a tela mostra o próprio aviso, com `useSemSinal`).
+   */
+  avisoSemSinal?: string | null;
   estilo?: ViewStyle;
   testID?: string;
+}
+
+/** true sem sinal (NetInfo respondeu e não há internet): para a tela mostrar o próprio aviso. */
+export function useSemSinal(): boolean {
+  return useLocal((s) => s.online === false);
 }
 
 export function BotaoAcao({
@@ -41,6 +51,7 @@ export function BotaoAcao({
   tituloOcupado,
   local,
   escuro,
+  avisoSemSinal,
   estilo,
   testID,
 }: Props) {
@@ -50,6 +61,7 @@ export function BotaoAcao({
     online: local ? true : online,
     ocupado,
     desligado,
+    avisoSemSinal,
   });
 
   const tocar = async () => {
