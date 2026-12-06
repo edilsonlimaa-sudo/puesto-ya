@@ -54,6 +54,10 @@ function apartadoDoChofer(ch) {
   return { id, lat: Number(lat), lng: Number(lng) };
 }
 
+/** A outra ponta do letreiro de teste: precisa ser diferente da ponta da busca. */
+const outraPonta = (p) =>
+  p.trim().toLowerCase() === "centro" ? "Tipuro" : "Centro";
+
 /** José rodando para a ponta da busca aberta da passageira, vindo do sul a `metros`. */
 function choferPerto(telPass, metros = 600) {
   const pa = uid(telPass);
@@ -74,7 +78,7 @@ function choferPerto(telPass, metros = 600) {
   exigirOk(
     comoUsuario(
       ch,
-      `select public.sair_a_rodar('Centro', ${lit(ponta)}, 'b', 3, ${Number(lat) - 0.02}, ${lng})`,
+      `select public.sair_a_rodar(${lit(outraPonta(ponta))}, ${lit(ponta)}, 'b', 3, ${Number(lat) - 0.02}, ${lng})`,
     ),
     "sair_a_rodar",
   );

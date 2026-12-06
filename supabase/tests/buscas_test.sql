@@ -1,6 +1,6 @@
 -- PY-082 · criar_busca: validações, esquina arredondada, substituída, limite 6/10 min
 BEGIN;
-SELECT plan(12);
+SELECT plan(13);
 
 INSERT INTO auth.users (id, phone, aud, role) VALUES
   ('00000000-0000-0000-0000-0000000082a1', '584149982001', 'authenticated', 'authenticated'),
@@ -43,6 +43,9 @@ SELECT row_eq($$ SELECT encerrada_motivo FROM minhas WHERE id = (SELECT (r ->> '
 SELECT is((SELECT count(*)::int FROM minhas WHERE encerrada_em IS NULL), 1, 'uma busca aberta só');
 SELECT is(testes.chamar('00000000-0000-0000-0000-0000000082a1', $$ SELECT public.estado_atual() $$) #>> '{busca,id}',
           (SELECT r ->> 'busca_id' FROM b2), 'estado_atual traz a busca aberta');
+SELECT ok((SELECT (e #>> '{busca,lat}')::float8 BETWEEN -90 AND 90 AND (e #>> '{busca,lng}')::float8 BETWEEN -180 AND 180
+             FROM (SELECT testes.chamar('00000000-0000-0000-0000-0000000082a1', $$ SELECT public.estado_atual() $$) AS e) x),
+  'a busca aberta traz lat/lng da esquina (a P3 centra o mapa)');
 
 -- ── limite: 6 em 10 min (a 7ª é recusada) ─────────────────────────────────
 SELECT pg_temp.busca('Centro') FROM generate_series(1, 4);   -- 6 no total

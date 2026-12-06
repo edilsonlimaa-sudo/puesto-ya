@@ -214,6 +214,9 @@ export interface BuscaEstado {
   ponta: string;
   esquina_nome: string | null;
   referencia: string | null;
+  /** a esquina marcada (já na grade de ~55 m): a P3 centra o mapa nela */
+  lat: number;
+  lng: number;
 }
 
 /** C6 › Reportar un viaje de hoy: apartados das últimas 24 h. */
