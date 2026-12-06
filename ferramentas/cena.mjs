@@ -2,8 +2,10 @@
 // Faz o papel do "outro lado" pelas RPCs reais, como o app dele faria.
 //
 // Para a trilha Passageiro (o chofer de teste José, +584140000011, faz o outro lado):
-//   npm run cena -- chofer-perto <tel-passageira> [metros=600]  José rodando para a ponta da
-//                                                   busca aberta dela, vindo do sul a N metros
+//   npm run cena -- chofer-perto <tel-passageira> [metros=600] [--manter <min>]
+//                                                   José rodando para a ponta da busca aberta
+//                                                   dela, vindo do sul a N metros; com --manter,
+//                                                   segue mandando ping e se aproximando
 //   npm run cena -- atender <si|no> [espera_s=3]    espera o próximo pedido para o José (até 90 s),
 //                                                   dá o recibo na hora e responde depois de N s
 //   npm run cena -- andar <m> [<m> …]               o José manda pings a essas distâncias da
@@ -37,6 +39,8 @@ const SUL = 110600; // m por grau de latitude, aqui
 const args = process.argv.slice(2);
 const iChofer = args.indexOf("--chofer");
 const telChofer = iChofer >= 0 ? args.splice(iChofer, 2)[1] : JOSE;
+const iManter = args.indexOf("--manter");
+const manterMin = iManter >= 0 ? Number(args.splice(iManter, 2)[1] ?? 5) : 0;
 const [cmd, ...resto] = args;
 
 function exigirOk(r, oque) {
@@ -107,6 +111,51 @@ function choferPerto(telPass, metros = 600) {
   console.log(
     "  Ele aparece na lista da P3 na próxima atualização. Antes de tocar [Apartar]: npm run cena -- atender si",
   );
+}
+
+/**
+ * Com `--manter <min>`: o chofer continua mandando ping a cada 10 s, chegando 25 m mais
+ * perto da esquina da busca a cada vez (≈ 9 km/h), sem passar de 200 m. Sem isso, com um
+ * ping só, ele sai da lista por "sem sinal" depois de ~40 s. Ctrl+C para parar antes.
+ */
+async function manterVindo(telPass, metros, minutos) {
+  const pa = uid(telPass);
+  const ch = uid(telChofer);
+  const b =
+    sql(`select extensions.st_y(b.esquina::extensions.geometry), extensions.st_x(b.esquina::extensions.geometry)
+                   from public.buscas b where b.passageiro_id = ${lit(pa)} and b.encerrada_em is null
+                  order by b.criada_em desc limit 1`);
+  if (!b) return;
+  const [lat, lng] = b.split("|").map(Number);
+  const ate = Date.now() + minutos * 60_000;
+  let d = metros;
+  console.log(
+    `… mantendo ${telChofer} vindo por ${minutos} min (Ctrl+C para parar)`,
+  );
+  while (Date.now() < ate) {
+    await esperar(10_000);
+    // com apartado, ele anda até a esquina do apartado pelo `andar`; aqui só segue vindo
+    if (
+      sql(
+        `select 1 from public.apartados where chofer_id = ${lit(ch)} and estado <> 'fechado' limit 1`,
+      )
+    ) {
+      console.log(
+        "✔ ele já tem apartado: use `andar` para aproximar. Parando o --manter.",
+      );
+      return;
+    }
+    d = Math.max(200, d - 25);
+    const r = comoUsuario(
+      ch,
+      `select public.ping(${lat - d / SUL}, ${lng}, 9, 10, ${lit(new Date().toISOString())}, false)`,
+    );
+    if (!r?.ok || r.sessao_estado !== "rodando") {
+      console.log("✖ a sessão dele acabou; parando o --manter.");
+      return;
+    }
+  }
+  console.log("✔ --manter terminou.");
 }
 
 /** Espera o próximo pedido, dá o recibo na hora (o pedido vence em 5 s sem ele) e responde. */
@@ -263,8 +312,11 @@ function estado(tel) {
 }
 
 try {
-  if (cmd === "chofer-perto") choferPerto(resto[0], Number(resto[1] ?? 600));
-  else if (cmd === "atender") await atender(resto[0], resto[1] ?? 3);
+  if (cmd === "chofer-perto") {
+    const metros = Number(resto[1] ?? 600);
+    choferPerto(resto[0], metros);
+    if (manterMin > 0) await manterVindo(resto[0], metros, manterMin);
+  } else if (cmd === "atender") await atender(resto[0], resto[1] ?? 3);
   else if (cmd === "andar") await andar(resto);
   else if (cmd === "chofer") acaoChofer(resto[0]);
   else if (cmd === "passageira") acaoPassageira(resto[0], resto[1]);
