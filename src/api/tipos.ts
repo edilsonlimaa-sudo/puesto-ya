@@ -28,6 +28,8 @@ export type RespostaErro = {
   agora: string;
   /** Campo recusado em `invalido`/`texto_bloqueado` (C3, C4). */
   campo?: string;
+  /** Por que o campo foi recusado, quando o servidor diz (ex.: `vazia`, `longa`, `longo`). */
+  motivo?: string;
   estado?: RespostaOk<EstadoAtual>;
 };
 export type Resposta<T> = RespostaOk<T> | RespostaErro;

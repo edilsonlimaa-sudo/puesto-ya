@@ -101,11 +101,16 @@ export const rpc = {
       p_lote: lote,
     }),
   /** PY-064 */
-  sugerirPontas: (a: { texto: string; lat: number; lng: number }) =>
+  /** Sem posição (GPS ainda sem leitura), o servidor sugere sem ordenar por perto. */
+  sugerirPontas: (a: {
+    texto: string;
+    lat?: number | null;
+    lng?: number | null;
+  }) =>
     chamar<{ pontas: string[] }>("sugerir_pontas", {
       p_texto: a.texto,
-      p_lat: a.lat,
-      p_lng: a.lng,
+      p_lat: a.lat ?? null,
+      p_lng: a.lng ?? null,
     }),
   /** PY-081 */
   esquinaMaisProxima: (a: { lat: number; lng: number }) =>
