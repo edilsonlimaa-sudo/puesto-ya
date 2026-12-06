@@ -40,6 +40,9 @@ async function temSessao(): Promise<boolean> {
   return !!data.session;
 }
 
+/** O chofer no fundo manda a fila junto com o ping (arq §9.6, PY-192). */
+let juntoDoPing = false;
+
 const fila = criarFila({
   ler,
   gravar,
@@ -49,7 +52,9 @@ const fila = criarFila({
   },
   podeEnviar: async () =>
     useLocal.getState().online !== false &&
-    (Platform.OS === "web" || AppState.currentState === "active") &&
+    (Platform.OS === "web" ||
+      juntoDoPing ||
+      AppState.currentState === "active") &&
     (await temSessao()),
   // 22023 = lote_invalido: bug do app, o servidor nunca vai aceitar esse lote.
   classificarFalha: (e) =>
@@ -82,6 +87,21 @@ export async function enviarEventos(): Promise<void> {
     await fila.enviar();
   } catch {
     // tenta de novo no próximo gatilho
+  }
+}
+
+/**
+ * Chamado pela task do GPS depois de um ping que deu certo: com o app no fundo os
+ * gatilhos normais não rodam, e a rede e a sessão acabaram de responder.
+ */
+export async function enviarEventosJuntoDoPing(): Promise<void> {
+  juntoDoPing = true;
+  try {
+    await fila.enviar();
+  } catch {
+    // tenta de novo no próximo ping
+  } finally {
+    juntoDoPing = false;
   }
 }
 

@@ -21,6 +21,7 @@ import type { RespostaPing, SessaoEstado } from "@/api/tipos";
 import { avisos } from "@/textos/es/avisos";
 
 import { temNativo } from "./capacidades";
+import { enviarEventosJuntoDoPing } from "./eventos";
 import {
   comSimulacao,
   INTERVALO_GPS_MS,
@@ -228,6 +229,7 @@ export async function enviarLote(
       };
       await gravarInfo(nova);
       await postarFixa(nova, ultimasDistancias);
+      void enviarEventosJuntoDoPing();
     }
     for (const fn of ouvintes) {
       try {

@@ -38,7 +38,7 @@ SELECT is((SELECT ARRAY[autor_id::text, contra_usuario_id::text, motivo, texto, 
 SELECT ok((SELECT subida_contestada FROM public.apartados WHERE id = (SELECT id FROM ap WHERE n = 1)),
   'marcou_que_subi marca subida_contestada');
 SELECT is((SELECT dados FROM public.eventos WHERE tipo = 'report_criado' AND usuario_id = pg_temp.u('a1')),
-  jsonb_build_object('motivo', 'marcou_que_subi', 'apartado_id', (SELECT id FROM ap WHERE n = 1), 'contra_usuario_id', pg_temp.u('c1')),
+  jsonb_build_object('report_id', (SELECT id FROM public.reports WHERE autor_id = pg_temp.u('a1')), 'motivo', 'marcou_que_subi', 'apartado_id', (SELECT id FROM ap WHERE n = 1), 'contra_usuario_id', pg_temp.u('c1')),
   'evento report_criado');
 SELECT is(pg_temp.rep('a1', 1, 'outro') ->> 'erro', 'ja_reportado', 'segundo report do mesmo apartado: ja_reportado');
 

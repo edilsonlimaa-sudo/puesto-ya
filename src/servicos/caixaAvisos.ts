@@ -3,6 +3,7 @@
 // Realtime ou pelo push, passa por `receberAviso`; quem mostra a notificação,
 // fala ou abre a CH2 se inscreve em `aoDecidir` (notificacoes.ts, telas).
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as Device from "expo-device";
 import { create } from "zustand";
 
 import type { CanalAviso, EnvelopeAviso } from "@/api/tipos";
@@ -64,6 +65,9 @@ export async function receberAviso(
     void registrarEvento("push_latencia", {
       tipo: env.tipo,
       ms: Math.max(0, Math.round(agora - Date.parse(env.enviado_em))),
+      // por fabricante (PY-192): Xiaomi, Tecno e Infinix seguram o FCM (arq §7.2)
+      fabricante: Device.manufacturer,
+      modelo: Device.modelName,
     });
   }
   const d = await recebedor(env, canal, agora);
