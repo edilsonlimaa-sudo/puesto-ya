@@ -1,8 +1,9 @@
 // P1 · ¿Para dónde vas? (spec P1; tela p1-para-donde.png; D-002, D-050, D-069).
 // "¿Lo de siempre?" (PY-207): só no celular; toque cria a busca e vai à P3.
+// E1 (PY-326; D-047): cartão de estrelas no rodapé, uma vez por viagem.
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { router, useIsFocused, type Href } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Pressable,
   ScrollView,
@@ -15,7 +16,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { CHAVES, queryClient } from "@/api/consultas";
 import { ErroSemSinal, ErroServidor } from "@/api/resposta";
-import type { PontaRodando } from "@/api/tipos";
+import type { EstrelasPendente, PontaRodando } from "@/api/tipos";
 import { BotaoAcao } from "@/componentes/BotaoAcao";
 import { Dialogo } from "@/componentes/Dialogo";
 import { Icone } from "@/componentes/Icone";
@@ -29,10 +30,15 @@ import {
   type OrigemDestino,
   type Posicao,
 } from "@/componentes/pasajero/p1";
+import {
+  CartaoEstrelas,
+  type CartaoEstrelasRef,
+} from "@/componentes/pasajero/CartaoEstrelas";
 import { falhaCriarBusca } from "@/componentes/pasajero/p2";
 import { usePosicao } from "@/componentes/pasajero/usePosicao";
 import { cor, espaco, raio, texto } from "@/componentes/tema";
 import { useLocal } from "@/estado/store";
+import { useDestino } from "@/estado/useDestino";
 import {
   CHAVE_LO_DE_SIEMPRE,
   lerLoDeSiempre,
@@ -90,6 +96,24 @@ export default function P1() {
     intervaloMs: ATUALIZA_POSICAO_MS,
   });
   const pos = typeof posicao === "object" ? posicao : null;
+
+  // ── E1 · Estrellas (PY-326): a rotaPara traz a viagem a avaliar uma vez; a tela a
+  // segura até sumir (a marca no celular tira a E1 do destino logo que ela aparece).
+  const destino = useDestino();
+  const e1Destino =
+    destino.status === "ok" ? (destino.destino.e1 ?? null) : null;
+  const [e1Visto, setE1Visto] = useState<EstrelasPendente | null>(null);
+  const [e1Fechado, setE1Fechado] = useState<string | null>(null);
+  if (
+    e1Destino &&
+    e1Destino.apartado_id !== e1Visto?.apartado_id &&
+    e1Destino.apartado_id !== e1Fechado
+  )
+    setE1Visto(e1Destino);
+  const e1 = e1Visto && e1Visto.apartado_id !== e1Fechado ? e1Visto : null;
+  const e1Ref = useRef<CartaoEstrelasRef>(null);
+  const topoE1 = useRef(Number.POSITIVE_INFINITY);
+  const [alturaE1, setAlturaE1] = useState(0);
 
   const [digitado, setDigitado] = useState("");
   const [focoCampo, setFocoCampo] = useState(false);
@@ -199,9 +223,20 @@ export default function P1() {
   }
 
   return (
-    <SafeAreaView style={s.tela}>
+    <SafeAreaView
+      style={s.tela}
+      // E1: tocar em qualquer outra coisa da P1 fecha o cartão (spec E1, "Ignorado")
+      onStartShouldSetResponderCapture={(ev) => {
+        if (e1 && ev.nativeEvent.pageY < topoE1.current)
+          e1Ref.current?.fecharPorFora();
+        return false;
+      }}
+    >
       <ScrollView
-        contentContainerStyle={s.rolagem}
+        contentContainerStyle={[
+          s.rolagem,
+          e1 && { paddingBottom: alturaE1 + 24 },
+        ]}
         keyboardShouldPersistTaps="handled"
       >
         <View style={s.cabecalho}>
@@ -280,6 +315,26 @@ export default function P1() {
 
         <Text style={s.rodape}>{tx.rodape}</Text>
       </ScrollView>
+
+      {e1 && (
+        <View
+          style={s.e1}
+          onLayout={(ev) => {
+            topoE1.current = ev.nativeEvent.layout.y;
+            setAlturaE1(ev.nativeEvent.layout.height);
+          }}
+        >
+          <CartaoEstrelas
+            key={e1.apartado_id}
+            ref={e1Ref}
+            e1={e1}
+            aoSumir={() => {
+              setE1Fechado(e1.apartado_id);
+              topoE1.current = Number.POSITIVE_INFINITY;
+            }}
+          />
+        </View>
+      )}
 
       <Dialogo
         visivel={quitando !== null}
@@ -524,6 +579,7 @@ const s = StyleSheet.create({
     marginTop: espaco.s2,
   },
   tela: { flex: 1, backgroundColor: cor.branco },
+  e1: { position: "absolute", left: 12, right: 12, bottom: 12 },
   rolagem: {
     flexGrow: 1,
     paddingHorizontal: espaco.margem,

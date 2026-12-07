@@ -1,6 +1,7 @@
 // Cartão de carro da P3 (kit v4 `.pc`; p3-carros.png): letreiro → ponta, distância,
 // carro, puestos desenhados e [Apartar]. Saindo: cinza, com o motivo no lugar do botão.
-// Sinais de confiança (D-083): "32 viajes en Puesto Ya" embaixo dos puestos. Sem foto e sem
+// Sinais de confiança: "★ 4,8" ao lado do carro (D-047, só com 5+ notas) e "32 viajes en
+// Puesto Ya" embaixo (D-083); não mudam a ordem. Sem foto e sem
 // nome do chofer (D-081).
 import { StyleSheet, Text, View } from "react-native";
 
@@ -10,7 +11,7 @@ import { aDistancia } from "@/textos/formato";
 import { t } from "@/textos/es";
 
 import { cor } from "../tema";
-import { linhaViagens } from "./confianca";
+import { estrelasCarro, linhaSinais, linhaViagens } from "./confianca";
 import { nomeCarro } from "./p3";
 
 const tx = t.pasajero.p3;
@@ -49,15 +50,29 @@ function Puestos({ n, apagado }: { n: number; apagado?: boolean }) {
   );
 }
 
-/** Linha pequena "32 viajes en Puesto Ya" (D-083); com 0, nada. Também no próximo carro da P4. */
-export function Viagens({
+/** P3: linha pequena "32 viajes en Puesto Ya" (D-083); com 0, nada. */
+function Viagens({ carro }: { carro: Pick<CarroLista, "viagens"> }) {
+  const texto = linhaViagens(carro);
+  if (!texto) return null;
+  return (
+    <Text style={s.viagens} numberOfLines={1} testID="sinal-viagens">
+      {texto}
+    </Text>
+  );
+}
+
+/**
+ * P4 (próximo carro) e P5: "★ 4,8 · 32 viajes en Puesto Ya" (D-047, D-083). Sem nota e
+ * com 0 viagens, nada.
+ */
+export function Sinais({
   carro,
   escuro,
 }: {
-  carro: Pick<CarroLista, "viagens">;
+  carro: Pick<CarroLista, "viagens" | "calificacao">;
   escuro?: boolean;
 }) {
-  const texto = linhaViagens(carro);
+  const texto = linhaSinais(carro);
   if (!texto) return null;
   return (
     <Text
@@ -98,6 +113,7 @@ export function CartaoCarro({
   const saindo = motivo !== undefined;
   // a menos de 150 m não dá para apartar: ela sai a sacar la mano (D-030, D-075)
   const llegando = !saindo && carro.perto;
+  const estrelas = estrelasCarro(carro);
   return (
     <View
       style={[s.cartao, saindo && s.cartaoSaindo, llegando && s.cartaoLlegando]}
@@ -120,6 +136,12 @@ export function CartaoCarro({
         <View style={[s.carro, saindo && s.apagado]}>
           <Text style={s.nome} numberOfLines={1}>
             {nomeCarro(carro)}
+            {estrelas && (
+              <Text style={s.estrelas} testID="sinal-estrelas">
+                {"  "}
+                {estrelas}
+              </Text>
+            )}
           </Text>
           <Viagens carro={carro} />
           <Puestos n={carro.livres} apagado={saindo} />
@@ -233,6 +255,7 @@ const s = StyleSheet.create({
   nome: { fontSize: 18, lineHeight: 22, fontWeight: "700", color: cor.preto },
   viagens: { fontSize: 14, color: cor.cinza500, marginTop: 2 },
   viagensEscuro: { fontSize: 16, color: cor.noiteTexto2, marginTop: 4 },
+  estrelas: { fontSize: 16, fontWeight: "700", color: cor.preto },
   puestos: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 6 },
   assento: {
     width: 12,
