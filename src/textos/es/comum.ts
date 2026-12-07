@@ -47,7 +47,6 @@ export const c3 = {
   papelAviso: "Para cambiar esto después tendrás que crear la cuenta otra vez.",
   botao: "Seguir",
   nomeBloqueado: "Ese nombre no se puede usar.",
-  nomeInvalido: "Escribe solo tu primer nombre.",
   // ── C3 nova (D-080, D-082; PY-320). As chaves acima saem quando a tela nova entrar. ──
   nombres: { rotulo: "Nombres", placeholder: "Como está en tu cédula" },
   apellidos: { rotulo: "Apellidos", placeholder: "Como está en tu cédula" },

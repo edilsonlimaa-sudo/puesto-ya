@@ -1,29 +1,12 @@
 import { t } from "@/textos/es";
 
 import {
-  avisoNome,
   avisoPlaca,
   erroDoServidor,
   limitarPuestos,
-  nomeValido,
   normalizarPlaca,
   placaValida,
 } from "../cadastro";
-
-describe("C3 · nome", () => {
-  it("só letras (com acento), 1 a 20", () => {
-    expect(nomeValido("María")).toBe(true);
-    expect(nomeValido(" José ")).toBe(true);
-    expect(nomeValido("María José")).toBe(false);
-    expect(nomeValido("Ana2")).toBe(false);
-    expect(nomeValido("a".repeat(21))).toBe(false);
-  });
-
-  it("avisa só quando há algo escrito", () => {
-    expect(avisoNome("")).toBeNull();
-    expect(avisoNome("Ana!")).toBe(t.c3.nomeInvalido);
-  });
-});
 
 describe("C4 · placa e puestos", () => {
   it("maiúsculas sem espaço nem hífen", () => {
@@ -52,10 +35,6 @@ describe("C4 · placa e puestos", () => {
 
 describe("erros do servidor", () => {
   it("cada campo com a frase da spec", () => {
-    expect(erroDoServidor({ erro: "texto_bloqueado", campo: "nome" })).toEqual({
-      campo: "nome",
-      texto: t.c3.nomeBloqueado,
-    });
     expect(
       erroDoServidor({ erro: "texto_bloqueado", campo: "modelo" }),
     ).toEqual({
