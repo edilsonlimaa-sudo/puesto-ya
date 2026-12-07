@@ -26,7 +26,7 @@ SELECT is(pg_temp.dist(), '[400, 400]'::jsonb, 'ping atualiza a distância do ap
 SELECT is((SELECT r -> 'distancias' FROM r1),
   jsonb_build_array(jsonb_build_object('apartado_id', (SELECT id FROM ap), 'nome', 'María', 'distancia_m', 400, 'estado', 'perto')),
   'apartados no retorno (nome e estado para a notificação fixa; a 400 m já é perto)');
-SELECT is((SELECT r ->> 'proximo_intervalo' FROM r1), '10', 'com apartado ativo: 10 s');
+SELECT is((SELECT r ->> 'proximo_intervalo' FROM r1), '2', 'a 400 m já é perto: embarque, 2 s (D-077)');
 SELECT ok(EXISTS (SELECT 1 FROM realtime.messages WHERE topic = 'usuario:' || pg_temp.u('a1') AND event = 'posicao'
                     AND (payload ->> 'distancia_m')::int = 400),
   'posicao à passageira pelo canal privado');
