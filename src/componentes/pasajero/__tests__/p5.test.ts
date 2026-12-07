@@ -272,6 +272,19 @@ describe("textoCompartir (PY-208)", () => {
     );
     expect(txt).not.toMatch(/http/);
   });
+  it('com o código do servidor termina em "Viaje PY-4821." (D-082)', () => {
+    const sim = new Date(2026, 11, 6, 7, 12).toISOString();
+    expect(textoCompartir(ap({ aceito_em: sim, codigo: "PY-4821" }))).toBe(
+      "Voy en un Malibu blanco, placa AB 123 CD, chofer José, letrero " +
+        "Zona Industrial → Centro. Lo aparté a las 7:12 a. m. en " +
+        "Av. Orinoco con Av. Juncal con Puesto Ya. Viaje PY-4821.",
+    );
+  });
+  it("código com zeros à esquerda vem pronto do servidor", () => {
+    expect(textoCompartir(ap({ codigo: "PY-0372" }))).toMatch(
+      / Viaje PY-0372.$/,
+    );
+  });
   it("textos da folha de cancelar", () => {
     expect(pasajero.p5.noLlego("José")).toBe("José no llegó");
     expect(pasajero.p5.porQueCancelas).toBe("¿Por qué cancelas?");

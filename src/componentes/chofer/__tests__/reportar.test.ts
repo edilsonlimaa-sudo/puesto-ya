@@ -1,4 +1,5 @@
 import type { ApartadoChofer, ApartadoPassageiro, Viagem } from "@/api/tipos";
+import { c7 } from "@/textos/es/comum";
 
 import {
   apartadoDaRota,
@@ -27,14 +28,32 @@ describe("motivos por papel", () => {
   it("chofer só tem Me trató mal e Otro", () => {
     expect(motivosPara("chofer")).toEqual(["me_tratou_mal", "outro"]);
   });
-  it("passageiro tem as 5 opções na ordem da spec", () => {
+  it("passageiro tem as 7 opções na ordem da spec C7 (D-081, D-083)", () => {
     expect(motivosPara("passageiro")).toEqual([
       "me_tratou_mal",
       "letreiro_falso",
       "carro_nao_confere",
       "marcou_que_subi",
+      "manejo_mal",
+      "nao_era_a_pessoa",
       "outro",
     ]);
+  });
+  it("textos idênticos à spec C7", () => {
+    expect(motivosPara("passageiro").map((m) => c7.motivos[m])).toEqual([
+      "Me trató mal",
+      "El letrero era falso o grosero",
+      "El carro o la placa no coinciden",
+      "Marcó que me subí, pero no me subí",
+      "Manejó mal",
+      "No era la persona de la foto",
+      "Otro",
+    ]);
+  });
+  it("Manejó mal e No era la persona de la foto nunca para o chofer", () => {
+    expect(motivosPara("chofer")).not.toContain("manejo_mal");
+    expect(motivoInicial("manejo_mal", "chofer")).toBeNull();
+    expect(motivoInicial("manejo_mal", "passageiro")).toBe("manejo_mal");
   });
 });
 

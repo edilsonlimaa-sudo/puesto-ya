@@ -278,8 +278,8 @@ export function cacheUtil(
   return c;
 }
 
-// ── Compartir mi viaje (spec P5, D-020) ─────────────────────────────────────
-/** Texto do Compartir: carro, placa, chofer, letreiro, hora do Sí e esquina. */
+// ── Compartir mi viaje (spec P5, D-020, D-082) ──────────────────────────────
+/** Texto do Compartir: carro, placa, chofer, letreiro, hora do Sí, esquina e "Viaje PY-4821". */
 export function textoCompartir(ap: ApartadoPassageiro): string {
   const c = ap.carro;
   return pasajero.p5.textoCompartir({
@@ -290,6 +290,7 @@ export function textoCompartir(ap: ApartadoPassageiro): string {
     destino: c.ponta_destino,
     hora: horaCurta(ap.aceito_em),
     esquina: ap.esquina_nome,
+    codigo: ap.codigo ?? null,
   });
 }
 

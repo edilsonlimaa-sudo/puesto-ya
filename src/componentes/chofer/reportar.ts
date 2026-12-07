@@ -18,6 +18,8 @@ const PASSAGEIRO: readonly MotivoReport[] = [
   "letreiro_falso",
   "carro_nao_confere",
   "marcou_que_subi",
+  "manejo_mal", // D-083
+  "nao_era_a_pessoa", // D-081 (o servidor recusa do chofer)
   "outro",
 ];
 const CHOFER: readonly MotivoReport[] = ["me_tratou_mal", "outro"];
