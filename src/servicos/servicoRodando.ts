@@ -4,7 +4,7 @@
 // assentos/sentido/letreiro; `aoPing(fn)` dá a resposta do ping à CH3.
 //
 // - Dev build: `startLocationUpdatesAsync('ping-chofer')` com serviço em primeiro plano
-//   (GPS a 10 s; plugin sem localização em segundo plano). A task (tarefaPing.ts) chama
+//   (GPS a 3 s, D-077; plugin sem localização em segundo plano). A task (tarefaPing.ts) chama
 //   `enviarLote`: manda só a última leitura, quando deu o `proximo_intervalo`, renova o
 //   JWT com a trava única e reposta a fixa A1 com a resposta.
 // - Expo Go / web: o mesmo envio pelo `observarPosicao`, só com o app aberto.

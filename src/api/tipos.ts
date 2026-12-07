@@ -191,6 +191,8 @@ export interface ApartadoPassageiro {
   fechado_em: string | null;
   seq: number;
   carro: CarroDoChofer;
+  /** D-077: até quando vale o embarque (null = fora dele); servidor velho: ausente */
+  embarque_ate?: string | null;
 }
 
 /** Apartado visto pelo chofer (CH3; interno.apartado_para_chofer). Nome só depois do Sí. */
@@ -210,6 +212,10 @@ export interface ApartadoChofer {
   /** esquina do apartado para o pino do mapa da CH3 (D-076); servidor velho: ausente */
   lat?: number | null;
   lng?: number | null;
+  /** D-077: até quando vale o embarque (null = fora dele) */
+  embarque_ate?: string | null;
+  /** último [Aquí estoy] (D-077) */
+  aqui_estoy_em?: string | null;
 }
 
 export interface BuscaEstado {
@@ -393,13 +399,13 @@ export type RespostaPedirCodigo =
   | { ok: false; erro: "numero_invalido" | "limite" | "teto" | "servidor" };
 
 // ── Avisos e Realtime (arq §6.1; spec §3) ────────────────────────────────────
-/** A2–A11 do chofer; B1, B3a (No), B3b (sem resposta), B4–B10 do passageiro. A1 é local; B2 saiu (D-052). */
+/** A2–A11 do chofer; B1, B3a (No), B3b (sem resposta), B4–B11 do passageiro. A1 é local; B2 saiu (D-052). */
 export type TipoAviso =
   | `A${2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11}`
   | "B1"
   | "B3a"
   | "B3b"
-  | `B${4 | 5 | 6 | 7 | 8 | 9 | 10}`;
+  | `B${4 | 5 | 6 | 7 | 8 | 9 | 10 | 11}`;
 
 /** O mesmo envelope chega pelo Realtime (evento `aviso`) e pelo push (`data.aviso`, em string). */
 export interface EnvelopeAviso {
@@ -418,6 +424,24 @@ export interface EnvelopeAviso {
 export type CanalAviso = "realtime" | "push";
 
 /** Evento `posicao` do canal (PY-109), a cada ping do chofer com apartado ativo. */
+/** Resposta do posicao_embarque (D-077). Fora das condições: enviado=false e o motivo. */
+export interface RespostaEmbarque {
+  enviado: boolean;
+  motivo?: "fim" | "parou" | "precisao" | "rapido" | "longe_do_pino";
+  embarque_ate: string | null;
+}
+
+/** Evento `embarque` do canal do chofer: a posição dela no embarque, ou que parou. */
+export interface PosicaoEmbarque {
+  apartado_id: string;
+  lat: number | null;
+  lng: number | null;
+  precisao_m: number | null;
+  parou: boolean;
+  /** hora do servidor do envio */
+  em: string;
+}
+
 export interface PosicaoApartado {
   apartado_id: string;
   lat: number;

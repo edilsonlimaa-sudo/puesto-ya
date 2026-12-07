@@ -1,8 +1,9 @@
 // Cartão "Te espera María" da CH3, sem mapa na v1 (spec CH3; ch3-te-espera.png,
 // ch3-no-aparece.png, ch3-menu-apartado.png; D-056, D-060).
 // O 1º (o mais perto, ou o que não aparece) é grande; a partir do 2º, uma linha só.
+// No embarque (D-077): "María en vivo" / "Última ubicación" e o [Aquí estoy] a ≤ 150 m.
 import { router } from "expo-router";
-import { type ComponentRef, useRef, useState } from "react";
+import { type ComponentRef, useEffect, useRef, useState } from "react";
 import {
   Modal,
   Pressable,
@@ -13,7 +14,8 @@ import {
 } from "react-native";
 
 import type { ApartadoChofer } from "@/api/tipos";
-import { useSemSinal } from "@/componentes/BotaoAcao";
+import { rpc } from "@/api/rpc";
+import { BotaoAcao, useSemSinal } from "@/componentes/BotaoAcao";
 import { Icone } from "@/componentes/Icone";
 import { cor } from "@/componentes/tema";
 import { repetirApartado } from "@/servicos/rodar";
@@ -21,7 +23,13 @@ import { t } from "@/textos/es";
 import { avisos } from "@/textos/es/avisos";
 import { aDistancia } from "@/textos/formato";
 
-import { chegou, type ModoCartao } from "./regrasApartado";
+import {
+  AVISADA_MS,
+  chegou,
+  type ModoCartao,
+  podeAquiEstoy,
+} from "./regrasApartado";
+import { useEmbarqueCH3 } from "./useEmbarqueCH3";
 
 const tx = t.chofer.ch3;
 
@@ -71,6 +79,8 @@ export function CartaoApartado({ a, modo, aoNaoVouPoder, aoNoEstaba }: Props) {
           </Text>
         </View>
       )}
+      <LinhaEmbarque a={a} />
+      {podeAquiEstoy(a) && <AquiEstoy a={a} />}
       <View style={s.rodape}>
         <Pressable
           testID="ch3-repetir"
@@ -89,6 +99,48 @@ export function CartaoApartado({ a, modo, aoNaoVouPoder, aoNoEstaba }: Props) {
       </View>
       {modo === "esperando" && <LinkNoEstaba aoTocar={aoNoEstaba} />}
     </View>
+  );
+}
+
+/** "María en vivo" (bolinha verde) ou "Última ubicación hace 20 s", só no embarque. */
+function LinhaEmbarque({ a }: { a: ApartadoChofer }) {
+  const e = useEmbarqueCH3([a.id])[a.id];
+  if (!e) return null;
+  const vivo = e.tipo === "vivo";
+  return (
+    <View style={s.embarque} testID="ch3-embarque">
+      <View style={[s.embarquePonto, !vivo && s.embarquePontoVelho]} />
+      <Text style={[s.embarqueTexto, !vivo && s.embarqueTextoVelho]}>
+        {vivo ? tx.enVivo(a.nome) : tx.ultimaUbicacionHa(e.segundos)}
+      </Text>
+    </View>
+  );
+}
+
+/** [Aquí estoy] → B11 para ela; depois, "Le avisamos a María" por 30 s. */
+function AquiEstoy({ a }: { a: ApartadoChofer }) {
+  const [avisadaEm, setAvisadaEm] = useState<number | null>(null);
+  useEffect(() => {
+    if (avisadaEm === null) return;
+    const id = setTimeout(() => setAvisadaEm(null), AVISADA_MS);
+    return () => clearTimeout(id);
+  }, [avisadaEm]);
+  if (avisadaEm !== null)
+    return (
+      <View style={s.avisada} testID="ch3-avisada">
+        <Icone nome="check" cor={cor.verde} tamanho={22} traco={2.6} />
+        <Text style={s.avisadaTexto}>{tx.avisada(a.nome)}</Text>
+      </View>
+    );
+  return (
+    <BotaoAcao
+      testID="ch3-aqui-estoy"
+      titulo={tx.aquiEstoy}
+      onPress={async () => {
+        const r = await rpc.aquiEstoy(a.id);
+        if (r.ok || r.erro === "limite") setAvisadaEm(Date.now());
+      }}
+    />
   );
 }
 
@@ -292,6 +344,23 @@ const s = StyleSheet.create({
     letterSpacing: -1.4,
     color: cor.preto,
   },
+  embarque: { flexDirection: "row", alignItems: "center", gap: 8 },
+  embarquePonto: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: cor.verde,
+  },
+  embarquePontoVelho: { backgroundColor: cor.cinza500 },
+  embarqueTexto: { fontSize: 18, fontWeight: "800", color: cor.verde },
+  embarqueTextoVelho: { color: cor.cinza500 },
+  avisada: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingVertical: 12,
+  },
+  avisadaTexto: { fontSize: 18, fontWeight: "800", color: cor.preto },
   link: { alignSelf: "flex-end", paddingVertical: 4 },
   linkTexto: {
     fontSize: 15,

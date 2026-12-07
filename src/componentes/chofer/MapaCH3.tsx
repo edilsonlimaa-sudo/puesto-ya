@@ -1,5 +1,6 @@
 // Mapa da CH3 (D-076): metade de cima, segue o carro a cada leitura do GPS, sem nada
-// para tocar (quem dirige não mexe no mapa) e com o pino de quem apartou.
+// para tocar (quem dirige não mexe no mapa) e com o pino de quem apartou. No embarque
+// (D-077), também a bolinha dela: "María en vivo" ou "Última ubicación".
 import {
   StyleSheet,
   Text,
@@ -15,6 +16,7 @@ import { usePosicaoCarro } from "@/servicos/servicoRodando";
 import { t } from "@/textos/es";
 
 import { marcadoresCH3, zoomCH3 } from "./mapaChofer";
+import { useEmbarqueCH3 } from "./useEmbarqueCH3";
 
 const tx = t.chofer.ch3;
 
@@ -26,13 +28,23 @@ export function MapaCH3({
   estilo?: StyleProp<ViewStyle>;
 }) {
   const pos = usePosicaoCarro((s) => s.pos);
+  const embarques = useEmbarqueCH3(apartados.map((a) => a.id));
   if (!pos)
     return (
       <View style={[estilo, s.vazio]} testID="ch3-mapa-buscando">
         <Text style={s.vazioTexto}>{tx.mapaBuscando}</Text>
       </View>
     );
-  const marcadores = marcadoresCH3(pos, apartados, tx.mapaPasajera);
+  const ela: Parameters<typeof marcadoresCH3>[3] = {};
+  for (const a of apartados) {
+    const e = embarques[a.id];
+    if (e)
+      ela[a.id] = {
+        coord: e.coord,
+        rotulo: e.tipo === "vivo" ? tx.enVivo(a.nome) : tx.ultimaUbicacion,
+      };
+  }
+  const marcadores = marcadoresCH3(pos, apartados, tx.mapaPasajera, ela);
   const zoom = zoomCH3(pos, marcadores);
   return (
     <View style={estilo} pointerEvents="none" testID="ch3-mapa">

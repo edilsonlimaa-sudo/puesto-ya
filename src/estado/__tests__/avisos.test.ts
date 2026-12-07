@@ -138,7 +138,8 @@ describe("avisos (PY-111)", () => {
     expect(lerEnvelope({ ...env(), tipo: "X9" })).toBeNull();
     expect(lerEnvelope({ ...env(), tipo: "B2" })).toBeNull(); // saiu (D-052)
     expect(lerEnvelope({ ...env(), tipo: "B3" })).toBeNull();
-    for (const tipo of ["B3a", "B3b", "A11", "B10", "B1"]) {
+    expect(lerEnvelope({ ...env(), tipo: "B12" })).toBeNull();
+    for (const tipo of ["B3a", "B3b", "A11", "B10", "B11", "B1"]) {
       expect(lerEnvelope({ ...env(), tipo })?.tipo).toBe(tipo);
     }
     expect(lerEnvelope({ ...env(), seq: "3" })).toBeNull();

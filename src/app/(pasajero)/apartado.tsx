@@ -1,6 +1,7 @@
 // P5 · Tu puesto está apartado (spec P5; telas p5-apartado.png e p5-buen-viaje.png;
-// D-021, D-022, D-024, D-048, D-049, D-075). A distância chega pelo canal a cada ping do
-// chofer (usePosicoes); a tela segura o fim do apartado (regra da base, 309298d).
+// D-021, D-022, D-024, D-048, D-049, D-075, D-077). A distância chega pelo canal a cada
+// ping do chofer (usePosicoes); a tela segura o fim do apartado (regra da base, 309298d).
+// No embarque (D-077) a tela manda a posição dela ao chofer a cada 3 s (useEmbarque).
 import { router, useLocalSearchParams, type Href } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -25,6 +26,8 @@ import {
   limparApartadoCache,
   salvarApartadoCache,
 } from "@/componentes/pasajero/apartadoCache";
+import { emEmbarque } from "@/componentes/pasajero/embarque";
+import { useEmbarque } from "@/componentes/pasajero/useEmbarque";
 import {
   type ApartadoCache,
   type MarcoQueda,
@@ -142,6 +145,15 @@ export default function P5() {
   const f = faseP5({ aberto, ultimo, fimLocal, aviso });
   const apId = f.fase === "nenhum" ? null : f.apartado.id;
   const posicao = usePosicoes((x) => (apId ? x.porApartado[apId] : undefined));
+  // Embarque (D-077): com a P5 aberta, a posição dela vai só para este chofer a cada 3 s;
+  // o servidor só repassa a ≤ 150 m da esquina dela.
+  const apEmbarque =
+    !offline &&
+    f.fase === "ativo" &&
+    emEmbarque(f.apartado, agoraServidor(diferenca, agora))
+      ? f.apartado.id
+      : null;
+  const embarque = useEmbarque(apEmbarque);
 
   // Volta da C7 depois de "No me he subido" (?apartado=&reportado=1, contrato C7).
   const params = useLocalSearchParams<{
@@ -603,6 +615,28 @@ export default function P5() {
         </View>
 
         <View style={[s.painel, { paddingBottom: insets.bottom + 18 }]}>
+          {apEmbarque && (embarque.compartilhando || embarque.parou) && (
+            <View style={s.embarque} testID="p5-embarque">
+              {!embarque.parou && <View style={s.embarquePonto} />}
+              <Text style={s.embarqueTexto}>
+                {embarque.parou
+                  ? tx.naoCompartindo(nome)
+                  : tx.compartindo(nome)}
+              </Text>
+              <Pressable
+                testID={
+                  embarque.parou ? "p5-compartir" : "p5-dejar-de-compartir"
+                }
+                accessibilityRole="button"
+                hitSlop={10}
+                onPress={embarque.parou ? embarque.retomar : embarque.parar}
+              >
+                <Text style={s.embarqueLink}>
+                  {embarque.parou ? tx.volverACompartir : tx.dejarDeCompartir}
+                </Text>
+              </Pressable>
+            </View>
+          )}
           {naoSeAcercou && (
             <View style={s.naoSeAcercou} testID="p5-no-se-ha-acercado">
               <Text style={s.naoSeAcercouTitulo}>
@@ -703,6 +737,36 @@ export default function P5() {
 
 const s = StyleSheet.create({
   tela: { flex: 1, backgroundColor: "#ECEDEC" },
+  embarque: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: 10,
+    backgroundColor: cor.preto,
+    borderRadius: 18,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    marginBottom: 14,
+  },
+  embarquePonto: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: cor.verde,
+  },
+  embarqueTexto: {
+    flexShrink: 1,
+    fontSize: 17,
+    lineHeight: 22,
+    fontWeight: "700",
+    color: cor.branco,
+  },
+  embarqueLink: {
+    fontSize: 16,
+    fontWeight: "800",
+    color: cor.amarelo,
+    textDecorationLine: "underline",
+  },
   naoSeAcercou: {
     backgroundColor: cor.faixaAviso,
     borderRadius: 18,

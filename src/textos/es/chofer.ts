@@ -39,6 +39,15 @@ export const chofer = {
     // Mapa da CH3 (D-076): sem nada para tocar
     mapaBuscando: "Buscando tu ubicación…",
     mapaPasajera: "Pasajera",
+    // embarque (D-077): a posição dela a ≤ 150 m da esquina, só no embarque
+    enVivo: (nome: string | null) => `${nome ?? "Pasajera"} en vivo`,
+    ultimaUbicacion: "Última ubicación",
+    ultimaUbicacionHa: (s: number) =>
+      s < 60
+        ? `Última ubicación hace ${s} s`
+        : `Última ubicación hace ${Math.floor(s / 60)} min`,
+    aquiEstoy: "Aquí estoy",
+    avisada: (nome: string | null) => `Le avisamos a ${nome ?? "la pasajera"}`,
     libre: "Libre",
     ocupado: "Ocupado",
     // "Apartado · María": o nome vai embaixo, menor, no mesmo assento

@@ -1,6 +1,10 @@
 // Regras puras do canal privado (PY-110; arq §6.2, §6.3). Sem React Native nem
 // cliente Supabase: realtime.ts liga isto ao AppState e à sessão; o Jest testa aqui.
-import type { EstadoApartado, PosicaoApartado } from "@/api/tipos";
+import type {
+  EstadoApartado,
+  PosicaoApartado,
+  PosicaoEmbarque,
+} from "@/api/tipos";
 
 export const nomeCanal = (uid: string) => `usuario:${uid}`;
 
@@ -46,6 +50,49 @@ export function lerPosicao(x: unknown): PosicaoApartado | null {
     seq: p.seq,
     ultimo_ping_em: p.ultimo_ping_em,
   };
+}
+
+/** Evento `embarque` (D-077): a posição dela ou `parou` ([Dejar de compartir]). */
+export function lerEmbarque(x: unknown): PosicaoEmbarque | null {
+  if (!x || typeof x !== "object") return null;
+  const p = x as Record<string, unknown>;
+  if (
+    typeof p.apartado_id !== "string" ||
+    typeof p.em !== "string" ||
+    Number.isNaN(Date.parse(p.em))
+  )
+    return null;
+  if (p.parou === true)
+    return {
+      apartado_id: p.apartado_id,
+      lat: null,
+      lng: null,
+      precisao_m: null,
+      parou: true,
+      em: p.em,
+    };
+  if (!num(p.lat) || !num(p.lng)) return null;
+  return {
+    apartado_id: p.apartado_id,
+    lat: p.lat,
+    lng: p.lng,
+    precisao_m: num(p.precisao_m) ? p.precisao_m : null,
+    parou: false,
+    em: p.em,
+  };
+}
+
+/**
+ * Junta o evento novo ao que o chofer já tinha: fora de ordem, fica o mais novo; o
+ * `parou` mantém a última posição ("Última ubicación").
+ */
+export function juntarEmbarque(
+  atual: PosicaoEmbarque | undefined,
+  nova: PosicaoEmbarque,
+): PosicaoEmbarque {
+  if (atual && Date.parse(nova.em) < Date.parse(atual.em)) return atual;
+  if (nova.parou && atual) return { ...atual, parou: true, em: nova.em };
+  return nova;
 }
 
 /**

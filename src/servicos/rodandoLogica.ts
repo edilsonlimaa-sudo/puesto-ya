@@ -39,7 +39,7 @@ export function ultimaDoLote(lote: Leitura[]): Leitura | null {
   return melhor;
 }
 
-/** Folga para o GPS de 10 s não pular um envio de 10 s por poucos ms. */
+/** Folga para uma leitura do GPS (3 s) não pular um envio por poucos ms. */
 const FOLGA_MS = 2000;
 
 /** Já deu o `proximo_intervalo`? */

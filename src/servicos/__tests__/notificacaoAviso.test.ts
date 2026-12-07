@@ -44,9 +44,29 @@ const TODOS: TipoAviso[] = [
   "B8",
   "B9",
   "B10",
+  "B11",
 ];
 
 describe("notificação do aviso (spec §3)", () => {
+  it("B11 [Aquí estoy] (D-077): canal llegando, carro e placa no corpo", () => {
+    expect(
+      notificacaoDe(
+        env("B11", {
+          nome_chofer: "José",
+          modelo: "Corsa",
+          cor: "gris",
+          placa: "AB123CD",
+        }),
+      ),
+    ).toEqual({
+      canal: "llegando",
+      titulo: "José está aquí",
+      corpo: "Corsa gris · AB 123 CD",
+      tirarAntes: false,
+    });
+    expect(notificacaoDe(env("B11", {})).corpo).toBeUndefined();
+  });
+
   it("A2: título, texto, ações, voz sem Av. e recibo", () => {
     const n = notificacaoDe(
       env("A2", {

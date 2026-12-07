@@ -28,6 +28,7 @@ import type {
   PontaRodando,
   RespostaRodar,
   Resposta,
+  RespostaEmbarque,
   RespostaPing,
   SessaoEstado,
   Sentido,
@@ -188,6 +189,20 @@ export const rpc = {
     chamar<{ pedido: PedidoPassageiro }>("cancelar_pedido", {
       p_pedido: pedido,
     }),
+  /** PY-309 · D-077: a posição dela no embarque, só para o chofer; nulos = parar */
+  posicaoEmbarque: (
+    apartado: string,
+    p: { lat: number; lng: number; precisaoM: number | null } | null,
+  ) =>
+    chamar<RespostaEmbarque>("posicao_embarque", {
+      p_apartado: apartado,
+      p_lat: p?.lat ?? null,
+      p_lng: p?.lng ?? null,
+      p_precisao_m: p?.precisaoM ?? null,
+    }),
+  /** PY-309 · D-077: [Aquí estoy] do chofer a ≤ 150 m → B11 para ela */
+  aquiEstoy: (apartado: string) =>
+    chamar<{ enviado: true }>("aqui_estoy", { p_apartado: apartado }),
   /** PY-107 */
   acaoApartado: (apartado: string, a: AcaoApartado) =>
     chamar<{

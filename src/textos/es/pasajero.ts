@@ -150,6 +150,11 @@ export const pasajero = {
     semAproximacao: (nome: string) => `${nome} no se ha acercado.`,
     semAproximacaoApoio: "Puedes buscar otro carro. No cuenta como falta.",
     seguirEsperando: "Seguir esperando",
+    // embarque (D-077): só com a P5 aberta, a ≤ 150 m da esquina, só para este chofer
+    compartindo: (nome: string) => `${nome} ve dónde estás para encontrarte`,
+    dejarDeCompartir: "Dejar de compartir",
+    naoCompartindo: (nome: string) => `${nome} no ve dónde estás.`,
+    volverACompartir: "Volver a compartir",
     llegando: (nome: string) =>
       `${nome} está llegando. Párate en la esquina: tienes 1 minuto.`,
     acabou: "Se acabó tu minuto. Si ves el carro, sácale la mano.",

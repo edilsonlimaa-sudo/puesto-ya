@@ -5,7 +5,13 @@ import {
   donosDosApartados,
   indiceEntreApartados,
 } from "../assentos";
-import { cartoes, chegou, emDestaque, modoCartao } from "../regrasApartado";
+import {
+  cartoes,
+  chegou,
+  emDestaque,
+  modoCartao,
+  podeAquiEstoy,
+} from "../regrasApartado";
 
 const ap = (
   id: string,
@@ -98,5 +104,19 @@ describe("modo do cartão (A7)", () => {
     const l = [ap("a", 100), ap("m", 300, { estado: "tolerancia_vencida" })];
     expect(emDestaque(l, {}).map((a) => a.id)).toEqual(["m", "a"]);
     expect(emDestaque(l, { m: true }).map((a) => a.id)).toEqual(["a", "m"]);
+  });
+});
+
+describe("[Aquí estoy] (D-077)", () => {
+  it("só no embarque e a ≤ 150 m", () => {
+    expect(podeAquiEstoy({ estado: "perto", distancia_m: 150 })).toBe(true);
+    expect(podeAquiEstoy({ estado: "chegando", distancia_m: 40 })).toBe(true);
+    expect(podeAquiEstoy({ estado: "tolerancia", distancia_m: 10 })).toBe(true);
+    expect(podeAquiEstoy({ estado: "perto", distancia_m: 151 })).toBe(false);
+    expect(podeAquiEstoy({ estado: "ativo", distancia_m: 100 })).toBe(false);
+    expect(
+      podeAquiEstoy({ estado: "tolerancia_vencida", distancia_m: 10 }),
+    ).toBe(false);
+    expect(podeAquiEstoy({ estado: "perto", distancia_m: null })).toBe(false);
   });
 });

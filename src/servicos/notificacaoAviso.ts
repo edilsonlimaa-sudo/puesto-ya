@@ -2,7 +2,7 @@
 // para o Jest testar; notificacoes.ts posta e avisoFundo.ts recebe o push.
 import type { EnvelopeAviso } from "@/api/tipos";
 import { avisos } from "@/textos/es/avisos";
-import { metros } from "@/textos/formato";
+import { metros, placa } from "@/textos/formato";
 import { distanciaFalada } from "@/textos/voz";
 
 /** Canais da spec §3 (o `localizacao` é do expo-location). ID e importância não mudam depois de publicados. */
@@ -194,6 +194,18 @@ export function notificacaoDe(env: EnvelopeAviso): NotificacaoAviso {
       return simples(avisos.b9(chofer));
     case "B10":
       return simples(avisos.b10(chofer));
+    case "B11": {
+      // "José está aquí" · "Corsa gris · AB 123 CD"
+      const carro = [texto(d.modelo), texto(d.cor)].filter(Boolean).join(" ");
+      const p = texto(d.placa);
+      const corpo = [carro, p ? placa(p) : null].filter(Boolean).join(" · ");
+      return {
+        canal: "llegando",
+        titulo: avisos.b11(chofer),
+        ...(corpo ? { corpo } : {}),
+        tirarAntes: false,
+      };
+    }
   }
 }
 

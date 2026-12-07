@@ -16,6 +16,22 @@ export function chegou(
   return a.distancia_m !== null && a.distancia_m <= CHEGOU_M;
 }
 
+/** [Aquí estoy] (D-077): no embarque, com o carro a ≤ 150 m da esquina dela. */
+export function podeAquiEstoy(
+  a: Pick<ApartadoChofer, "estado" | "distancia_m">,
+): boolean {
+  return (
+    (a.estado === "perto" ||
+      a.estado === "chegando" ||
+      a.estado === "tolerancia") &&
+    a.distancia_m !== null &&
+    a.distancia_m <= CHEGOU_M
+  );
+}
+
+/** Depois do [Aquí estoy], "Le avisamos a María" por 30 s (o servidor segura o mesmo). */
+export const AVISADA_MS = 30_000;
+
 /**
  * Apartados ativos do mais perto para o mais longe (sem distância vão por último).
  * `distancias`: as do último ping, mais novas que as do estado.

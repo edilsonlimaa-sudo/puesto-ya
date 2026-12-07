@@ -62,6 +62,8 @@ export const avisos = {
     `Tu puesto con ${quem(nome, "chofer")} ya no está apartado. Busca otro carro.`,
   b10: (nome: string | null) =>
     `${quem(nome, "chofer")} no va a poder pasar. Busca otro carro.`,
+  // [Aquí estoy] do chofer (D-077): o carro e a placa no corpo
+  b11: (nome: string | null) => `${quem(nome, "chofer")} está aquí`,
   // Voz do A2 (spec CH2): sem "Av.", número de pessoas por extenso, metros falados
   voz: {
     pessoas: ["", "Una persona", "Dos personas", "Tres personas"],

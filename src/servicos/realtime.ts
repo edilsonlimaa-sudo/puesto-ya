@@ -12,12 +12,14 @@ import { create } from "zustand";
 
 import { CHAVES, queryClient } from "@/api/consultas";
 import { supabase } from "@/api/supabase";
-import type { PosicaoApartado } from "@/api/tipos";
+import type { PosicaoApartado, PosicaoEmbarque } from "@/api/tipos";
 
 import { receberAviso } from "./caixaAvisos";
 import {
   criarMedidorQueda,
   deveAssinar,
+  juntarEmbarque,
+  lerEmbarque,
   lerPosicao,
   nomeCanal,
   posicaoMaisNova,
@@ -37,6 +39,33 @@ function receberPosicao(payload: unknown) {
       ? { porApartado: { ...s.porApartado, [p.apartado_id]: p } }
       : s,
   );
+}
+
+/**
+ * Posição da passageira no embarque, por apartado (CH3 do chofer; D-077). Só em memória
+ * e com a hora local da chegada (`recebidaMs`) para o "en vivo" / "Última ubicación".
+ */
+export const useEmbarques = create<{
+  porApartado: Record<string, PosicaoEmbarque & { recebidaMs: number }>;
+}>()(() => ({ porApartado: {} }));
+
+function receberEmbarque(payload: unknown) {
+  const p = lerEmbarque(payload);
+  if (!p) return;
+  useEmbarques.setState((s) => {
+    const atual = s.porApartado[p.apartado_id];
+    const junto = juntarEmbarque(atual, p);
+    if (junto === atual) return s;
+    return {
+      porApartado: {
+        ...s.porApartado,
+        [p.apartado_id]: {
+          ...junto,
+          recebidaMs: junto.parou && atual ? atual.recebidaMs : Date.now(),
+        },
+      },
+    };
+  });
 }
 
 const buscarEstadoReal = () =>
@@ -70,6 +99,9 @@ export function iniciarRealtime(): () => void {
       })
       .on("broadcast", { event: "posicao" }, ({ payload }) =>
         receberPosicao(payload),
+      )
+      .on("broadcast", { event: "embarque" }, ({ payload }) =>
+        receberEmbarque(payload),
       )
       .subscribe((status) => {
         if (canal !== este) return; // canal antigo, já removido de propósito

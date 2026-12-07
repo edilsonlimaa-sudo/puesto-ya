@@ -1,6 +1,6 @@
 // Adaptador de localização do chofer (plano-local §3.3). A tela e o rodar.ts não
 // sabem de onde vem a leitura:
-// - Expo Go / web: watchPositionAsync com o app aberto (precisão alta, a cada 10 s);
+// - Expo Go / web: watchPositionAsync com o app aberto (precisão alta, a cada 3 s no chofer, D-077);
 // - AMBIENTE=local com um traço escolhido no selo LOCAL: posição simulada (PY-304),
 //   com `simulado = true` no ping;
 // - dev build (N1): a task `ping-chofer` (servicoRodando.ts) recebe as leituras do serviço em
@@ -26,8 +26,11 @@ export interface Leitura {
   simulado: boolean;
 }
 
-/** O GPS lê a cada 10 s, sempre (spec §5, D-053); o envio segue o `proximo_intervalo`. */
-export const INTERVALO_GPS_MS = 10_000;
+/**
+ * O GPS do chofer lê a cada 3 s, sempre (D-077: o mapa da CH3 anda e o embarque pinga a
+ * 2–3 s); o envio segue o `proximo_intervalo` (10–20 s fora do embarque).
+ */
+export const INTERVALO_GPS_MS = 3_000;
 const PRECISAO_SIMULADA_M = 8;
 const CHAVE_SIMULACAO = "sim_posicao";
 
@@ -122,10 +125,14 @@ export async function lerPosicaoAtual(): Promise<Leitura | null> {
 }
 
 /**
- * Entrega uma leitura a cada ~10 s até a função devolvida ser chamada. Trocar entre
+ * Entrega uma leitura a cada `intervaloMs` (padrão: a do chofer) até a função devolvida
+ * ser chamada. Trocar entre
  * GPS real e simulado no selo LOCAL troca a fonte sem o chamador perceber.
  */
-export function observarPosicao(aoLer: (l: Leitura) => void): () => void {
+export function observarPosicao(
+  aoLer: (l: Leitura) => void,
+  intervaloMs = INTERVALO_GPS_MS,
+): () => void {
   let pararFonte: (() => void) | null = null;
   let ativo = true;
   let simulando: boolean | null = null;
@@ -145,7 +152,7 @@ export function observarPosicao(aoLer: (l: Leitura) => void): () => void {
         if (s) aoLer(leituraSimulada(s));
       };
       ler();
-      const id = setInterval(ler, INTERVALO_GPS_MS);
+      const id = setInterval(ler, intervaloMs);
       pararFonte = () => clearInterval(id);
       return;
     }
@@ -155,7 +162,7 @@ export function observarPosicao(aoLer: (l: Leitura) => void): () => void {
     Location.watchPositionAsync(
       {
         accuracy: Location.Accuracy.High,
-        timeInterval: INTERVALO_GPS_MS,
+        timeInterval: intervaloMs,
         distanceInterval: 0,
       },
       (p) => aoLer(deLocation(p)),
