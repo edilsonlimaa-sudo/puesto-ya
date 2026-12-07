@@ -1,6 +1,6 @@
-// V4 · Tu licencia (spec V; PY-321/PY-322, trilha Cadastro). Provisória do contrato PY-316a.
-import { EmConstrucao } from "@/componentes/EmConstrucao";
+// V4 · Tu licencia (spec V; PY-321). Câmera, prévia e envio: componentes/cadastro/TelaFoto.tsx.
+import { TelaFoto } from "@/componentes/cadastro/TelaFoto";
 
 export default function Tela() {
-  return <EmConstrucao codigo="V4 · Tu licencia" />;
+  return <TelaFoto peca="licencia" />;
 }
