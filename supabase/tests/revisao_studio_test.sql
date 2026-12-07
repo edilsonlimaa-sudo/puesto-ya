@@ -12,7 +12,7 @@ CREATE FUNCTION pg_temp.v(x text) RETURNS uuid LANGUAGE sql AS $$
 -- Conta que completou a C3 e mandou as fotos (fotos com 1 h; a decisão recua 1 min, ver PY-313)
 CREATE FUNCTION pg_temp.enviar(x text, papel text, cedula text) RETURNS void LANGUAGE plpgsql AS $$
 BEGIN
-  PERFORM testes.usuario(pg_temp.u(x), papel);
+  PERFORM testes.usuario(pg_temp.u(x), papel, p_verificacao => 'sem_enviar');
   PERFORM pg_temp.ch(x, format('SELECT public.salvar_identidade(%L, %L, %L, %L)', 'Luis Alberto', 'Gómez', cedula, '1980-03-03'));
   PERFORM pg_temp.ch(x, 'SELECT public.iniciar_verificacao(''conta'')');
   INSERT INTO storage.objects (bucket_id, name, created_at, updated_at)

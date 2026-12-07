@@ -4,6 +4,9 @@ BEGIN;
 -- (o ROLLBACK do fim devolve tudo).
 DELETE FROM public.sessoes_rodar;
 SELECT plan(13);
+-- A trava de D-080 tem teste próprio (identidade_verificacao); aqui ela fica desligada,
+-- qualquer que seja o parâmetro no banco local.
+UPDATE public.parametros SET valor = 0 WHERE chave = 'verificacao_obrigatoria';
 
 INSERT INTO auth.users (id, phone, aud, role) VALUES
   ('00000000-0000-0000-0000-0000000064a1', '584149964001', 'authenticated', 'authenticated'),

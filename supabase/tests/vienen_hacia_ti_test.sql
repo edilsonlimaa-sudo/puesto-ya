@@ -5,6 +5,9 @@ BEGIN;
 -- O banco local é compartilhado (simulador, trilhas): o teste começa sem sessões
 DELETE FROM public.sessoes_rodar;
 SELECT plan(21);
+-- A trava de D-080 tem teste próprio (identidade_verificacao); aqui ela fica desligada,
+-- qualquer que seja o parâmetro no banco local.
+UPDATE public.parametros SET valor = 0 WHERE chave = 'verificacao_obrigatoria';
 
 INSERT INTO auth.users (id, phone, aud, role) VALUES
   ('00000000-0000-0000-0083-0000000000a1', '584149983000', 'authenticated', 'authenticated'),

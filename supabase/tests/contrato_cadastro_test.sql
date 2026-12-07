@@ -16,7 +16,7 @@ BEGIN
   RETURN r;
 END $$;
 
-SELECT testes.usuario(pg_temp.u('a1'), 'passageiro'), testes.usuario(pg_temp.u('b1'), 'passageiro');
+SELECT testes.usuario(pg_temp.u('a1'), 'passageiro', p_verificacao => 'sem_enviar'), testes.usuario(pg_temp.u('b1'), 'passageiro');
 SELECT pg_temp.ch('a1', $$ SELECT public.salvar_identidade('Rosa', 'Mata', 'V30111222', '1990-01-01') $$);
 SELECT pg_temp.ch('a1', $$ SELECT public.iniciar_verificacao('conta') $$);
 INSERT INTO storage.objects (bucket_id, name)

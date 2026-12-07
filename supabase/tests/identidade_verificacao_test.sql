@@ -2,6 +2,8 @@
 -- painel (aprovar, rejeitar, 3ª rejeição bloqueia), apagar fotos, trava no apartar/rodar.
 BEGIN;
 SELECT plan(60);
+-- Começa com a trava desligada (como na nuvem até o PY-330); o teste a liga mais abaixo.
+UPDATE public.parametros SET valor = 0 WHERE chave = 'verificacao_obrigatoria';
 
 CREATE FUNCTION pg_temp.u(x text) RETURNS uuid LANGUAGE sql AS $$
   SELECT format('00000000-0000-0000-0313-0000000000%s', x)::uuid $$;
@@ -110,7 +112,7 @@ SELECT is(pg_temp.ident('a1', 'Otra', 'V99999999', '1990-01-01') ->> 'motivo', '
   'nome e cédula travados depois de enviar (D-082)');
 
 -- ── Trava (D-080) ──────────────────────────────────────────────────────────
-SELECT testes.usuario(pg_temp.u('c1'), 'chofer');
+SELECT testes.usuario(pg_temp.u('c1'), 'chofer', p_verificacao => 'sem_enviar');
 SELECT is(pg_temp.ch('a1', format('SELECT public.apartar(%L, %L, 1)', gen_random_uuid(), pg_temp.u('c1'))) ->> 'erro',
   'estado_mudou', 'parâmetro em 0 (APK antigo): passa direto');
 UPDATE public.parametros SET valor = 1 WHERE chave = 'verificacao_obrigatoria';

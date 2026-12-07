@@ -1,6 +1,9 @@
 -- PY-061 · sair_a_rodar: validações, criação, reabertura e estado_atual.sessao
 BEGIN;
 SELECT plan(17);
+-- A trava de D-080 tem teste próprio (identidade_verificacao); aqui ela fica desligada,
+-- qualquer que seja o parâmetro no banco local.
+UPDATE public.parametros SET valor = 0 WHERE chave = 'verificacao_obrigatoria';
 
 INSERT INTO auth.users (id, phone, aud, role) VALUES
   ('00000000-0000-0000-0000-0000000061a1', '584149961001', 'authenticated', 'authenticated'),

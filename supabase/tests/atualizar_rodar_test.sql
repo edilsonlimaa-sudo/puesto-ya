@@ -2,6 +2,9 @@
 -- cada operação; em_movimento ao editar o letreiro andando (arq §12.1)
 BEGIN;
 SELECT plan(24);
+-- A trava de D-080 tem teste próprio (identidade_verificacao); aqui ela fica desligada,
+-- qualquer que seja o parâmetro no banco local.
+UPDATE public.parametros SET valor = 0 WHERE chave = 'verificacao_obrigatoria';
 
 INSERT INTO auth.users (id, phone, aud, role) VALUES
   ('00000000-0000-0000-0000-0000000063c1', '584149963001', 'authenticated', 'authenticated');
