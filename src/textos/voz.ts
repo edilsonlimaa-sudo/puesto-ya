@@ -83,8 +83,16 @@ export function porExtenso(n: number): string {
   return resto ? `${parteMil} ${apocope(ate999(resto))}` : parteMil;
 }
 
-/** Distância falada, arredondada como na tela (50 m): "seiscientos metros", "mil cien metros". */
+/**
+ * Distância falada. Abaixo de 1 km, em metros como na tela (50 m): "seiscientos metros".
+ * De 1 km em diante, em quilômetros de meio em meio (D-075): "un kilómetro",
+ * "un kilómetro y medio", "tres kilómetros".
+ */
 export function distanciaFalada(m: number, passo = 50): string {
   const r = Math.max(passo, Math.round(m / passo) * passo);
-  return `${porExtenso(r)} metros`;
+  if (r < 1000) return `${porExtenso(r)} metros`;
+  const meios = Math.max(2, Math.round(m / 500));
+  const km = Math.floor(meios / 2);
+  const medio = meios % 2 === 1 ? " y medio" : "";
+  return `${porExtenso(km)} ${km === 1 ? "kilómetro" : "kilómetros"}${medio}`;
 }

@@ -47,6 +47,19 @@ function Puestos({ n, apagado }: { n: number; apagado?: boolean }) {
   );
 }
 
+/** "Viene hacia ti" em verde; "Va en otra dirección" / "Está parado" em cinza (D-075). */
+function Direcao({ direcao }: { direcao: CarroLista["direcao"] }) {
+  const vem = direcao === "vem";
+  return (
+    <View style={s.direcao} testID={`p3-direcao-${direcao}`}>
+      <View style={[s.direcaoPonto, vem && s.direcaoPontoVem]} />
+      <Text style={[s.direcaoTexto, vem && s.direcaoTextoVem]}>
+        {tx.direcao[direcao] ?? tx.direcao.outra}
+      </Text>
+    </View>
+  );
+}
+
 export function CartaoCarro({
   carro,
   motivo,
@@ -60,9 +73,11 @@ export function CartaoCarro({
   desligado?: boolean;
 }) {
   const saindo = motivo !== undefined;
+  // a menos de 150 m não dá para apartar: ela sai a sacar la mano (D-030, D-075)
+  const llegando = !saindo && carro.perto;
   return (
     <View
-      style={[s.cartao, saindo && s.cartaoSaindo]}
+      style={[s.cartao, saindo && s.cartaoSaindo, llegando && s.cartaoLlegando]}
       testID={`p3-carro-${carro.chofer_id}`}
     >
       <View style={[s.linha, saindo && s.apagado]}>
@@ -73,6 +88,11 @@ export function CartaoCarro({
         />
         <Text style={s.distancia}>{aDistancia(carro.distancia_m)}</Text>
       </View>
+      {!saindo && !llegando && (
+        <View style={s.linhaDirecao}>
+          <Direcao direcao={carro.direcao} />
+        </View>
+      )}
       <View style={[s.linha, s.linha2]}>
         <View style={[s.carro, saindo && s.apagado]}>
           <Text style={s.nome} numberOfLines={1}>
@@ -84,7 +104,7 @@ export function CartaoCarro({
           <View style={s.motivo}>
             <Text style={s.motivoTexto}>{motivo}</Text>
           </View>
-        ) : (
+        ) : llegando ? null : (
           <BotaoAcao
             testID={`p3-apartar-${carro.chofer_id}`}
             titulo={tx.apartar}
@@ -95,6 +115,11 @@ export function CartaoCarro({
           />
         )}
       </View>
+      {llegando && (
+        <Text style={s.llegando} testID={`p3-llegando-${carro.chofer_id}`}>
+          {tx.llegando}
+        </Text>
+      )}
     </View>
   );
 }
@@ -128,6 +153,25 @@ const s = StyleSheet.create({
     paddingRight: 12,
   },
   cartaoSaindo: { backgroundColor: cor.cinza100, borderColor: cor.cinza100 },
+  cartaoLlegando: { borderColor: cor.verde },
+  linhaDirecao: { marginTop: 6 },
+  direcao: { flexDirection: "row", alignItems: "center", gap: 6 },
+  direcaoPonto: {
+    width: 9,
+    height: 9,
+    borderRadius: 5,
+    backgroundColor: cor.cinza300,
+  },
+  direcaoPontoVem: { backgroundColor: cor.verde },
+  direcaoTexto: { fontSize: 15, fontWeight: "600", color: cor.cinza500 },
+  direcaoTextoVem: { color: cor.verde, fontWeight: "700" },
+  llegando: {
+    marginTop: 8,
+    fontSize: 16,
+    lineHeight: 21,
+    fontWeight: "700",
+    color: cor.verde,
+  },
   esqueleto: { borderColor: cor.cinza100 },
   barra: { backgroundColor: cor.cinza100, borderRadius: 8 },
   linha: {

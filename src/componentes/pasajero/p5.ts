@@ -11,8 +11,74 @@ import { pasajero } from "@/textos/es/pasajero";
 
 /** Até aqui é "longe" ("José está a 600 m"); de 150 a 400 m, "se acerca" (spec P5). */
 export const PERTO_M = 400;
+/** Acima disto, "José dijo que pasa por tu esquina…" (D-075). */
+export const LONGE_M = 1_000;
 /** "¡José dijo que sí!" aparece só logo depois do Sí. */
 export const DIJO_QUE_SI_MS = 60_000;
+
+// ── "José no se ha acercado" (D-048, D-075) ─────────────────────────────────
+// Os mesmos prazos dos parâmetros sem_aproximacao_min e sem_sinal_apartado_min:
+// a tela só oferece; quem confere é o acao_apartado (erro estado_mudou se não vale).
+export const SEM_APROXIMACAO_MS = 4 * 60_000;
+export const SEM_SINAL_APARTADO_MS = 2 * 60_000;
+/** Conta como "se aproximou" quando cai 50 m do último marco (o mesmo do ping). */
+export const QUEDA_M = 50;
+
+export interface MarcoQueda {
+  distancia: number;
+  /** quando caiu 50 m (relógio do servidor, ms); null = só a primeira distância vista */
+  em: number | null;
+}
+
+/**
+ * Marco local de aproximação: muda quando o carro chega 50 m mais perto. A primeira
+ * distância vista não conta como queda (reabrir a P5 não pode adiar o aviso).
+ */
+export function atualizarQueda(
+  marco: MarcoQueda | null,
+  distancia: number | null,
+  agora: number,
+): MarcoQueda | null {
+  if (distancia === null) return marco;
+  if (!marco) return { distancia, em: null };
+  if (distancia <= marco.distancia - QUEDA_M) return { distancia, em: agora };
+  return marco;
+}
+
+/**
+ * Mostra "José no se ha acercado"? Só em ativo/perto, quando o carro não chega 50 m
+ * mais perto há 4 min ou está sem sinal há 2 min. [Seguir esperando] recomeça a conta.
+ */
+export function semAproximacao(a: {
+  estado: ApartadoPassageiro["estado"];
+  aceitoEm: string;
+  /** do servidor (pode estar velho) */
+  ultimaQuedaEm: string | null;
+  /** o que a tela viu cair pelo canal */
+  quedaLocal: number | null;
+  ultimoPing: number | null;
+  /** quando ela tocou [Seguir esperando] */
+  seguirDesde: number | null;
+  agoraServidor: number;
+}): boolean {
+  if (a.estado !== "ativo" && a.estado !== "perto") return false;
+  const ms = (x: string | null) => (x ? Date.parse(x) : NaN);
+  const desde = (...xs: (number | null)[]) =>
+    Math.max(...xs.map((x) => (x !== null && Number.isFinite(x) ? x : 0)));
+  const queda = desde(
+    ms(a.ultimaQuedaEm ?? a.aceitoEm),
+    a.quedaLocal,
+    a.seguirDesde,
+  );
+  if (queda > 0 && a.agoraServidor - queda >= SEM_APROXIMACAO_MS) return true;
+  const sinal = desde(a.ultimoPing, a.seguirDesde);
+  return sinal > 0 && a.agoraServidor - sinal >= SEM_SINAL_APARTADO_MS;
+}
+
+/** Texto de apoio da espera: longe (> 1 km) diz que ele passa, não que "ya viene". */
+export function apoioEspera(distancia: number | null): "longe" | "perto" {
+  return distancia !== null && distancia > LONGE_M ? "longe" : "perto";
+}
 
 const POR_AVISO: Partial<Record<EnvelopeAviso["tipo"], ResultadoApartado>> = {
   B6: "nao_estava",
@@ -168,17 +234,19 @@ export function mostrarDijoQueSi(aceitoEm: string, agora = agoraMs()): boolean {
   return Number.isFinite(t) && agora - t < DIJO_QUE_SI_MS;
 }
 
-/** Zoom do mapa da P5 pela distância do carro. */
+/** Zoom do mapa da P5 pela distância do carro (até 5 km, D-075). */
 export function zoomApartado(distancia: number | null): number {
   if (distancia === null) return 15;
   if (distancia <= 300) return 16;
   if (distancia <= 650) return 15;
-  return 14;
+  if (distancia <= 1_300) return 14;
+  if (distancia <= 2_600) return 13;
+  return 12;
 }
 
 // ── apartado_cache (arq §9.6) ────────────────────────────────────────────────
-/** Um apartado vive no máximo ~13 min (10 + tolerância + 2, spec §4.2). */
-export const CACHE_VALIDO_MS = 20 * 60_000;
+/** Um apartado vive no máximo ~33 min (30 + tolerância + 2, D-075). */
+export const CACHE_VALIDO_MS = 40 * 60_000;
 
 export interface ApartadoCache {
   apartado: ApartadoPassageiro;

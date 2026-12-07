@@ -2,6 +2,8 @@ import type { ApartadoPassageiro, EnvelopeAviso } from "@/api/tipos";
 import { pasajero } from "@/textos/es/pasajero";
 
 import {
+  apoioEspera,
+  atualizarQueda,
   cacheUtil,
   CACHE_VALIDO_MS,
   contagem,
@@ -13,6 +15,9 @@ import {
   mostrarReportado,
   msAteFimTolerancia,
   resultadoDoAviso,
+  SEM_APROXIMACAO_MS,
+  SEM_SINAL_APARTADO_MS,
+  semAproximacao,
   textoFim,
   tipoFim,
   subiPrincipal,
@@ -153,6 +158,8 @@ describe("distância e barra", () => {
     expect(zoomApartado(200)).toBe(16);
     expect(zoomApartado(600)).toBe(15);
     expect(zoomApartado(900)).toBe(14);
+    expect(zoomApartado(2000)).toBe(13);
+    expect(zoomApartado(4500)).toBe(12);
   });
   it('"dijo que sí" só no primeiro minuto', () => {
     const t0 = Date.parse("2026-12-06T10:00:00Z");
@@ -305,5 +312,110 @@ describe("msAteFimTolerancia", () => {
     expect(msAteFimTolerancia(42)).toBe(43_000);
     expect(msAteFimTolerancia(1)).toBe(2_000);
     expect(msAteFimTolerancia(0)).toBe(5_000);
+  });
+});
+
+describe('"José no se ha acercado" (D-048, D-075)', () => {
+  const T = Date.parse("2026-12-06T12:00:00Z");
+  const base = {
+    estado: "ativo" as const,
+    aceitoEm: new Date(T).toISOString(),
+    ultimaQuedaEm: null,
+    quedaLocal: null,
+    ultimoPing: T + 3 * 60_000,
+    seguirDesde: null,
+  };
+  it("4 min sem chegar 50 m mais perto desde o Sí", () => {
+    expect(
+      semAproximacao({ ...base, agoraServidor: T + SEM_APROXIMACAO_MS - 1 }),
+    ).toBe(false);
+    expect(
+      semAproximacao({ ...base, agoraServidor: T + SEM_APROXIMACAO_MS }),
+    ).toBe(true);
+  });
+  it("a queda mais nova vale: a do servidor ou a que a tela viu", () => {
+    const agora = T + 5 * 60_000;
+    expect(
+      semAproximacao({
+        ...base,
+        ultimoPing: agora,
+        ultimaQuedaEm: new Date(T + 2 * 60_000).toISOString(),
+        agoraServidor: agora,
+      }),
+    ).toBe(false);
+    expect(
+      semAproximacao({
+        ...base,
+        ultimoPing: agora,
+        quedaLocal: T + 2 * 60_000,
+        agoraServidor: agora,
+      }),
+    ).toBe(false);
+  });
+  it("2 min sem sinal do chofer também", () => {
+    expect(
+      semAproximacao({
+        ...base,
+        ultimoPing: T,
+        quedaLocal: T + 60_000,
+        agoraServidor: T + SEM_SINAL_APARTADO_MS - 1,
+      }),
+    ).toBe(false);
+    expect(
+      semAproximacao({
+        ...base,
+        ultimoPing: T,
+        quedaLocal: T + 60_000,
+        agoraServidor: T + SEM_SINAL_APARTADO_MS,
+      }),
+    ).toBe(true);
+  });
+  it("[Seguir esperando] recomeça a conta; perto do fim (chegando, tolerância) nunca", () => {
+    const agora = T + 10 * 60_000;
+    expect(
+      semAproximacao({ ...base, ultimoPing: agora, agoraServidor: agora }),
+    ).toBe(true);
+    expect(
+      semAproximacao({
+        ...base,
+        ultimoPing: agora,
+        seguirDesde: agora - 60_000,
+        agoraServidor: agora,
+      }),
+    ).toBe(false);
+    for (const estado of [
+      "chegando",
+      "tolerancia",
+      "tolerancia_vencida",
+    ] as const)
+      expect(
+        semAproximacao({
+          ...base,
+          estado,
+          ultimoPing: agora,
+          agoraServidor: agora,
+        }),
+      ).toBe(false);
+  });
+  it("marco local: a primeira distância não é queda; 50 m mais perto é", () => {
+    const m0 = atualizarQueda(null, 3000, T);
+    expect(m0).toEqual({ distancia: 3000, em: null });
+    expect(atualizarQueda(m0, 2970, T + 1)).toBe(m0);
+    expect(atualizarQueda(m0, 3400, T + 1)).toBe(m0);
+    expect(atualizarQueda(m0, 2950, T + 2)).toEqual({
+      distancia: 2950,
+      em: T + 2,
+    });
+    expect(atualizarQueda(m0, null, T + 3)).toBe(m0);
+  });
+  it("textos: longe diz que ele passa, sem 'ya viene' (D-038)", () => {
+    expect(apoioEspera(3500)).toBe("longe");
+    expect(apoioEspera(900)).toBe("perto");
+    expect(apoioEspera(null)).toBe("perto");
+    expect(pasajero.p5.apoioLonge("José")).toMatch(
+      /^José dijo que pasa por tu esquina./,
+    );
+    expect(pasajero.p5.apoioLonge("José")).not.toMatch(/ya viene/i);
+    expect(pasajero.p5.semAproximacao("José")).toBe("José no se ha acercado.");
   });
 });

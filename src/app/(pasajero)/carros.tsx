@@ -1,6 +1,7 @@
-// P3 · Carros que vienen hacia ti (spec P3; telas p3-carros.png e p3-vacia.png;
-// D-036, D-050, D-053, D-055, D-058). A lista vem do `vienen_hacia_ti` a cada 10 s,
-// só com a tela na frente; quem saiu fica 5 s num cartão cinza com o motivo.
+// P3 · Carros para CENTRO (spec P3; telas p3-carros.png e p3-vacia.png;
+// D-036, D-050, D-053, D-055, D-058, D-075). A lista vem do `vienen_hacia_ti` a cada
+// 10 s, só com a tela na frente: todos os carros do letreiro dela a até 5 km, primeiro
+// os que vêm; quem saiu fica 5 s num cartão cinza com o motivo.
 import { useQuery } from "@tanstack/react-query";
 import {
   router,
@@ -9,7 +10,16 @@ import {
   type Href,
 } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  Animated,
+  Easing,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  Vibration,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { CHAVES, queryClient, useEstado } from "@/api/consultas";
@@ -29,14 +39,19 @@ import {
   aplicarResposta,
   ATUALIZA_MS,
   cartoes,
+  comecouAVir,
   CUANTOS,
   estadoLista,
   exibidos,
+  FAIXA_VINDO_MS,
   falhaApartar,
   idadeDados,
+  inicioDosOutros,
   LISTA_VAZIA,
   marcadoresLista,
+  nomeCarro,
   proximoVencimento,
+  revisadoHa,
   zoomLista,
   type Cuantos,
   type FalhaApartar,
@@ -47,7 +62,7 @@ import { lerUltimaEsquina } from "@/local/loDeSiempre";
 import { registrarEvento } from "@/servicos/eventos";
 import { Mapa } from "@/servicos/mapa";
 import { abrirAjustesApp, lerAvisos, pedirAvisos } from "@/servicos/permissoes";
-import { metros } from "@/textos/formato";
+import { aDistancia, metros } from "@/textos/formato";
 import { t } from "@/textos/es";
 
 const tx = t.pasajero.p3;
@@ -59,6 +74,47 @@ const FOLHA_MAX = 0.62;
 const TICK_MS = 5_000;
 
 type Falha = FalhaApartar | "semSinal";
+
+/** Pulso da lista vazia: a tela mostra que está procurando (D-075, "vazio vivo"). */
+function Pulso() {
+  const [v] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.timing(v, {
+        toValue: 1,
+        duration: 1600,
+        easing: Easing.out(Easing.quad),
+        useNativeDriver: true,
+      }),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [v]);
+  return (
+    <View style={s.pulso}>
+      <Animated.View
+        style={[
+          s.pulsoOnda,
+          {
+            opacity: v.interpolate({
+              inputRange: [0, 1],
+              outputRange: [0.5, 0],
+            }),
+            transform: [
+              {
+                scale: v.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [1, 2.6],
+                }),
+              },
+            ],
+          },
+        ]}
+      />
+      <View style={s.pulsoMiolo} />
+    </View>
+  );
+}
 
 function textoVolta(volta?: string, nome?: string): string | null {
   const quem = nome || t.pasajero.p4.oChofer;
@@ -97,6 +153,14 @@ export default function P3() {
   const [cuantos, setCuantos] = useState<Cuantos>(1);
   const listaRef = useRef<Lista>(LISTA_VAZIA);
   const aberturaRef = useRef(true);
+  // a primeira lista desta tela (ou deste ¿Cuántos?) não dá faixa de "viene hacia ti"
+  const jaViuRef = useRef(false);
+  const [vindo, setVindo] = useState<CarroLista | null>(null);
+  useEffect(() => {
+    if (!vindo) return;
+    const id = setTimeout(() => setVindo(null), FAIXA_VINDO_MS);
+    return () => clearTimeout(id);
+  }, [vindo]);
 
   const lista = useQuery({
     queryKey: ["pasajero", "vienen", busca?.id ?? null, cuantos],
@@ -122,7 +186,20 @@ export default function P3() {
       }
       aberturaRef.current = false;
       const nova = aplicarResposta(listaRef.current, r);
+      const comecou = comecouAVir(
+        jaViuRef.current ? listaRef.current : null,
+        nova,
+      );
+      jaViuRef.current = true;
       listaRef.current = nova;
+      if (comecou) {
+        setVindo(comecou);
+        try {
+          Vibration.vibrate(400); // sem push: só com a tela na frente
+        } catch {
+          // sem vibração no aparelho (ou na web): a faixa basta
+        }
+      }
       return nova;
     },
   });
@@ -169,6 +246,8 @@ export default function P3() {
     void registrarEvento("cuantos_alterado", { de: cuantos, para: n });
     // outro filtro: a lista recomeça (quem some por falta de puestos não é "saída")
     listaRef.current = LISTA_VAZIA;
+    jaViuRef.current = false;
+    setVindo(null);
     setFalha(null);
     setCuantos(n);
   }
@@ -224,6 +303,9 @@ export default function P3() {
   const ativos = visiveis.filter((c) => c.tipo === "carro").length;
   const situacao = estadoLista(dados);
   const idade = idadeDados(lista.dataUpdatedAt, agora);
+  const revisado = revisadoHa(lista.dataUpdatedAt, agora);
+  const outrosEm = inicioDosOutros(visiveis);
+  const ponta = busca?.ponta ?? "";
   const bloqueado = limiteAte !== null;
 
   // A esquina da busca vem do estado; o nome mostrado ("Cerca de …") é o que a P2
@@ -318,24 +400,44 @@ export default function P3() {
           bounces={false}
         >
           {faixaVolta && <Faixa texto={faixaVolta} estilo={s.faixa} />}
+          {vindo && (
+            <View style={s.vindo} testID="p3-vindo" accessibilityRole="alert">
+              <Text style={s.vindoTitulo}>{tx.vindo}</Text>
+              <Text style={s.vindoTexto}>
+                {tx.vindoCarro(nomeCarro(vindo), aDistancia(vindo.distancia_m))}
+              </Text>
+            </View>
+          )}
           {semSinal && (
             <Faixa texto={tx.semSinal} tipo="erro" estilo={s.faixa} />
           )}
 
           {situacao === "vazia" ? (
             <>
-              <Text style={s.vazia} testID="p3-vazia">
-                {tx.vazia}
-              </Text>
-              <Text style={s.vaziaApoio}>{tx.vaziaApoio}</Text>
-              <Text style={s.seActualiza}>{tx.seActualiza}</Text>
+              <View style={s.buscandoLinha}>
+                <Pulso />
+                <Text style={s.buscando} testID="p3-vazia">
+                  {tx.buscando(ponta)}
+                </Text>
+              </View>
+              <Text style={s.vaziaApoio}>{tx.vazia}</Text>
+              {revisado !== null && (
+                <Text style={s.seActualiza} testID="p3-revisado">
+                  {tx.revisado(revisado)}
+                </Text>
+              )}
+              <Text style={s.vaziaRodape}>{tx.vaziaApoio}</Text>
             </>
           ) : (
             <>
               <Text style={s.titulo} testID="p3-titulo">
-                {situacao === "carregando" ? " " : tx.titulo(ativos)}
+                {situacao === "carregando" ? " " : tx.titulo(ponta)}
               </Text>
-              <Text style={s.apoio}>{tx.apoio}</Text>
+              <Text style={s.apoio}>
+                {situacao === "carregando"
+                  ? tx.apoio
+                  : `${tx.rodando(ativos)} ${tx.apoio}`}
+              </Text>
             </>
           )}
 
@@ -400,22 +502,27 @@ export default function P3() {
                 <CartaoEsqueleto />
               </>
             )}
-            {visiveis.map((c) =>
-              c.tipo === "carro" ? (
-                <CartaoCarro
-                  key={c.carro.chofer_id}
-                  carro={c.carro}
-                  desligado={bloqueado}
-                  onApartar={() => tocarApartar(c.carro)}
-                />
-              ) : (
-                <CartaoCarro
-                  key={c.carro.chofer_id}
-                  carro={c.carro}
-                  motivo={tx.motivo[c.motivo]}
-                />
-              ),
-            )}
+            {visiveis.map((c, i) => (
+              <View key={c.carro.chofer_id} style={s.cartoes}>
+                {i === outrosEm && (
+                  <Text style={s.outros} testID="p3-outros">
+                    {tx.outros}
+                  </Text>
+                )}
+                {c.tipo === "carro" ? (
+                  <CartaoCarro
+                    carro={c.carro}
+                    desligado={bloqueado}
+                    onApartar={() => tocarApartar(c.carro)}
+                  />
+                ) : (
+                  <CartaoCarro
+                    carro={c.carro}
+                    motivo={tx.motivo[c.motivo] ?? ""}
+                  />
+                )}
+              </View>
+            ))}
           </View>
 
           {idade !== null && (
@@ -532,15 +639,51 @@ const s = StyleSheet.create({
   faixa: { marginBottom: espaco.s3 },
   titulo: { ...texto.h2, color: cor.preto },
   apoio: { ...texto.pequeno, color: cor.cinza500, marginTop: 4 },
-  vazia: {
-    fontSize: 26,
-    lineHeight: 30,
+  buscandoLinha: { flexDirection: "row", alignItems: "center", gap: 14 },
+  buscando: {
+    flex: 1,
+    fontSize: 24,
+    lineHeight: 28,
     fontWeight: "700",
-    letterSpacing: -0.65,
+    letterSpacing: -0.6,
     color: cor.preto,
+  },
+  pulso: {
+    width: 22,
+    height: 22,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  pulsoOnda: {
+    position: "absolute",
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: cor.azul,
+  },
+  pulsoMiolo: {
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    backgroundColor: cor.azul,
   },
   vaziaApoio: { ...texto.lead, color: cor.preto, marginTop: espaco.s3 },
   seActualiza: { ...texto.pequeno, color: cor.cinza500, marginTop: espaco.s2 },
+  vaziaRodape: { ...texto.corpo, color: cor.cinza500, marginTop: espaco.s3 },
+  vindo: {
+    backgroundColor: "#E3F3EA",
+    borderRadius: 16,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    marginBottom: espaco.s3,
+  },
+  vindoTitulo: { fontSize: 17, fontWeight: "800", color: cor.verde },
+  vindoTexto: { ...texto.corpo, color: cor.preto, marginTop: 2 },
+  outros: {
+    ...texto.pequeno,
+    color: cor.cinza500,
+    marginTop: espaco.s2,
+  },
   cuantos: {
     flexDirection: "row",
     alignItems: "center",

@@ -53,19 +53,39 @@ export const pasajero = {
       "Ya buscaste varias veces seguidas. Espera un momento y vuelve a intentar.",
   },
 
-  // P3 · Carros que vienen hacia ti (spec P3; D-036, D-050, D-053, D-055, D-058)
+  // P3 · Carros para CENTRO (spec P3; D-036, D-050, D-053, D-055, D-058, D-075)
   p3: {
     cambiar: "Cambiar",
-    titulo: (n: number) =>
-      n === 1 ? "1 carro viene hacia ti" : `${n} carros vienen hacia ti`,
+    titulo: (ponta: string) => `Carros para ${ponta.toUpperCase()}`,
+    rodando: (n: number) =>
+      n === 1 ? "1 rodando cerca de ti." : `${n} rodando cerca de ti.`,
     apoio: "El chofer te confirma si pasa por tu esquina.",
+    /** Rótulo de direção do cartão (D-075) */
+    direcao: {
+      vem: "Viene hacia ti",
+      outra: "Va en otra dirección",
+      parado: "Está parado",
+    },
+    /** Cartão a menos de 150 m: sem [Apartar] (D-075) */
+    llegando: "Está llegando. Si lo ves, sácale la mano.",
+    outros: "Por ahora van en otra dirección",
+    /** Faixa quando um carro passa a vir (sem push) */
+    vindo: "¡Un carro viene hacia ti!",
+    vindoCarro: (carro: string, distancia: string) => `${carro}, ${distancia}`,
     cuantos: "¿Cuántos?",
     puestos: (n: number) => (n === 1 ? "1 puesto" : `${n} puestos`),
     apartar: "Apartar",
-    vazia: "Ahora no viene ningún carro de Puesto Ya hacia tu esquina.",
-    vaziaApoio:
-      "Todavía somos pocos: si ves un por puesto, móntate como siempre.",
-    seActualiza: "La lista se actualiza sola.",
+    // Lista vazia viva (D-075): pulso + revisado há N s
+    buscando: (ponta: string) => `Buscando carros para ${ponta}…`,
+    vazia:
+      "Nadie con ese letrero está rodando cerca ahora. Apenas salga uno, aparece aquí.",
+    vaziaApoio: "Si ves un por puesto, móntate como siempre.",
+    revisado: (s: number) =>
+      s < 5
+        ? "Revisado ahora mismo"
+        : s < 60
+          ? `Revisado hace ${s} s`
+          : `Revisado hace ${Math.floor(s / 60)} min`,
     cambiarDestino: "Cambiar destino",
     /** "Actualizado hace 40 s" (dados com mais de 20 s) */
     actualizado: (s: number) =>
@@ -74,21 +94,19 @@ export const pasajero = {
         : `Actualizado hace ${Math.floor(s / 60)} min`,
     semSinal: "Sin señal. La lista puede estar vieja.",
     indisponivel: "Ese carro ya no está disponible. Mira los otros.",
-    muitoPerto: "Este carro ya está llegando.",
+    muitoPerto: "Este carro ya está llegando. Si lo ves, sácale la mano.",
     semAvisos: "Sin avisos no sabrás cuándo llega el carro.",
     activarAvisos: "Activar avisos",
     apartarIgual: "Apartar igual",
     limite:
       "Hiciste varios pedidos seguidos. Espera un rato para apartar otra vez.",
-    /** Os 7 motivos do cartão cinza (D-036, D-055). Outro motivo: o cartão só some. */
+    /** Os 5 motivos do cartão cinza (D-055, D-075). Outro motivo: o cartão só some. */
     motivo: {
       trocou_sentido: "Cambió de sentido",
       sem_sinal: "Perdimos su señal",
       lotou: "Se llenó",
-      ja_passou: "Ya pasó tu esquina",
       outro_pedido: "Está atendiendo otro pedido",
       deixou_de_rodar: "Dejó de rodar",
-      chegando: "Ya está llegando",
     },
   },
 
@@ -117,7 +135,7 @@ export const pasajero = {
     oChofer: "El chofer",
   },
 
-  // P5 · Tu puesto está apartado (spec P5; D-021, D-022, D-024, D-027, D-048, D-049)
+  // P5 · Tu puesto está apartado (spec P5; D-021, D-022, D-024, D-027, D-048, D-049, D-075)
   p5: {
     dijoQueSi: (nome: string) =>
       `¡${nome} dijo que sí! Tu puesto está apartado.`,
@@ -125,6 +143,13 @@ export const pasajero = {
     perto: (nome: string, d: string) => `${nome} se acerca · ${d}`,
     apoioEspera:
       "Espéralo en la esquina, mirando la calle. El aviso puede llegar tarde.",
+    /** Carro a mais de 1 km (D-075): não é táxi, não diz "ya viene" (D-038) */
+    apoioLonge: (nome: string) =>
+      `${nome} dijo que pasa por tu esquina. Espera en un lugar seguro y sal a la esquina cuando se acerque.`,
+    // "José no se ha acercado" (D-048, D-075): sem falta, ela decide
+    semAproximacao: (nome: string) => `${nome} no se ha acercado.`,
+    semAproximacaoApoio: "Puedes buscar otro carro. No cuenta como falta.",
+    seguirEsperando: "Seguir esperando",
     llegando: (nome: string) =>
       `${nome} está llegando. Párate en la esquina: tienes 1 minuto.`,
     acabou: "Se acabó tu minuto. Si ves el carro, sácale la mano.",

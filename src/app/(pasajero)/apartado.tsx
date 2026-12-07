@@ -1,5 +1,5 @@
 // P5 · Tu puesto está apartado (spec P5; telas p5-apartado.png e p5-buen-viaje.png;
-// D-021, D-022, D-024, D-048, D-049). A distância chega pelo canal a cada ping do
+// D-021, D-022, D-024, D-048, D-049, D-075). A distância chega pelo canal a cada ping do
 // chofer (usePosicoes); a tela segura o fim do apartado (regra da base, 309298d).
 import { router, useLocalSearchParams, type Href } from "expo-router";
 import { useEffect, useRef, useState } from "react";
@@ -27,7 +27,10 @@ import {
 } from "@/componentes/pasajero/apartadoCache";
 import {
   type ApartadoCache,
+  type MarcoQueda,
   agoraMs,
+  apoioEspera,
+  atualizarQueda,
   cacheUtil,
   contagem,
   distanciaAtual,
@@ -37,6 +40,7 @@ import {
   mostrarDijoQueSi,
   mostrarReportado,
   msAteFimTolerancia,
+  semAproximacao,
   subiPrincipal,
   textoFim,
   tipoFim,
@@ -230,6 +234,15 @@ export default function P5() {
   }, [doServidor, esquina, posicao]);
 
   const [maior, setMaior] = useState(0);
+  // "José no se ha acercado" (D-075): marco local de aproximação e [Seguir esperando]
+  const [marco, setMarco] = useState<{ id: string; m: MarcoQueda | null }>({
+    id: "",
+    m: null,
+  });
+  const [seguirDesde, setSeguirDesde] = useState<{
+    id: string;
+    em: number;
+  } | null>(null);
 
   const [cancelar, setCancelar] = useState(false);
   const [erro, setErro] = useState(false);
@@ -271,6 +284,35 @@ export default function P5() {
   const nome = ap.carro.nome_chofer || tx.oChofer;
   const carroNome = nomeCarro(ap);
   const placaTexto = ap.carro.placa ? placa(ap.carro.placa) : "";
+
+  // [Buscar otro carro] do "no se ha acercado": o servidor confere os 4 min (D-075)
+  async function semAproximacaoBuscar(agoraSrv: number) {
+    setErro(false);
+    const { rpc } = await import("@/api/rpc");
+    let r;
+    try {
+      r = await rpc.acaoApartado(ap.id, {
+        acao: "cancelar",
+        motivo: "sem_aproximacao",
+      });
+    } catch {
+      setErro(true);
+      return;
+    }
+    if (r.ok) {
+      // Segura o fim aqui (sem ele, o estado novo, sem apartado, faz a P5 ir à P1) e só
+      // navega com o estado novo: com o velho, a guarda devolve a P5 (o apartado aberto).
+      setFimLocal(r.apartado as ApartadoPassageiro);
+      await queryClient.invalidateQueries({ queryKey: CHAVES.estado });
+      router.replace("/carros" as Href); // a busca continua aberta: volta à lista
+    } else if (r.erro === "estado_mudou") {
+      void queryClient.invalidateQueries({ queryKey: CHAVES.estado });
+      // ele se aproximou (ou o apartado mudou): a conta recomeça
+      setSeguirDesde({ id: ap.id, em: agoraSrv });
+    } else {
+      setErro(true);
+    }
+  }
 
   async function acao(
     a: { acao: "ja_subi" } | { acao: "cancelar"; motivo: MotivoCancelar },
@@ -387,12 +429,29 @@ export default function P5() {
   const distancia = distanciaAtual(ap, posicao);
   if (distancia !== null && distancia > maior) setMaior(distancia);
   const d = distancia !== null ? metros(distancia) : null;
+  const agoraSrv = agoraServidor(diferenca, agora);
+  const ultimoPing = ultimoPingMs(ap, posicao);
   const ea = estadoAtivo({
     estado: ap.estado,
     distancia,
-    ultimoPing: ultimoPingMs(ap, posicao),
-    agoraServidor: agoraServidor(diferenca, agora),
+    ultimoPing,
+    agoraServidor: agoraSrv,
   });
+  const marcoAqui = marco.id === ap.id ? marco.m : null;
+  const novoMarco = atualizarQueda(marcoAqui, distancia, agoraSrv);
+  if (marco.id !== ap.id || novoMarco !== marcoAqui)
+    setMarco({ id: ap.id, m: novoMarco });
+  const naoSeAcercou =
+    !offline &&
+    semAproximacao({
+      estado: ap.estado,
+      aceitoEm: ap.aceito_em,
+      ultimaQuedaEm: ap.ultima_queda_em,
+      quedaLocal: novoMarco?.em ?? null,
+      ultimoPing,
+      seguirDesde: seguirDesde?.id === ap.id ? seguirDesde.em : null,
+      agoraServidor: agoraSrv,
+    });
   if (rapido !== (ea === "llegando")) setRapido(ea === "llegando");
   const titulo = (() => {
     switch (ea) {
@@ -509,7 +568,11 @@ export default function P5() {
             )}
           </View>
           {(ea === "longe" || ea === "perto") && (
-            <Text style={s.apoio}>{tx.apoioEspera}</Text>
+            <Text style={s.apoio} testID="p5-apoio">
+              {apoioEspera(distancia) === "longe"
+                ? tx.apoioLonge(nome)
+                : tx.apoioEspera}
+            </Text>
           )}
           <View style={s.barra}>
             <View style={s.trilho} />
@@ -540,6 +603,27 @@ export default function P5() {
         </View>
 
         <View style={[s.painel, { paddingBottom: insets.bottom + 18 }]}>
+          {naoSeAcercou && (
+            <View style={s.naoSeAcercou} testID="p5-no-se-ha-acercado">
+              <Text style={s.naoSeAcercouTitulo}>
+                {tx.semAproximacao(nome)}
+              </Text>
+              <Text style={s.naoSeAcercouApoio}>{tx.semAproximacaoApoio}</Text>
+              <BotaoAcao
+                testID="p5-sem-aproximacao-buscar"
+                titulo={tx.buscarOtro}
+                onPress={() => semAproximacaoBuscar(agoraSrv)}
+                estilo={s.naoSeAcercouBotao}
+              />
+              <BotaoAcao
+                testID="p5-seguir-esperando"
+                titulo={tx.seguirEsperando}
+                variante="texto"
+                local
+                onPress={() => setSeguirDesde({ id: ap.id, em: agoraSrv })}
+              />
+            </View>
+          )}
           <View style={s.carroLinha}>
             <View style={s.carroTextos}>
               <Text style={s.carroNome}>{carroNome}</Text>
@@ -619,6 +703,22 @@ export default function P5() {
 
 const s = StyleSheet.create({
   tela: { flex: 1, backgroundColor: "#ECEDEC" },
+  naoSeAcercou: {
+    backgroundColor: cor.faixaAviso,
+    borderRadius: 18,
+    paddingTop: 14,
+    paddingHorizontal: 16,
+    paddingBottom: 4,
+    marginBottom: 14,
+  },
+  naoSeAcercouTitulo: { fontSize: 20, fontWeight: "800", color: cor.preto },
+  naoSeAcercouApoio: {
+    fontSize: 16,
+    lineHeight: 22,
+    color: cor.preto,
+    marginTop: 4,
+  },
+  naoSeAcercouBotao: { marginTop: 12 },
   telaBranca: {
     flex: 1,
     backgroundColor: cor.branco,

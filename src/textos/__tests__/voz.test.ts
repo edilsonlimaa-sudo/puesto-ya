@@ -6,10 +6,19 @@ describe("voz: números por extenso (PY-113)", () => {
     expect(distanciaFalada(300)).toBe("trescientos metros");
     expect(distanciaFalada(150)).toBe("ciento cincuenta metros");
     expect(distanciaFalada(100)).toBe("cien metros");
-    expect(distanciaFalada(1000)).toBe("mil metros");
-    expect(distanciaFalada(1349)).toBe("mil trescientos cincuenta metros");
-    expect(distanciaFalada(2500)).toBe("dos mil quinientos metros");
+    expect(distanciaFalada(950)).toBe("novecientos cincuenta metros");
     expect(distanciaFalada(10)).toBe("cincuenta metros");
+  });
+
+  it("de 1 km em diante, em quilômetros de meio em meio (D-075)", () => {
+    expect(distanciaFalada(980)).toBe("un kilómetro");
+    expect(distanciaFalada(1000)).toBe("un kilómetro");
+    expect(distanciaFalada(1200)).toBe("un kilómetro");
+    expect(distanciaFalada(1349)).toBe("un kilómetro y medio");
+    expect(distanciaFalada(1500)).toBe("un kilómetro y medio");
+    expect(distanciaFalada(2500)).toBe("dos kilómetros y medio");
+    expect(distanciaFalada(3000)).toBe("tres kilómetros");
+    expect(distanciaFalada(4800)).toBe("cinco kilómetros");
   });
 
   it("casos difíceis do espanhol", () => {

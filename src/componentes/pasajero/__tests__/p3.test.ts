@@ -5,18 +5,27 @@ import {
   aplicarResposta,
   CARTAO_CINZA_MS,
   cartoes,
+  comecouAVir,
   estadoLista,
   exibidos,
   falhaApartar,
   idadeDados,
+  inicioDosOutros,
   LISTA_VAZIA,
   marcadoresLista,
   nomeCarro,
   proximoVencimento,
+  revisadoHa,
   zoomLista,
 } from "../p3";
 
-const carro = (id: string, distancia_m: number, livres = 2): CarroLista => ({
+const carro = (
+  id: string,
+  distancia_m: number,
+  livres = 2,
+  direcao: CarroLista["direcao"] = "vem",
+  perto = false,
+): CarroLista => ({
   chofer_id: id,
   sessao_id: `s-${id}`,
   nome: "José",
@@ -28,6 +37,8 @@ const carro = (id: string, distancia_m: number, livres = 2): CarroLista => ({
   distancia_m,
   lat: 9.74,
   lng: -63.2,
+  direcao,
+  perto,
 });
 
 const T0 = 1_000_000;
@@ -70,15 +81,13 @@ describe("aplicarResposta", () => {
     expect(cartoes(depois, T0 + 10_000 + CARTAO_CINZA_MS)).toHaveLength(1);
   });
 
-  it("os 7 motivos ganham cartão; outro código só some (D-055)", () => {
+  it("os 5 motivos ganham cartão; outro código só some (D-055, D-075)", () => {
     const motivos = [
       "trocou_sentido",
       "sem_sinal",
       "lotou",
-      "ja_passou",
       "outro_pedido",
       "deixou_de_rodar",
-      "chegando",
     ] as const;
     for (const motivo of motivos) {
       expect(pasajero.p3.motivo[motivo]).toBeTruthy();
@@ -95,6 +104,15 @@ describe("aplicarResposta", () => {
       T0,
     );
     expect(suspenso).toEqual({ carros: [], saindo: [] });
+    // ja_passou e chegando saíram com a D-075: um servidor velho que mande, o cartão só some
+    for (const velho of ["ja_passou", "chegando"])
+      expect(
+        aplicarResposta(
+          { carros: [carro("x", 500)], saindo: [] },
+          { carros: [], saidas: [{ chofer_id: "x", motivo: velho as any }] },
+          T0,
+        ).saindo,
+      ).toEqual([]);
   });
 
   it("carro que some sem motivo não vira cinza", () => {
@@ -143,16 +161,90 @@ describe("aplicarResposta", () => {
     expect(repetida.saindo[0].motivo).toBe("sem_sinal");
   });
 
-  it("corta em 5 carros", () => {
+  it("corta em 8 carros (D-075)", () => {
     const l = aplicarResposta(
       LISTA_VAZIA,
       {
-        carros: [1, 2, 3, 4, 5, 6].map((i) => carro(`c${i}`, i * 100)),
+        carros: [1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => carro(`c${i}`, i * 100)),
         saidas: [],
       },
       T0,
     );
-    expect(l.carros).toHaveLength(5);
+    expect(l.carros).toHaveLength(8);
+  });
+});
+
+describe("ordem e grupos (D-075)", () => {
+  const l = {
+    carros: [
+      carro("longeVem", 3500),
+      carro("outra", 800, 2, "outra"),
+      carro("parado", 400, 2, "parado"),
+      carro("pertoVem", 1500),
+      carro("chegando", 100, 2, "outra", true),
+    ],
+    saindo: [
+      {
+        carro: carro("cinza", 900, 2, "outra"),
+        motivo: "lotou" as const,
+        ate: T0 + 5_000,
+      },
+    ],
+  };
+  it("chegando, depois os que vêm, depois os outros, cada grupo por distância", () => {
+    expect(cartoes(l, T0).map((c) => c.carro.chofer_id)).toEqual([
+      "chegando",
+      "pertoVem",
+      "longeVem",
+      "parado",
+      "outra",
+      "cinza",
+    ]);
+  });
+  it('"Por ahora van en otra dirección" antes do primeiro outro, se veio alguém antes', () => {
+    expect(inicioDosOutros(cartoes(l, T0))).toBe(3);
+    const soOutros = {
+      carros: [carro("a", 500, 2, "outra"), carro("b", 900, 2, "parado")],
+      saindo: [],
+    };
+    expect(inicioDosOutros(cartoes(soOutros, T0))).toBe(-1);
+    expect(
+      inicioDosOutros(cartoes({ carros: [carro("a", 500)], saindo: [] }, T0)),
+    ).toBe(-1);
+  });
+});
+
+describe("comecouAVir", () => {
+  const antes = {
+    carros: [carro("a", 2000, 2, "outra"), carro("b", 900)],
+    saindo: [],
+  };
+  it("na primeira lista da tela, nenhum", () => {
+    expect(comecouAVir(null, antes)).toBeNull();
+  });
+  it("o carro que passou a vir (ou chegou já vindo), o mais perto", () => {
+    const nova = {
+      carros: [carro("a", 1500), carro("b", 800), carro("c", 1200)],
+      saindo: [],
+    };
+    expect(comecouAVir(antes, nova)?.chofer_id).toBe("c");
+    expect(
+      comecouAVir(antes, {
+        carros: [carro("a", 1500), carro("b", 800)],
+        saindo: [],
+      })?.chofer_id,
+    ).toBe("a");
+  });
+  it("quem já vinha, quem está chegando ou vai para outro lado não dá faixa", () => {
+    const nova = {
+      carros: [
+        carro("a", 120, 2, "vem", true),
+        carro("b", 800),
+        carro("d", 700, 2, "parado"),
+      ],
+      saindo: [],
+    };
+    expect(comecouAVir(antes, nova)).toBeNull();
   });
 });
 
@@ -185,6 +277,17 @@ describe("idadeDados", () => {
   });
 });
 
+describe("revisadoHa", () => {
+  it("de 5 em 5 s; null antes da primeira consulta", () => {
+    expect(revisadoHa(0, T0)).toBeNull();
+    expect(revisadoHa(T0, T0 + 3_000)).toBe(0);
+    expect(revisadoHa(T0, T0 + 12_000)).toBe(10);
+    expect(pasajero.p3.revisado(0)).toBe("Revisado ahora mismo");
+    expect(pasajero.p3.revisado(10)).toBe("Revisado hace 10 s");
+    expect(pasajero.p3.revisado(130)).toBe("Revisado hace 2 min");
+  });
+});
+
 describe("estadoLista", () => {
   it("carregando sem dados; vazia; com carros", () => {
     expect(estadoLista(null)).toBe("carregando");
@@ -204,8 +307,11 @@ describe("estadoLista", () => {
 
 describe("textos", () => {
   it("singular e plural", () => {
-    expect(pasajero.p3.titulo(1)).toBe("1 carro viene hacia ti");
-    expect(pasajero.p3.titulo(3)).toBe("3 carros vienen hacia ti");
+    expect(pasajero.p3.titulo("Centro")).toBe("Carros para CENTRO");
+    expect(pasajero.p3.rodando(1)).toBe("1 rodando cerca de ti.");
+    expect(pasajero.p3.rodando(4)).toBe("4 rodando cerca de ti.");
+    expect(pasajero.p3.direcao.vem).toBe("Viene hacia ti");
+    expect(pasajero.p3.direcao.outra).toBe("Va en otra dirección");
     expect(pasajero.p3.puestos(1)).toBe("1 puesto");
     expect(pasajero.p3.puestos(2)).toBe("2 puestos");
     expect(nomeCarro({ modelo: "Corsa", cor: "gris" })).toBe("Corsa gris");
@@ -264,11 +370,38 @@ describe("mapa da P3", () => {
     ]);
     expect(marcadoresLista(null, [], "Tú", String)).toEqual([]);
   });
-  it("zoom 14 quando algum carro passa de 650 m", () => {
+  it("zoom pelo carro mais longe dos 3 do mapa (até 5 km)", () => {
     expect(zoomLista(cartoes(l, T0))).toBe(14);
-    expect(
-      zoomLista(cartoes({ carros: [carro("a", 600)], saindo: [] }, T0)),
-    ).toBe(15);
+    const z = (...ds: number[]) =>
+      zoomLista(
+        cartoes(
+          { carros: ds.map((d, i) => carro(`c${i}`, d)), saindo: [] },
+          T0,
+        ),
+      );
+    expect(z(600)).toBe(15);
+    expect(z(2000)).toBe(13);
+    expect(z(4500)).toBe(12);
+    // o 4º não entra no mapa nem no zoom
+    expect(z(300, 400, 500, 4500)).toBe(15);
     expect(zoomLista([])).toBe(15);
+  });
+  it("só os 3 primeiros cartões vão para o mapa, mais o Tú", () => {
+    const quatro = {
+      carros: [
+        carro("a", 300),
+        carro("b", 400),
+        carro("c", 500),
+        carro("d", 600),
+      ],
+      saindo: [],
+    };
+    const ms = marcadoresLista(
+      { lat: 1, lng: 1 },
+      cartoes(quatro, T0),
+      "Tú",
+      String,
+    );
+    expect(ms.map((m) => m.id)).toEqual(["a", "b", "c", "tu"]);
   });
 });

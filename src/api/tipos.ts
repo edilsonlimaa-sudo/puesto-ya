@@ -284,7 +284,10 @@ export interface PontaRodando {
   carros: number;
 }
 
-/** Cartão da P3 (colunas de interno.candidatos, arq §4.6; forma final no PY-085). Sem estrelas (v1.1). */
+/** Rótulo de direção do cartão da P3 (D-075): o servidor só troca depois de ~30 s. */
+export type DirecaoCarro = "vem" | "outra" | "parado";
+
+/** Cartão da P3 (colunas de interno.candidatos, arq §4.6; D-075). Sem estrelas (v1.1). */
 export interface CarroLista {
   chofer_id: string;
   sessao_id: string;
@@ -296,21 +299,22 @@ export interface CarroLista {
   /** para onde vai */
   ponta_destino: string;
   livres: number;
-  /** já arredondada a `arredondar_m` */
+  /** já arredondada no servidor: 100 m abaixo de 1 km, 0,5 km acima (D-075) */
   distancia_m: number;
+  /** grade de ~250 m feita no servidor (D-074), nunca a posição exata */
   lat: number;
   lng: number;
+  direcao: DirecaoCarro;
+  /** a menos de 150 m: aparece sem [Apartar] ("Está llegando", D-075) */
+  perto: boolean;
 }
 
-/** Por que um carro exibido saiu da lista (arq §4.6). Sem motivo, ele some sem cartão cinza (D-055). */
+/**
+ * Por que um carro exibido saiu da lista (arq §4.6). Sem motivo, ele some sem cartão
+ * cinza (D-055). `chegando` e `ja_passou` saíram com a D-075 (o carro fica na lista).
+ */
 export type MotivoSaida =
-  | "deixou_de_rodar"
-  | "sem_sinal"
-  | "outro_pedido"
-  | "lotou"
-  | "trocou_sentido"
-  | "chegando"
-  | "ja_passou";
+  "deixou_de_rodar" | "sem_sinal" | "outro_pedido" | "lotou" | "trocou_sentido";
 
 export interface ListaVienen {
   carros: CarroLista[];
@@ -321,7 +325,8 @@ export type AcaoApartado =
   | { acao: "ja_subi" }
   | {
       acao: "cancelar";
-      motivo: "nao_preciso" | "nao_chegou"; // sem_aproximacao é v1.1 (D-060)
+      /** sem_aproximacao: "José no se ha acercado" (D-075); o servidor confere o prazo */
+      motivo: "nao_preciso" | "nao_chegou" | "sem_aproximacao";
     }
   | { acao: "subiu" }
   | { acao: "nao_estava" }

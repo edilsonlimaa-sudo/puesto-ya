@@ -1,4 +1,4 @@
-// Lógica pura da P3 · Carros que vienen hacia ti (spec P3; D-036, D-055, D-058).
+// Lógica pura da P3 · Carros para CENTRO (spec P3; D-036, D-055, D-058, D-075).
 // A tela só junta isto com a consulta de 10 s; aqui fica o que dá para testar no Jest.
 import type {
   CarroLista,
@@ -13,20 +13,22 @@ export const ATUALIZA_MS = 10_000;
 export const CARTAO_CINZA_MS = 5_000;
 /** Depois disto, "Actualizado hace 40 s" (spec P3, "Dados velhos"). */
 export const DADOS_VELHOS_MS = 20_000;
-/** Até 5 cartões (D-036). O servidor já corta; aqui é só a garantia. */
-export const MAX_CARROS = 5;
+/** Até 8 cartões (D-075). O servidor já corta; aqui é só a garantia. */
+export const MAX_CARROS = 8;
+/** O mapa mostra "Tú" e só os 3 primeiros cartões (D-075, Rodada 9). */
+export const MAX_NO_MAPA = 3;
+/** A faixa "¡Un carro viene hacia ti!" fica isto na tela. */
+export const FAIXA_VINDO_MS = 8_000;
 export const CUANTOS = [1, 2, 3] as const;
 export type Cuantos = (typeof CUANTOS)[number];
 
-/** Os 7 motivos que ganham cartão cinza (D-055). Outro código: o cartão só some. */
+/** Os 5 motivos que ganham cartão cinza (D-055, D-075). Outro código: o cartão só some. */
 const MOTIVOS: readonly MotivoSaida[] = [
   "trocou_sentido",
   "sem_sinal",
   "lotou",
-  "ja_passou",
   "outro_pedido",
   "deixou_de_rodar",
-  "chegando",
 ];
 
 export interface CarroSaindo {
@@ -47,8 +49,8 @@ export const agoraMs = (): number => Date.now();
 
 /**
  * Junta a resposta do `vienen_hacia_ti` com o que estava na tela.
- * - `carros` passa a ser o que o servidor mandou (já em ordem de distância).
- * - Cada saída com um dos 7 motivos vira cartão cinza com os últimos dados do carro.
+ * - `carros` passa a ser o que o servidor mandou (primeiro os que vêm, D-075).
+ * - Cada saída com um dos 5 motivos vira cartão cinza com os últimos dados do carro.
  * - Carro que volta à lista deixa de ser cinza; cinza vencido some.
  */
 export function aplicarResposta(
@@ -79,11 +81,35 @@ export function exibidos(l: Lista): string[] {
   return l.carros.map((c) => c.chofer_id);
 }
 
+/**
+ * O carro que passou a vir na direção dela desde a consulta anterior (o mais perto),
+ * para a faixa "¡Un carro viene hacia ti!". Na primeira lista da tela, nenhum: o que
+ * já vinha aparece no cartão. Quem está a < 150 m tem o próprio cartão ("Está llegando").
+ */
+export function comecouAVir(
+  anterior: Lista | null,
+  nova: Lista,
+): CarroLista | null {
+  if (!anterior) return null;
+  const antes = new Map(anterior.carros.map((c) => [c.chofer_id, c.direcao]));
+  const vindo = nova.carros
+    .filter((c) => c.direcao === "vem" && !c.perto)
+    .filter((c) => antes.get(c.chofer_id) !== "vem")
+    .sort((a, b) => a.distancia_m - b.distancia_m);
+  return vindo[0] ?? null;
+}
+
 export type Cartao =
   | { tipo: "carro"; carro: CarroLista }
   | { tipo: "saindo"; carro: CarroLista; motivo: MotivoSaida };
 
-/** Cartões na tela, por distância, sem os cinzas vencidos. */
+/** Grupo do cartão na ordem da tela: chegando, vem, outros (D-075). */
+function grupo(c: Cartao): number {
+  if (c.carro.perto) return 0;
+  return c.carro.direcao === "vem" ? 1 : 2;
+}
+
+/** Cartões na tela: os que chegam, os que vêm e depois os outros, cada grupo por distância. */
 export function cartoes(l: Lista, agora = agoraMs()): Cartao[] {
   const lista: Cartao[] = [
     ...l.carros.map((carro) => ({ tipo: "carro" as const, carro })),
@@ -95,7 +121,18 @@ export function cartoes(l: Lista, agora = agoraMs()): Cartao[] {
         motivo: x.motivo,
       })),
   ];
-  return lista.sort((a, b) => a.carro.distancia_m - b.carro.distancia_m);
+  return lista.sort(
+    (a, b) => grupo(a) - grupo(b) || a.carro.distancia_m - b.carro.distancia_m,
+  );
+}
+
+/**
+ * Onde entra o subtítulo "Por ahora van en otra dirección": antes do primeiro carro
+ * que não vem, se antes dele houver algum que vem. Sem isso, -1.
+ */
+export function inicioDosOutros(cs: Cartao[]): number {
+  const i = cs.findIndex((c) => grupo(c) === 2);
+  return i > 0 ? i : -1;
 }
 
 /** Quando o próximo cartão cinza vence (para a tela se redesenhar), ou null. */
@@ -114,6 +151,15 @@ export function idadeDados(
   if (ms <= DADOS_VELHOS_MS) return null;
   // de 10 em 10 s: a tela não fica piscando a cada segundo
   return Math.floor(ms / 10_000) * 10;
+}
+
+/** Segundos para o "Revisado hace 5 s" da lista vazia (de 5 em 5), ou null sem consulta. */
+export function revisadoHa(
+  atualizadoEm: number,
+  agora = agoraMs(),
+): number | null {
+  if (!atualizadoEm) return null;
+  return Math.max(0, Math.floor((agora - atualizadoEm) / 5_000) * 5);
 }
 
 export type EstadoLista = "carregando" | "vazia" | "comCarros";
@@ -149,14 +195,22 @@ export function falhaApartar(r: Resposta<unknown>): FalhaApartar | null {
   }
 }
 
-/** Zoom do mapa da P3: 15 (~±900 m) se todos cabem; senão 14, para ver o raio de 1 km. */
+/** Zoom do mapa da P3 pelo carro mais longe que está no mapa (raio de 5 km, D-075). */
 export const ZOOM_PERTO = 15;
-export const ZOOM_LONGE = 14;
-const CABE_NO_15_M = 650;
+const ZOOM_POR_DISTANCIA: [number, number][] = [
+  [650, 15],
+  [1_300, 14],
+  [2_600, 13],
+];
+const ZOOM_MAIS_LONGE = 12;
 
 export function zoomLista(cs: Cartao[]): number {
-  const longe = cs.some((c) => c.carro.distancia_m > CABE_NO_15_M);
-  return longe ? ZOOM_LONGE : ZOOM_PERTO;
+  const longe = Math.max(
+    0,
+    ...cs.slice(0, MAX_NO_MAPA).map((c) => c.carro.distancia_m),
+  );
+  for (const [ate, zoom] of ZOOM_POR_DISTANCIA) if (longe <= ate) return zoom;
+  return ZOOM_MAIS_LONGE;
 }
 
 export interface MarcadorP3 {
@@ -167,14 +221,14 @@ export interface MarcadorP3 {
   apagado?: boolean;
 }
 
-/** "Tú" na esquina e cada carro dos cartões com a distância (o que saiu, apagado). */
+/** "Tú" na esquina e os 3 primeiros cartões com a distância (o que saiu, apagado). */
 export function marcadoresLista(
   esquina: { lat: number; lng: number } | null,
   cs: Cartao[],
   rotuloTu: string,
   distancia: (m: number) => string,
 ): MarcadorP3[] {
-  const ms: MarcadorP3[] = cs.map((c) => ({
+  const ms: MarcadorP3[] = cs.slice(0, MAX_NO_MAPA).map((c) => ({
     id: c.carro.chofer_id,
     coord: { lat: c.carro.lat, lng: c.carro.lng },
     tipo: "carro",
