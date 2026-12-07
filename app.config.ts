@@ -20,9 +20,11 @@ export default ({ config }: ConfigContext): ExpoConfig => {
 
   // PY-132: o app.json já bloqueia o que a Play barra (localização em segundo plano, SMS,
   // bateria, tela cheia). O SYSTEM_ALERT_WINDOW, que o modelo do Expo põe para as
-  // ferramentas de dev, sai só dos builds de loja (preview, production).
+  // ferramentas de dev, só fica no build `development`. Fora do EAS (o fingerprint que o
+  // EAS confere e o `npm run ota`) não há EAS_BUILD_PROFILE: vale como build de loja, senão
+  // a runtimeVersion calculada aqui não bate com a do APK.
   const perfil = process.env.EAS_BUILD_PROFILE;
-  const daLoja = perfil === "preview" || perfil === "production";
+  const daLoja = perfil !== "development";
   const bloqueadas = [
     ...(config.android?.blockedPermissions ?? []),
     ...(daLoja ? ["android.permission.SYSTEM_ALERT_WINDOW"] : []),

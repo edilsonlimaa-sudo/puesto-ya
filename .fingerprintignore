@@ -1,0 +1,5 @@
+# O android/ e o ios/ são gerados pelo prebuild (CNG) e ficam fora do git. No EAS o
+# fingerprint não enxerga o .gitignore e contaria a pasta gerada: a runtimeVersion do
+# build sairia diferente da calculada aqui (e do `npm run ota`).
+android/**/*
+ios/**/*
