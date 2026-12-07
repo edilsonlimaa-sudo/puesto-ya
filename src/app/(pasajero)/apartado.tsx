@@ -20,6 +20,7 @@ import {
   type MotivoCancelar,
 } from "@/componentes/pasajero/FolhaCancelar";
 import { Faixa } from "@/componentes/Faixa";
+import { FotoPerfil } from "@/componentes/FotoPerfil";
 import { Icone } from "@/componentes/Icone";
 import {
   lerApartadoCache,
@@ -39,6 +40,7 @@ import {
   distanciaAtual,
   estadoAtivo,
   faseP5,
+  fotoChofer,
   fracaoBarra,
   mostrarDijoQueSi,
   mostrarReportado,
@@ -659,7 +661,12 @@ export default function P5() {
             </View>
           )}
           <View style={s.carroLinha}>
-            <View style={s.carroTextos}>
+            <FotoPerfil
+              caminho={fotoChofer(ap)}
+              nome={ap.carro.nome_chofer ?? ""}
+              tamanho={52}
+            />
+            <View style={[s.carroTextos, s.carroTextosFoto]}>
               <Text style={s.carroNome}>{carroNome}</Text>
               <Text style={s.carroSub}>
                 {nome}
@@ -917,6 +924,7 @@ const s = StyleSheet.create({
     gap: 12,
   },
   carroTextos: { flexShrink: 1 },
+  carroTextosFoto: { flex: 1 },
   carroNome: {
     fontSize: 24,
     lineHeight: 28,

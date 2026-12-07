@@ -10,6 +10,7 @@ import {
   distanciaAtual,
   estadoAtivo,
   faseP5,
+  fotoChofer,
   fracaoBarra,
   mostrarDijoQueSi,
   mostrarReportado,
@@ -417,5 +418,29 @@ describe('"José no se ha acercado" (D-048, D-075)', () => {
     );
     expect(pasajero.p5.apoioLonge("José")).not.toMatch(/ya viene/i);
     expect(pasajero.p5.semAproximacao("José")).toBe("José no se ha acercado.");
+  });
+});
+
+describe("fotoChofer (D-081, PY-324)", () => {
+  it("aparece em todos os estados ativos", () => {
+    for (const estado of [
+      "ativo",
+      "perto",
+      "chegando",
+      "tolerancia",
+      "tolerancia_vencida",
+    ] as const)
+      expect(fotoChofer({ estado, foto_chofer: "c/v/perfil.jpg" })).toBe(
+        "c/v/perfil.jpg",
+      );
+  });
+  it("some quando o apartado fecha (ficam carro e placa)", () => {
+    expect(
+      fotoChofer({ estado: "fechado", foto_chofer: "c/v/perfil.jpg" }),
+    ).toBeNull();
+  });
+  it("sem foto ou servidor velho: null (a inicial)", () => {
+    expect(fotoChofer({ estado: "ativo", foto_chofer: null })).toBeNull();
+    expect(fotoChofer({ estado: "ativo" })).toBeNull();
   });
 });

@@ -234,6 +234,16 @@ export function mostrarDijoQueSi(aceitoEm: string, agora = agoraMs()): boolean {
   return Number.isFinite(t) && agora - t < DIJO_QUE_SI_MS;
 }
 
+/**
+ * Foto do chofer no cartão (D-081, PY-324): em todos os estados ativos; some quando o
+ * apartado fecha (o servidor já manda null; isto cobre o apartado_cache e um estado velho).
+ */
+export function fotoChofer(
+  ap: Pick<ApartadoPassageiro, "estado" | "foto_chofer">,
+): string | null {
+  return ap.estado === "fechado" ? null : (ap.foto_chofer ?? null);
+}
+
 /** Zoom do mapa da P5 pela distância do carro (até 5 km, D-075). */
 export function zoomApartado(distancia: number | null): number {
   if (distancia === null) return 15;

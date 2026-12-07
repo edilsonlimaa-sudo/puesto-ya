@@ -2,6 +2,8 @@
 // ch3-no-aparece.png, ch3-menu-apartado.png; D-056, D-060).
 // O 1º (o mais perto, ou o que não aparece) é grande; a partir do 2º, uma linha só.
 // No embarque (D-077): "María en vivo" / "Última ubicación" e o [Aquí estoy] a ≤ 150 m.
+// Foto dela à esquerda (D-081, PY-324): o caminho só vem com o apartado ativo; sem foto,
+// a inicial. Nunca na CH2.
 import { router } from "expo-router";
 import { type ComponentRef, useEffect, useRef, useState } from "react";
 import {
@@ -16,6 +18,7 @@ import {
 import type { ApartadoChofer } from "@/api/tipos";
 import { rpc } from "@/api/rpc";
 import { BotaoAcao, useSemSinal } from "@/componentes/BotaoAcao";
+import { FotoPerfil } from "@/componentes/FotoPerfil";
 import { Icone } from "@/componentes/Icone";
 import { cor } from "@/componentes/tema";
 import { repetirApartado } from "@/servicos/rodar";
@@ -26,6 +29,7 @@ import { aDistancia } from "@/textos/formato";
 import {
   AVISADA_MS,
   chegou,
+  fotoAtiva,
   type ModoCartao,
   podeAquiEstoy,
 } from "./regrasApartado";
@@ -48,9 +52,12 @@ export function CartaoApartado({ a, modo, aoNaoVouPoder, aoNoEstaba }: Props) {
   if (modo === "naoAparece") {
     return (
       <View style={s.cartao} testID="ch3-no-aparece">
-        <Text style={s.linha1} numberOfLines={1}>
-          {linha1}
-        </Text>
+        <View style={s.topo}>
+          <Foto a={a} tamanho={48} />
+          <Text style={[s.linha1, s.flex]} numberOfLines={1}>
+            {linha1}
+          </Text>
+        </View>
         <Text style={s.naoAparece}>{avisos.a7(a.nome)}</Text>
         <Text style={s.ondeCinza} numberOfLines={3}>
           {[a.esquina_nome, a.referencia].filter(Boolean).join(" · ")}
@@ -61,6 +68,7 @@ export function CartaoApartado({ a, modo, aoNaoVouPoder, aoNoEstaba }: Props) {
   return (
     <View style={s.cartao} testID="ch3-cartao">
       <View style={s.topo}>
+        <Foto a={a} tamanho={48} />
         <Text style={[s.linha1, s.flex]} numberOfLines={1}>
           {perto ? tx.llegaste(a.nome) : linha1}
         </Text>
@@ -99,6 +107,13 @@ export function CartaoApartado({ a, modo, aoNaoVouPoder, aoNoEstaba }: Props) {
       </View>
       {modo === "esperando" && <LinkNoEstaba aoTocar={aoNoEstaba} />}
     </View>
+  );
+}
+
+/** Foto dela (D-081): só com o apartado aberto; sem foto ou sem link, a inicial. */
+function Foto({ a, tamanho }: { a: ApartadoChofer; tamanho: number }) {
+  return (
+    <FotoPerfil caminho={fotoAtiva(a)} nome={a.nome ?? ""} tamanho={tamanho} />
   );
 }
 
@@ -156,6 +171,7 @@ export function CartaoCompacto({
   ].filter(Boolean);
   return (
     <View style={s.compacto} testID="ch3-cartao-compacto">
+      <Foto a={a} tamanho={30} />
       <Text style={[s.compactoTexto, s.flex]} numberOfLines={1}>
         {partes.join(" · ")}
       </Text>
@@ -375,7 +391,7 @@ const s = StyleSheet.create({
     backgroundColor: cor.branco,
     borderRadius: 18,
     paddingVertical: 8,
-    paddingLeft: 16,
+    paddingLeft: 10,
     paddingRight: 8,
   },
   compactoTexto: { fontSize: 16, fontWeight: "700", color: cor.preto },

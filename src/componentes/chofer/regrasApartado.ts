@@ -29,6 +29,16 @@ export function podeAquiEstoy(
   );
 }
 
+/**
+ * Foto dela no cartão (D-081, PY-324): só depois do Sí e enquanto o apartado não fechou.
+ * O servidor já manda null quando fecha; esta guarda cobre um estado velho na tela.
+ */
+export function fotoAtiva(
+  a: Pick<ApartadoChofer, "estado" | "foto">,
+): string | null {
+  return a.estado === "fechado" ? null : (a.foto ?? null);
+}
+
 /** Depois do [Aquí estoy], "Le avisamos a María" por 30 s (o servidor segura o mesmo). */
 export const AVISADA_MS = 30_000;
 
