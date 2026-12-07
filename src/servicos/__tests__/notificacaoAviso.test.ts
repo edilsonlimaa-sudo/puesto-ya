@@ -87,6 +87,33 @@ describe("notificação do aviso (spec §3)", () => {
     });
   });
 
+  it("A2 com o contador dela (PY-315, D-083); a voz não lê", () => {
+    const com = notificacaoDe(
+      env("A2", {
+        esquina_nome: "Av. Orinoco con Av. Juncal",
+        referencia: "Frente a la farmacia",
+        cuantos: 1,
+        distancia_m: 600,
+        viagens: 12,
+        cuenta_nueva: false,
+      }),
+    );
+    expect(com.corpo).toBe(
+      "Frente a la farmacia · 1 persona, a 600 m · 12 viajes en Puesto Ya",
+    );
+    expect(com.voz).not.toContain("viajes");
+    const nova = notificacaoDe(
+      env("A2", {
+        esquina_nome: null,
+        cuantos: 1,
+        distancia_m: 600,
+        viagens: null,
+        cuenta_nueva: true,
+      }),
+    );
+    expect(nova.corpo).toBe("1 persona, a 600 m · Cuenta nueva");
+  });
+
   it("A2 sem referência e sem nome de esquina", () => {
     const n = notificacaoDe(
       env("A2", { esquina_nome: null, cuantos: 2, distancia_m: 300 }),

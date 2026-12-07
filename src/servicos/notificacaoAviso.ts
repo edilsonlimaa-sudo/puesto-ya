@@ -2,6 +2,7 @@
 // para o Jest testar; notificacoes.ts posta e avisoFundo.ts recebe o push.
 import type { EnvelopeAviso } from "@/api/tipos";
 import { avisos } from "@/textos/es/avisos";
+import { confianca } from "@/textos/es/confianca";
 import { metros, placa } from "@/textos/formato";
 import { distanciaFalada } from "@/textos/voz";
 
@@ -102,13 +103,20 @@ function pedido(env: EnvelopeAviso): NotificacaoAviso {
   const referencia = texto(d.referencia);
   const cuantos = Math.min(3, Math.max(1, numero(d.cuantos) ?? 1));
   const dist = numero(d.distancia_m);
-  const linha = [
-    avisos.personas(cuantos) + (dist === null ? "" : `, a ${metros(dist)}`),
-  ];
+  const linha =
+    avisos.personas(cuantos) + (dist === null ? "" : `, a ${metros(dist)}`);
+  // Contador dela (PY-315, D-083): "12 viajes en Puesto Ya" ou "Cuenta nueva". A voz não lê.
+  const viagens = numero(d.viagens);
+  const contador =
+    viagens !== null && viagens >= 3
+      ? confianca.viajes(viagens)
+      : d.cuenta_nueva === true
+        ? confianca.cuentaNueva
+        : null;
   return {
     canal: "pedido",
     titulo: avisos.a2.titulo(esquina),
-    corpo: referencia ? `${referencia} · ${linha[0]}` : linha[0],
+    corpo: [referencia, linha, contador].filter(Boolean).join(" · "),
     categoria: CATEGORIA_PEDIDO,
     voz:
       dist === null

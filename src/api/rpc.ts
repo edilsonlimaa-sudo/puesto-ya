@@ -26,6 +26,7 @@ import type {
   Papel,
   PedidoPassageiro,
   PontaRodando,
+  RespostaAvaliar,
   RespostaRodar,
   Resposta,
   RespostaEmbarque,
@@ -162,6 +163,12 @@ export const rpc = {
     }),
   /** PY-205 */
   apagarConta: () => chamar<Vazio>("apagar_conta"),
+  /** PY-315 · E1: só a passageira, até 24 h depois de subir */
+  avaliar: (a: { apartado: string; nota: 1 | 2 | 3 | 4 | 5 }) =>
+    chamar<RespostaAvaliar>("avaliar", {
+      p_apartado: a.apartado,
+      p_nota: a.nota,
+    }),
 
   // ── Passageiro ────────────────────────────────────────────────────────────
   /** PY-064 */

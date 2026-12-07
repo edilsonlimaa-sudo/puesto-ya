@@ -118,6 +118,10 @@ export interface CarroDoChofer {
   placa: string | null;
   ponta_origem: string;
   ponta_destino: string;
+  /** PY-315 (D-083): "32 viajes en Puesto Ya"; 0 = não mostra. Servidor velho: ausente */
+  viagens?: number;
+  /** PY-315 (D-047): "★ 4,8", só com 5+ notas em 90 dias; senão null */
+  calificacao?: number | null;
 }
 
 /** Pedido do lado da passageira (P4; interno.pedido_json). */
@@ -152,6 +156,10 @@ export interface PedidoChofer {
   recibo_em: string | null;
   repostado: boolean;
   seq: number;
+  /** PY-315 (D-083): viagens dela, só com 3 ou mais ("12 viajes en Puesto Ya") */
+  viagens?: number | null;
+  /** PY-315: menos de 3 viagens → "Cuenta nueva" */
+  cuenta_nueva?: boolean;
 }
 
 /** Pedido aberto: a forma depende do papel. */
@@ -197,6 +205,10 @@ export interface ApartadoPassageiro {
   carro: CarroDoChofer;
   /** D-077: até quando vale o embarque (null = fora dele); servidor velho: ausente */
   embarque_ate?: string | null;
+  /** PY-315 (D-082): "PY-4821", para o Compartir */
+  codigo?: string;
+  /** PY-315 (D-081): caminho da foto do chofer no bucket; só com o apartado ativo */
+  foto_chofer?: string | null;
 }
 
 /** Apartado visto pelo chofer (CH3; interno.apartado_para_chofer). Nome só depois do Sí. */
@@ -220,6 +232,8 @@ export interface ApartadoChofer {
   embarque_ate?: string | null;
   /** último [Aquí estoy] (D-077) */
   aqui_estoy_em?: string | null;
+  /** PY-315 (D-081): caminho da foto dela no bucket; só com o apartado ativo */
+  foto?: string | null;
 }
 
 export interface BuscaEstado {
@@ -266,6 +280,28 @@ export interface EstadoAtual {
   /** PY-313 (D-080, D-082). */
   identidade: Identidade;
   verificacao: VerificacaoEstado;
+  /** PY-315 · E1 a mostrar (passageira): viagem que subiu há 10 min–24 h, sem nota */
+  estrelas_pendente?: EstrelasPendente | null;
+  /** PY-315 · C6 do chofer: média (só com 5+ notas) e quantidade em 90 dias */
+  calificacao?: Calificacao | null;
+}
+
+// ── Sinais de confiança (PY-315; D-047, D-081, D-082, D-083) ─────────────────
+export interface EstrelasPendente {
+  apartado_id: string;
+  nome_chofer: string | null;
+  fechado_em: string;
+}
+
+export interface Calificacao {
+  /** null com menos de 5 notas: "Todavía no tienes calificación…" */
+  media: number | null;
+  n: number;
+}
+
+/** E1: tocar uma estrela já envia; repetir devolve ja_avaliado (a tela agradece igual). */
+export interface RespostaAvaliar {
+  ja_avaliado: boolean;
 }
 
 // ── Identidade e verificação (PY-313; spec C3, V1–V7, §4.4) ──────────────────
@@ -352,6 +388,8 @@ export const TIPOS_EVENTO_CLIENTE = [
   "compartir_viaje",
   "push_latencia",
   "reconexao",
+  "estrelas_pedidas", // PY-315: E1 exibida (apartado_id)
+  "estrelas_puladas", // PY-315: E1 sumiu sem nota (apartado_id)
 ] as const;
 export type TipoEventoCliente = (typeof TIPOS_EVENTO_CLIENTE)[number];
 
@@ -371,7 +409,7 @@ export interface PontaRodando {
 /** Rótulo de direção do cartão da P3 (D-075): o servidor só troca depois de ~30 s. */
 export type DirecaoCarro = "vem" | "outra" | "parado";
 
-/** Cartão da P3 (colunas de interno.candidatos, arq §4.6; D-075). Sem estrelas (v1.1). */
+/** Cartão da P3 (colunas de interno.candidatos, arq §4.6; D-075, D-083). */
 export interface CarroLista {
   chofer_id: string;
   sessao_id: string;
@@ -391,6 +429,10 @@ export interface CarroLista {
   direcao: DirecaoCarro;
   /** a menos de 150 m: aparece sem [Apartar] ("Está llegando", D-075) */
   perto: boolean;
+  /** PY-315: "32 viajes en Puesto Ya"; 0 = não mostra */
+  viagens?: number;
+  /** PY-315: "★ 4,8" só com 5+ notas em 90 dias; senão null (sem nota, nada, nem "Nuevo") */
+  calificacao?: number | null;
 }
 
 /**
@@ -423,6 +465,8 @@ export type MotivoReport =
   | "letreiro_falso"
   | "carro_nao_confere"
   | "marcou_que_subi"
+  | "manejo_mal" // PY-315 (D-083), só passageira
+  | "nao_era_a_pessoa" // PY-315 (D-081), só passageira
   | "outro";
 
 // ── Chofer ───────────────────────────────────────────────────────────────────

@@ -222,6 +222,8 @@ export const c7 = {
     letreiro_falso: "El letrero era falso o grosero",
     carro_nao_confere: "El carro o la placa no coinciden",
     marcou_que_subi: "Marcó que me subí, pero no me subí",
+    manejo_mal: "Manejó mal", // D-083
+    nao_era_a_pessoa: "No era la persona de la foto", // D-081
     outro: "Otro",
   },
   maisDetalhes: "Cuéntanos más (opcional)",

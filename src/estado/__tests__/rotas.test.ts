@@ -1,4 +1,4 @@
-// Uma linha por item da spec §1.4 (sem a E1, v1.1).
+// Uma linha por item da spec §1.4 (a E1 vai junto da P1, D-083).
 import type { EstadoAtual, SessaoEstado } from "@/api/tipos";
 
 import {
@@ -312,5 +312,42 @@ describe("rotaPara · verificação (spec §1.4 item 5, D-080)", () => {
     expect(podeFicar("/datos", "/verifica")).toBe(true);
     expect(podeFicar("/destino", "/verifica")).toBe(false);
     expect(podeFicar("/verifica/perfil", "/prepara")).toBe(true);
+  });
+});
+
+describe("rotaPara · E1 (spec §1.4 item 7, D-083)", () => {
+  const e1 = {
+    apartado_id: "ap1",
+    nome_chofer: "José",
+    fechado_em: "2027-01-10T12:00:00Z",
+  };
+  it("viagem recente sem estrelas → P1 com a E1", () => {
+    expect(
+      rotaPara(base({ estado: estado({ estrelas_pendente: e1 }) })),
+    ).toEqual({
+      rota: "/destino",
+      e1,
+    });
+  });
+  it("uma vez por viagem: já vista neste celular, só a P1", () => {
+    expect(
+      rotaPara(
+        base({ estado: estado({ estrelas_pendente: e1 }), e1Vistas: ["ap1"] }),
+      ),
+    ).toEqual({ rota: "/destino" });
+  });
+  it("pedido aberto ou apartado ativo vêm antes", () => {
+    const comPedido = estado({
+      estrelas_pendente: e1,
+      pedido: {} as EstadoAtual["pedido"],
+    });
+    expect(rotaPara(base({ estado: comPedido })).rota).toBe("/preguntando");
+  });
+  it("sem nada pendente (ou servidor velho): P1 sem E1", () => {
+    expect(
+      rotaPara(base({ estado: estado({ estrelas_pendente: null }) })),
+    ).toEqual({
+      rota: "/destino",
+    });
   });
 });

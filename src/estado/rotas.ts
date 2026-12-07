@@ -1,6 +1,6 @@
 // Uma função pura decide a tela (arq §9.2), na ordem da spec §1.4.
-// Sem a linha da E1 (estrelas), que é v1.1.
-import type { EstadoAtual } from "@/api/tipos";
+// A E1 (estrelas, D-083) não é rota: vai junto da P1 em `Destino.e1`.
+import type { EstadoAtual, EstrelasPendente } from "@/api/tipos";
 
 import { chaveV7 } from "./verificacao";
 
@@ -43,11 +43,15 @@ export interface EntradaRota {
   c5Ok: boolean;
   /** Marcas da verificação guardadas no celular (local/verificacao.ts). */
   verificacaoLocal?: { envioPendente: string | null; v7Vista: string | null };
+  /** Apartados cuja E1 já apareceu neste celular (local/estrelas.ts). */
+  e1Vistas?: readonly string[];
 }
 
 export interface Destino {
   rota: Rota;
   faixa?: FaixaRota;
+  /** P1 com o cartão de estrelas no rodapé (spec §1.4 item 7, E1). */
+  e1?: EstrelasPendente;
 }
 
 /** "1.2.10" < "1.10.0". Partes ausentes valem 0; lixo vale 0. */
@@ -99,7 +103,11 @@ export function rotaPara(e: EntradaRota): Destino {
     // 5. pedido aberto → P4; apartado ativo → P5
     if (pedido) return { rota: "/preguntando" };
     if (apartado) return { rota: "/apartado" };
-    // 7.
+    // 7. viagem recente sem estrelas → P1 + E1 (uma vez por viagem; o servidor já
+    // confere 10 min–24 h depois de subir, sem "No me he subido" e sem nota)
+    const e1 = e.estado.estrelas_pendente;
+    if (e1 && !e.e1Vistas?.includes(e1.apartado_id))
+      return { rota: "/destino", e1 };
     return { rota: "/destino" };
   }
 

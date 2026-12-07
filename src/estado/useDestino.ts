@@ -9,6 +9,7 @@ import { useConfig, useEstado } from "@/api/consultas";
 import { ErroSemSessao, ErroSemSinal } from "@/api/resposta";
 import { supabase } from "@/api/supabase";
 import { lerC5Ok } from "@/local/c5";
+import { lerE1Vistas } from "@/local/estrelas";
 import { lerVerificacaoLocal } from "@/local/verificacao";
 
 import { rotaPara, type Destino } from "./rotas";
@@ -55,6 +56,12 @@ export function useDestino(): ResultadoDestino {
     queryFn: lerVerificacaoLocal,
     staleTime: Infinity,
   });
+  // Quem mostra a E1 grava com marcarE1Vista e invalida ["e1Vistas"] (PY-326).
+  const e1Vistas = useQuery({
+    queryKey: ["e1Vistas"],
+    queryFn: lerE1Vistas,
+    staleTime: Infinity,
+  });
 
   // Conta apagada ou sessão inválida no servidor: sai e volta à C1.
   const semSessaoNoServidor = estado.error instanceof ErroSemSessao;
@@ -81,7 +88,8 @@ export function useDestino(): ResultadoDestino {
     };
   }
   if (estado.isError) return { status: "erro", tipo: tipoErro(estado.error) };
-  if (estado.isPending || vLocal.isPending) return { status: "carregando" };
+  if (estado.isPending || vLocal.isPending || e1Vistas.isPending)
+    return { status: "carregando" };
 
   return {
     status: "ok",
@@ -92,6 +100,7 @@ export function useDestino(): ResultadoDestino {
       estado: estado.data,
       c5Ok: !!c5.data,
       verificacaoLocal: vLocal.data,
+      e1Vistas: e1Vistas.data,
     }),
   };
 }
