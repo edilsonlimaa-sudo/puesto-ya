@@ -500,7 +500,8 @@
   "functions": {
     "pedir-codigo": { "verify_jwt": false },
     "hook-sms": { "verify_jwt": false },
-    "enviar-push": { "verify_jwt": false }
+    "enviar-push": { "verify_jwt": false },
+    "apagar-fotos": { "verify_jwt": false }
   },
 
   "analytics": {

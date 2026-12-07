@@ -47,7 +47,16 @@ INSERT INTO permitidas (funcao, papel) VALUES
   ('public.apagar_conta', 'authenticated'),
   -- PY-309
   ('public.posicao_embarque', 'authenticated'),
-  ('public.aqui_estoy', 'authenticated');
+  ('public.aqui_estoy', 'authenticated'),
+  -- PY-313
+  ('public.salvar_identidade', 'authenticated'),
+  ('public.iniciar_verificacao', 'authenticated'),
+  ('public.enviar_verificacao', 'authenticated'),
+  ('public.foto_permitida', 'authenticated'),
+  ('public.fila_verificacao', 'authenticated'),
+  ('public.decidir_verificacao', 'authenticated'),
+  ('public.dar_outro_intento', 'authenticated'),
+  ('public.aprovar_conta_de_prueba', 'authenticated');
 
 -- Funções nossas: esquemas do app, sem as que pertencem a extensões (pgTAP, etc.)
 CREATE TEMP VIEW nossas AS

@@ -77,3 +77,47 @@ insert into public.carros (chofer_id, modelo, cor, placa, puestos_total, declara
   ('10000000-0000-0000-0000-000000000011', 'Corsa', 'gris',   'AB123CD', 4, now()),
   ('10000000-0000-0000-0000-000000000012', 'Aveo',  'blanco', 'AC456DE', 4, now()),
   ('10000000-0000-0000-0000-000000000013', 'Fiesta','azul',   'AD789EF', 4, now());
+
+-- ── PY-313 · Verificação no modo local ──────────────────────────────────────
+-- Contas de teste já aprovadas (o painel e as travas as tratam como verificadas).
+update public.usuarios set verificacao = 'aprobada' where teste;
+-- Chave pública de TESTE da cifra (a privada fica em supabase/.rastro-local-privada.asc,
+-- fora do git). Nunca use esta chave na nuvem: lá o fundador grava a dele.
+insert into interno.segredos (chave, valor) values ('chave_publica_rastro', $chave$-----BEGIN PGP PUBLIC KEY BLOCK-----
+
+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
+dtt8NHo=
+=gH0s
+-----END PGP PUBLIC KEY BLOCK-----$chave$)
+on conflict (chave) do update set valor = excluded.valor;

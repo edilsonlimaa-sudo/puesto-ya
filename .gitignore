@@ -61,3 +61,6 @@ ferramentas/osm/dados/
 ferramentas/osm/.venv/
 __pycache__/
 coverage/
+
+# Chave privada de teste do rastro (só modo local, PY-313)
+supabase/.rastro-local-privada.asc
