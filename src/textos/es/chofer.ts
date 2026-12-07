@@ -36,6 +36,9 @@ export const chofer = {
     toca: "Toca cuando alguien se monte o se baje",
     cambiarA: (ponta: string) => `Cambiar a ${ponta}`,
     tu: "Tú",
+    // Mapa da CH3 (D-076): sem nada para tocar
+    mapaBuscando: "Buscando tu ubicación…",
+    mapaPasajera: "Pasajera",
     libre: "Libre",
     ocupado: "Ocupado",
     // "Apartado · María": o nome vai embaixo, menor, no mesmo assento

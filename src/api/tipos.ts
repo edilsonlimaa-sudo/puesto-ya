@@ -207,6 +207,9 @@ export interface ApartadoChofer {
   distancia_m: number | null;
   tolerancia_fim: string | null;
   seq: number;
+  /** esquina do apartado para o pino do mapa da CH3 (D-076); servidor velho: ausente */
+  lat?: number | null;
+  lng?: number | null;
 }
 
 export interface BuscaEstado {

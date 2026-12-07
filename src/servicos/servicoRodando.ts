@@ -14,6 +14,7 @@ import * as Location from "expo-location";
 import * as Notifications from "expo-notifications";
 import { AndroidNotificationPriority } from "expo-notifications";
 import { Platform } from "react-native";
+import { create } from "zustand";
 
 import { ErroSuspenso } from "@/api/resposta";
 import type { Contexto } from "@/api/sessao";
@@ -60,6 +61,14 @@ const gravarInfo = (i: InfoRodando) =>
 let ultimasDistancias: RespostaPing["distancias"] = [];
 let pararObservador: (() => void) | null = null;
 let enviando = false;
+
+/**
+ * Última posição do carro lida pelo GPS (com a simulação aplicada), para o mapa da
+ * CH3 seguir o carro (D-076). Só memória: nada de rastro guardado (D-019, D-074).
+ */
+export const usePosicaoCarro = create<{
+  pos: { lat: number; lng: number } | null;
+}>()(() => ({ pos: null }));
 
 type OuvintePing = (r: RespostaPing) => void;
 const ouvintes = new Set<OuvintePing>();
@@ -153,6 +162,7 @@ export async function ligarEnvio(
 export async function desligarEnvio(): Promise<void> {
   await AsyncStorage.removeItem(CHAVE).catch(() => {});
   ultimasDistancias = [];
+  usePosicaoCarro.setState({ pos: null }); // deixou de rodar: a posição some
   pararObservador?.();
   pararObservador = null;
   if (nativo && (await servicoLigado())) {
@@ -196,8 +206,11 @@ export async function enviarLote(
     }
     const bruta = ultimaDoLote(lote);
     const agora = Date.now();
-    if (!bruta || !deveEnviar(info, agora)) return;
+    if (!bruta) return;
     const l = await comSimulacao(bruta);
+    // o mapa da CH3 anda a cada leitura, mesmo quando o ping espera o intervalo
+    usePosicaoCarro.setState({ pos: { lat: l.lat, lng: l.lng } });
+    if (!deveEnviar(info, agora)) return;
 
     const { renovarSeNecessario } = await import("@/api/supabase");
     await renovarSeNecessario(contexto, DONO).catch(() => {});

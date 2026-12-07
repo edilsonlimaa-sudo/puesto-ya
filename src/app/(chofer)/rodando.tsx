@@ -1,5 +1,6 @@
 // CH3 · Rodando (spec CH3; ch3-rodando.png, ch3-te-espera.png, ch3-no-aparece.png,
-// ch3-menu-apartado.png, ch3-se-monto-maria.png; D-044, D-048, D-051, D-053, D-056, D-060).
+// ch3-menu-apartado.png, ch3-se-monto-maria.png; D-044, D-048, D-051, D-053, D-056, D-060,
+// D-076). Mapa na metade de cima com o carro e o pino de quem apartou; o resto rola embaixo.
 // Com alguém esperando entra o cartão "Te espera María" com ⋮; A7 e A10 dentro do app.
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
@@ -9,6 +10,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -24,6 +26,7 @@ import {
 } from "@/componentes/chofer/CartaoApartado";
 import { EditarLetreiro } from "@/componentes/chofer/EditarLetreiro";
 import { FolhaChofer } from "@/componentes/chofer/FolhaChofer";
+import { MapaCH3 } from "@/componentes/chofer/MapaCH3";
 import {
   a9Pendente,
   a10Pendente,
@@ -132,6 +135,7 @@ export default function CH3() {
   const dif = useLocal((s) => s.diferencaRelogioMs);
   const [agora, setAgora] = useState(() => Date.now());
   const { dejar: dejarParam } = useLocalSearchParams<{ dejar?: string }>();
+  const { height: alturaTela } = useWindowDimensions();
 
   // Ir para o fundo manda os toques pendentes na hora (o timer para em segundo plano).
   useEffect(() => {
@@ -262,13 +266,20 @@ export default function CH3() {
 
   return (
     <SafeAreaView style={s.tela}>
+      <View
+        style={[s.mapaCaixa, { height: Math.round(alturaTela * FRACAO_MAPA) }]}
+      >
+        <MapaCH3 apartados={lista} estilo={StyleSheet.absoluteFill} />
+        <View style={s.etiquetaSobre}>
+          <EtiquetaRodando
+            compacta
+            sessao={sessao}
+            dica={tx.cambiarLetrero}
+            aoTocar={() => setLetreiro(true)}
+          />
+        </View>
+      </View>
       <ScrollView contentContainerStyle={s.conteudo}>
-        <EtiquetaRodando
-          sessao={sessao}
-          dica={tx.cambiarLetrero}
-          aoTocar={() => setLetreiro(true)}
-        />
-
         <BotaoSentido
           titulo={tx.cambiarA(origem)}
           desligado={semSinal}
@@ -560,8 +571,19 @@ function BotaoSentido({
   );
 }
 
+/** O mapa ocupa ~42% da tela (D-076, "metade de cima"); o resto rola embaixo. */
+const FRACAO_MAPA = 0.42;
+
 const s = StyleSheet.create({
   tela: { flex: 1, backgroundColor: cor.noite },
+  mapaCaixa: { overflow: "hidden", backgroundColor: cor.noite2 },
+  etiquetaSobre: {
+    position: "absolute",
+    top: espaco.s3,
+    left: espaco.s4,
+    right: espaco.s4,
+    alignItems: "flex-start",
+  },
   conteudo: {
     padding: espaco.margem,
     paddingTop: espaco.s4,
