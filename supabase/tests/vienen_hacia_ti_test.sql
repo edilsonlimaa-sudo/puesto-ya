@@ -4,7 +4,7 @@
 BEGIN;
 -- O banco local é compartilhado (simulador, trilhas): o teste começa sem sessões
 DELETE FROM public.sessoes_rodar;
-SELECT plan(15);
+SELECT plan(16);
 
 INSERT INTO auth.users (id, phone, aud, role) VALUES
   ('00000000-0000-0000-0083-0000000000a1', '584149983000', 'authenticated', 'authenticated'),
@@ -91,6 +91,11 @@ CREATE FUNCTION pg_temp.vienen(cuantos int, exibidos int[], modo text) RETURNS j
            (SELECT coalesce(array_agg(pg_temp.uid(x)), '{}') FROM unnest(exibidos) x), modo)) $$;
 
 SELECT is(jsonb_array_length(pg_temp.vienen(1, '{}', 'abertura') -> 'carros'), 4, 'abertura devolve os carros');
+-- PY-304 (D-074): a lista não entrega a posição exata de quem ela não apartou
+SELECT ok((SELECT bool_and((c ->> 'lat')::numeric % 0.00225 = 0 AND (c ->> 'lng')::numeric % 0.00225 = 0
+             AND (c ->> 'lat')::numeric <> round((9.75 - 500 / 110600.0)::numeric, 6))
+             FROM jsonb_array_elements(pg_temp.vienen(1, '{}', 'lista') -> 'carros') c),
+  'posição dos carros em grade de ~250 m, nunca a exata');
 SELECT pg_temp.vienen(1, '{}', 'lista');
 SELECT is((SELECT count(*)::int FROM public.eventos WHERE ts >= now() AND tipo = 'lista_exibida'
              AND usuario_id = '00000000-0000-0000-0083-0000000000a1'), 1,
