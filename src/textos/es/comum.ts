@@ -124,7 +124,7 @@ export const c5 = {
     chofer:
       "Puesto Ya usa tu ubicación mientras estás rodando, también con la pantalla apagada, para mostrar tu carro a los pasajeros que esperan en las esquinas y avisarles cuando estás llegando. Cuando tocas Dejar de rodar, dejamos de usarla. No guardamos tu recorrido.",
     passageiro:
-      "Usamos tu ubicación solo para encontrar tu esquina. No la usamos con la app cerrada.",
+      "Usamos tu ubicación para encontrar tu esquina y, cuando el carro que apartaste está llegando, para que el chofer te encuentre si estás cerca de tu esquina. Puedes dejar de compartir cuando quieras. No la usamos con la app cerrada.",
     entendido: "Entendido",
   },
   passageiro: {
