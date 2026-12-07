@@ -1,6 +1,7 @@
 // Cartão de carro da P3 (kit v4 `.pc`; p3-carros.png): letreiro → ponta, distância,
 // carro, puestos desenhados e [Apartar]. Saindo: cinza, com o motivo no lugar do botão.
-// Na v1 o cartão não tem nota (estrelas são v1.1, D-060).
+// Sinais de confiança (D-083): "32 viajes en Puesto Ya" embaixo dos puestos. Sem foto e sem
+// nome do chofer (D-081).
 import { StyleSheet, Text, View } from "react-native";
 
 import type { CarroLista } from "@/api/tipos";
@@ -9,6 +10,7 @@ import { aDistancia } from "@/textos/formato";
 import { t } from "@/textos/es";
 
 import { cor } from "../tema";
+import { linhaViagens } from "./confianca";
 import { nomeCarro } from "./p3";
 
 const tx = t.pasajero.p3;
@@ -44,6 +46,27 @@ function Puestos({ n, apagado }: { n: number; apagado?: boolean }) {
         {tx.puestos(n)}
       </Text>
     </View>
+  );
+}
+
+/** Linha pequena "32 viajes en Puesto Ya" (D-083); com 0, nada. Também no próximo carro da P4. */
+export function Viagens({
+  carro,
+  escuro,
+}: {
+  carro: Pick<CarroLista, "viagens">;
+  escuro?: boolean;
+}) {
+  const texto = linhaViagens(carro);
+  if (!texto) return null;
+  return (
+    <Text
+      style={[s.viagens, escuro && s.viagensEscuro]}
+      numberOfLines={1}
+      testID="sinal-viagens"
+    >
+      {texto}
+    </Text>
   );
 }
 
@@ -98,6 +121,7 @@ export function CartaoCarro({
           <Text style={s.nome} numberOfLines={1}>
             {nomeCarro(carro)}
           </Text>
+          <Viagens carro={carro} />
           <Puestos n={carro.livres} apagado={saindo} />
         </View>
         {saindo ? (
@@ -207,6 +231,8 @@ const s = StyleSheet.create({
   },
   carro: { flexShrink: 1 },
   nome: { fontSize: 18, lineHeight: 22, fontWeight: "700", color: cor.preto },
+  viagens: { fontSize: 14, color: cor.cinza500, marginTop: 2 },
+  viagensEscuro: { fontSize: 16, color: cor.noiteTexto2, marginTop: 4 },
   puestos: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 6 },
   assento: {
     width: 12,

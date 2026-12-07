@@ -23,7 +23,7 @@ import { BotaoAcao } from "@/componentes/BotaoAcao";
 import { CarroLado } from "@/componentes/CarroLado";
 import { Dialogo } from "@/componentes/Dialogo";
 import { Simbolo } from "@/componentes/Logo";
-import { LetreroPequeno } from "@/componentes/pasajero/CartaoCarro";
+import { LetreroPequeno, Viagens } from "@/componentes/pasajero/CartaoCarro";
 import { nomeCarro } from "@/componentes/pasajero/p3";
 import {
   faseP4,
@@ -267,6 +267,7 @@ export default function P4() {
                 {tx.viene(nomeCarro(c), metros(c.distancia_m))}
               </Text>
               <Text style={s.puestos}>{t.pasajero.p3.puestos(c.livres)}</Text>
+              <Viagens carro={c} escuro />
             </View>
             <Text style={s.pergunta}>{tx.loApartamos}</Text>
             <View style={s.botoes}>

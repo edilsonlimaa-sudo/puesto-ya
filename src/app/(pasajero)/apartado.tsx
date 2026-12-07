@@ -21,6 +21,7 @@ import {
 } from "@/componentes/pasajero/FolhaCancelar";
 import { Faixa } from "@/componentes/Faixa";
 import { FotoPerfil } from "@/componentes/FotoPerfil";
+import { Viagens } from "@/componentes/pasajero/CartaoCarro";
 import { Icone } from "@/componentes/Icone";
 import {
   lerApartadoCache,
@@ -675,6 +676,9 @@ export default function P5() {
             </View>
             {placaTexto ? <Placa texto={placaTexto} /> : null}
           </View>
+          <View style={s.sinais}>
+            <Viagens carro={ap.carro} />
+          </View>
           {placaTexto ? (
             <View style={s.mira}>
               <Icone nome="search" tamanho={20} />
@@ -925,6 +929,8 @@ const s = StyleSheet.create({
   },
   carroTextos: { flexShrink: 1 },
   carroTextosFoto: { flex: 1 },
+  // alinhado ao texto, depois da foto (52) e do espaço (12)
+  sinais: { marginLeft: 64 },
   carroNome: {
     fontSize: 24,
     lineHeight: 28,

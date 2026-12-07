@@ -1,5 +1,6 @@
 // Regras puras da CH2 dentro do app (spec CH2; D-028, D-052, D-053).
 import type { EstadoAtual, PedidoChofer } from "@/api/tipos";
+import { confianca } from "@/textos/es/confianca";
 
 /** Toques ignorados logo que a CH2 abre: os botões caem onde estavam os assentos. */
 export const TRAVA_TOQUE_MS = 800;
@@ -72,4 +73,17 @@ export function fimSemResposta(
 /** Mensagem que fica 2 s na CH2; null = fecha na hora. */
 export function temMensagem(f: FimPedido): boolean {
   return f.tipo !== "some" && f.tipo !== "perdido";
+}
+
+/**
+ * Linha pequena da CH2 (D-083): "12 viajes en Puesto Ya" (o servidor só manda com 3+)
+ * ou "Cuenta nueva" (menos de 3). Servidor velho: nada. A voz não lê.
+ */
+export function contadorPassageira(
+  p: Pick<PedidoChofer, "viagens" | "cuenta_nueva">,
+): string | null {
+  if (typeof p.viagens === "number" && p.viagens >= 3)
+    return confianca.viajes(p.viagens);
+  if (p.cuenta_nueva) return confianca.cuentaNueva;
+  return null;
 }
