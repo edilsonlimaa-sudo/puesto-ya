@@ -1,6 +1,6 @@
-// V3 · Tú con tu cédula (spec V; PY-321/PY-322, trilha Cadastro). Provisória do contrato PY-316a.
-import { EmConstrucao } from "@/componentes/EmConstrucao";
+// V3 · Tú con tu cédula (spec V; PY-321). Câmera, prévia e envio: componentes/cadastro/TelaFoto.tsx.
+import { TelaFoto } from "@/componentes/cadastro/TelaFoto";
 
 export default function Tela() {
-  return <EmConstrucao codigo="V3 · Tú con tu cédula" />;
+  return <TelaFoto peca="selfie" />;
 }
