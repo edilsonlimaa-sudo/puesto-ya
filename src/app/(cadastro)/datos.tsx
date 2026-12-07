@@ -1,7 +1,7 @@
 // C3 · Cuéntanos de ti (spec C3; D-080, D-082). Três modos (componentes/cadastro/c3.ts):
 // primeiro cadastro (com papel e termos), só os dados (conta antiga ou correção antes do
 // primeiro envio) e o reenvio da V7 "Los datos no coinciden con tu cédula.".
-import { type Href, router } from "expo-router";
+import { type Href, router, useCanGoBack } from "expo-router";
 import { useEffect, useState } from "react";
 import {
   KeyboardAvoidingView,
@@ -74,6 +74,7 @@ export default function C3() {
   const config = useConfig().data;
   const modo = estado ? modoC3(estado) : "novo";
   const [f, setF] = useState<FormC3>(() => inicial(estado));
+  const podeVoltar = useCanGoBack();
   const [papel, setPapel] = useState<Papel | null>(null);
   const [aceito, setAceito] = useState(false);
   const [saiu, setSaiu] = useState<Record<string, boolean>>({});
@@ -192,7 +193,7 @@ export default function C3() {
           ]}
           keyboardShouldPersistTaps="handled"
         >
-          {modo !== "novo" && router.canGoBack() && (
+          {modo !== "novo" && podeVoltar && (
             <BotaoVoltar onPress={() => router.back()} />
           )}
           <Text style={[s.titulo, modo !== "novo" && { marginTop: 28 }]}>

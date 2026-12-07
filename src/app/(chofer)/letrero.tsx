@@ -1,14 +1,17 @@
 // CH1 · ¿Qué dice tu letrero? (spec CH1; tela ch1-letrero.png; D-026, D-028).
 // Pontas em texto livre com autocompletar, sentido, puestos libres, carro + [Cambiar]
 // e [Salir a rodar]. O servidor confere tudo de novo; a tela mostra a recusa no campo.
+// Até aprovar a verificação (D-080), [Salir a rodar] fica desligado e o toque explica por quê.
 import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { useEstado } from "@/api/consultas";
+import { CHAVES, queryClient, useEstado } from "@/api/consultas";
 import { BotaoAcao, useSemSinal } from "@/componentes/BotaoAcao";
+import { BotaoTravado } from "@/componentes/cadastro/BotaoTravado";
+import { DialogoNaoAprovado } from "@/componentes/cadastro/DialogoNaoAprovado";
 import {
   type Campo,
   errosLocais,
@@ -26,6 +29,7 @@ import { Faixa } from "@/componentes/Faixa";
 import { Icone } from "@/componentes/Icone";
 import { cor, espaco } from "@/componentes/tema";
 import { useLocal } from "@/estado/store";
+import { contaLiberada } from "@/estado/verificacao";
 import { lerPosicaoAtual } from "@/servicos/localizacao";
 import { lerLocalizacao } from "@/servicos/permissoes";
 import { iniciarRodar } from "@/servicos/rodar";
@@ -74,6 +78,8 @@ function Letrero({
   } | null>(null);
   const [erroGeral, setErroGeral] = useState<string | null>(null);
   const semSinal = useSemSinal();
+  const [naoAprovado, setNaoAprovado] = useState(false);
+  const liberada = contaLiberada(estado.verificacao);
   const saida = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const total = estado.carro?.puestos ?? 0;
@@ -169,7 +175,11 @@ function Letrero({
     else if (r.tipo === "semSinal") setErroGeral(tx.semSinal);
     else if (r.tipo === "semPosicao") setErroGeral(tx.semPosicao);
     else if (r.tipo === "erro") setErroGeral(t.geral.erroServidor);
-    else if (r.tipo === "recusa") {
+    else if (r.tipo === "recusa" && r.resposta.erro === "nao_aprovado") {
+      // O app achava que estava liberada: o servidor manda (R7).
+      void queryClient.invalidateQueries({ queryKey: CHAVES.estado });
+      setNaoAprovado(true);
+    } else if (r.tipo === "recusa") {
       const f = falhaDoServidor(r.resposta);
       if (f.tipo === "ponta") setErroServidor({ campo: f.campo, erro: f.erro });
       else setErroGeral(t.geral.erroServidor);
@@ -339,15 +349,38 @@ function Letrero({
             {erroGeral}
           </Text>
         )}
-        <BotaoAcao
-          testID="ch1-salir"
-          titulo={tx.salir}
-          tituloOcupado={tx.saliendo}
-          variante="chofer"
-          escuro
-          desligado={!podeSair(l, erros)}
-          avisoSemSinal={tx.semSinal}
-          onPress={salir}
+        {liberada ? (
+          <BotaoAcao
+            testID="ch1-salir"
+            titulo={tx.salir}
+            tituloOcupado={tx.saliendo}
+            variante="chofer"
+            escuro
+            desligado={!podeSair(l, erros)}
+            avisoSemSinal={tx.semSinal}
+            onPress={salir}
+          />
+        ) : (
+          <BotaoTravado
+            testID="ch1-salir-travado"
+            rotulo={tx.salir}
+            aoTocar={() => setNaoAprovado(true)}
+          >
+            <BotaoAcao
+              titulo={tx.salir}
+              variante="chofer"
+              escuro
+              local
+              desligado
+              onPress={() => {}}
+            />
+          </BotaoTravado>
+        )}
+        <DialogoNaoAprovado
+          visivel={naoAprovado}
+          verificacao={estado.verificacao}
+          acao="rodar"
+          onFechar={() => setNaoAprovado(false)}
         />
       </View>
     </SafeAreaView>
