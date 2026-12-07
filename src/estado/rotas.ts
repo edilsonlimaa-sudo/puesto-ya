@@ -2,6 +2,8 @@
 // Sem a linha da E1 (estrelas), que é v1.1.
 import type { EstadoAtual } from "@/api/tipos";
 
+import { chaveV7 } from "./verificacao";
+
 export type Rota =
   | "/actualizar" // C8
   | "/suspendida" // C8
@@ -10,6 +12,13 @@ export type Rota =
   | "/datos" // C3
   | "/carro" // C4
   | "/prepara" // C5
+  | "/verifica" // V1
+  | "/verifica/cedula" // V2
+  | "/verifica/selfie" // V3
+  | "/verifica/licencia" // V4
+  | "/verifica/carro" // V5 (também a troca de carro)
+  | "/verifica/perfil" // V6 (também a troca de foto)
+  | "/verifica/falta" // V7
   | "/destino" // P1
   | "/esquina" // P2
   | "/carros" // P3
@@ -32,6 +41,8 @@ export interface EntradaRota {
   estado: EstadoAtual | null;
   /** C5 feita neste celular (arq §2.3: a C5 é do aparelho). */
   c5Ok: boolean;
+  /** Marcas da verificação guardadas no celular (local/verificacao.ts). */
+  verificacaoLocal?: { envioPendente: string | null; v7Vista: string | null };
 }
 
 export interface Destino {
@@ -62,6 +73,26 @@ export function rotaPara(e: EntradaRota): Destino {
   // 4. cadastro incompleto: onde parou
   if (cadastro === "C3") return { rota: "/datos" };
   if (cadastro === "C4") return { rota: "/carro" };
+  // 5. verificação (D-080), só com o parâmetro ligado (APK com câmera, PY-330)
+  const v = e.estado.verificacao;
+  if (v?.obrigatoria) {
+    const local = e.verificacaoLocal;
+    const naoEnviada = v.estado === "sem_enviar" || v.estado === "rechazada";
+    if (naoEnviada && local?.envioPendente) return { rota: "/verifica/perfil" };
+    if (v.estado === "sem_enviar") {
+      // conta antiga (antes da D-080): primeiro os dados novos da C3
+      if (!e.estado.identidade?.nombres) return { rota: "/datos" };
+      return { rota: "/verifica" };
+    }
+    if (
+      v.estado === "rechazada" &&
+      v.conta &&
+      local?.v7Vista !== chaveV7(v.conta)
+    )
+      return { rota: "/verifica/falta" };
+    // en_revision, rechazada já vista e bloqueada seguem, com a faixa na P1/CH1
+  }
+  // 6.
   if (!e.c5Ok) return { rota: "/prepara" };
 
   if (usuario.papel === "passageiro") {
@@ -86,8 +117,24 @@ export function rotaPara(e: EntradaRota): Destino {
 // Telas "forçadas" (P4, P5, CH3, C8, cadastro) só valem elas mesmas; das telas
 // raiz dá para andar pela pilha (P1 → P2 → P3) e abrir a conta (C6, C4, C7).
 const CONTA: Rota[] = ["/cuenta", "/cuenta/carro", "/cuenta/reportar"];
+// V1–V7: da faixa ([Ver qué] → V7 → [Enviar de nuevo]) e da conta (troca de carro e de foto).
+const VERIFICA: Rota[] = [
+  "/verifica",
+  "/verifica/cedula",
+  "/verifica/selfie",
+  "/verifica/licencia",
+  "/verifica/carro",
+  "/verifica/perfil",
+  "/verifica/falta",
+];
 const PERMITIDAS: Partial<Record<Rota, Rota[]>> = {
   "/numero": ["/numero", "/codigo"],
+  // Antes do primeiro envio dá para voltar e corrigir a C3 e a placa da C4 (spec C3, V5).
+  "/verifica": [...VERIFICA, "/datos", "/carro"],
+  "/verifica/perfil": [...VERIFICA],
+  "/verifica/falta": [...VERIFICA, "/datos", "/carro"],
+  // A V6 mostra "Recibimos tus fotos…" por 2 s antes de seguir para a C5.
+  "/prepara": ["/prepara", "/verifica/perfil"],
   // P4 e P5 também ficam quando o pedido/apartado acaba de fechar e a rotaPara volta à P1:
   // a tela mostra o fim (B3a/B3b com o próximo carro, "¡Buen viaje!", vencido…) e só sai
   // pelo toque da passageira. Sem nada para mostrar, a própria tela vai à /destino.
@@ -98,9 +145,18 @@ const PERMITIDAS: Partial<Record<Rota, Rota[]>> = {
     "/preguntando",
     "/apartado",
     ...CONTA,
+    ...VERIFICA,
+    "/datos",
   ],
   // CH1 "Falta permissão" e CH3 "Perdimos tu ubicación" abrem a C5 (spec CH1, CH3).
-  "/letrero": ["/letrero", "/prepara", ...CONTA],
+  "/letrero": [
+    "/letrero",
+    "/prepara",
+    ...CONTA,
+    ...VERIFICA,
+    "/datos",
+    "/carro",
+  ],
   "/apartado": ["/apartado", "/cuenta/reportar"],
   "/rodando": ["/rodando", "/prepara", "/cuenta/reportar"],
 };

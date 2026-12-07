@@ -24,7 +24,10 @@
         "android.permission.RECEIVE_SMS",
         "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
         "android.permission.USE_FULL_SCREEN_INTENT",
-        "android.permission.RECORD_AUDIO"
+        "android.permission.RECORD_AUDIO",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_MEDIA_VIDEO",
+        "android.permission.READ_MEDIA_VISUAL_USER_SELECTED"
       ]
     },
     "web": {
@@ -47,6 +50,13 @@
           "sounds": ["./assets/sons/pedido.wav", "./assets/sons/llegando.wav"],
           "icon": "./assets/images/notificacao.png",
           "color": "#FFCB05"
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Puesto Ya usa la cámara solo para las fotos de tu verificación.",
+          "recordAudioAndroid": false
         }
       ],
       [

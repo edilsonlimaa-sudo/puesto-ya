@@ -32,6 +32,8 @@ import type {
   RespostaPing,
   SessaoEstado,
   Sentido,
+  TipoVerificacao,
+  Verificacao,
 } from "./tipos";
 
 type Args = Record<string, unknown>;
@@ -85,12 +87,41 @@ export const rpc = {
     puestos: number;
     declaracao: boolean;
   }) =>
-    chamar<Vazio>("salvar_carro", {
+    chamar<{ em_revisao: boolean }>("salvar_carro", {
       p_modelo: a.modelo,
       p_cor: a.cor,
       p_placa: a.placa,
       p_puestos: a.puestos,
       p_declaracao: a.declaracao,
+    }),
+  /** PY-313 · C3 nova. papel e aceito só no primeiro cadastro (conta antiga e V7 "datos": omitir). */
+  salvarIdentidade: (a: {
+    nombres: string;
+    apellidos: string;
+    /** "V12345678" ou "E…"; o servidor tira pontos, espaços e hífen. */
+    cedula: string;
+    /** "AAAA-MM-DD" */
+    nascimento: string;
+    papel?: Papel;
+    aceito?: boolean;
+  }) =>
+    chamar<Vazio>("salvar_identidade", {
+      p_nombres: a.nombres,
+      p_apellidos: a.apellidos,
+      p_cedula: a.cedula,
+      p_nascimento: a.nascimento,
+      p_papel: a.papel ?? null,
+      p_aceito: a.aceito ?? false,
+    }),
+  /** PY-313 · V1 (conta), V5 na troca de carro, V6 na troca de foto. Abre ou retoma; na V7, nova tentativa. */
+  iniciarVerificacao: (tipo: TipoVerificacao) =>
+    chamar<{ verificacao: Verificacao }>("iniciar_verificacao", {
+      p_tipo: tipo,
+    }),
+  /** PY-313 · [Enviar]: só depois de subir as fotos (servicos/fotosVerificacao.ts). */
+  enviarVerificacao: (verificacaoId: string) =>
+    chamar<{ verificacao: Verificacao }>("enviar_verificacao", {
+      p_verificacao: verificacaoId,
     }),
   registrarPushToken: (a: { token: string; instalacaoId: string }) =>
     chamar<Vazio>("registrar_push_token", {

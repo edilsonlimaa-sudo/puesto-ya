@@ -31,6 +31,21 @@ function estado(sessao: Partial<SessaoEstado> | null): EstadoAtual {
     apartado: null,
     busca: null,
     apartados: [],
+    identidade: {
+      nombres: "María José",
+      apellidos: "Pérez",
+      cedula: "V-••••5678",
+      tem_foto: true,
+      foto: null,
+    },
+    verificacao: {
+      estado: "aprobada",
+      obrigatoria: true,
+      conta: null,
+      carro: null,
+      perfil: null,
+      carro_pendente: null,
+    },
   };
 }
 

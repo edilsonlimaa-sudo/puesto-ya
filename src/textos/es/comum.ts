@@ -59,6 +59,31 @@ export const c3 = {
   botao: "Seguir",
   nomeBloqueado: "Ese nombre no se puede usar.",
   nomeInvalido: "Escribe solo tu primer nombre.",
+  // ── C3 nova (D-080, D-082; PY-320). As chaves acima saem quando a tela nova entrar. ──
+  nombres: { rotulo: "Nombres", placeholder: "Como está en tu cédula" },
+  apellidos: { rotulo: "Apellidos", placeholder: "Como está en tu cédula" },
+  cedula: { rotulo: "Cédula", letras: ["V", "E"] as const },
+  nascimento: {
+    rotulo: "Fecha de nacimiento",
+    dia: "Día",
+    mes: "Mes",
+    ano: "Año",
+  },
+  apoioNome:
+    "Solo mostramos tu primer nombre. Revisa bien: después no se puede cambiar.",
+  termosNovos: [
+    "Acepto los ",
+    "términos",
+    " y la ",
+    "privacidad",
+    ".",
+  ] as const,
+  menor: "Puesto Ya es solo para mayores de 18 años.",
+  dataInvalida: "Revisa la fecha.",
+  cedulaInvalida: "Revisa tu cédula: solo números.",
+  cedulaEmUso: "Esta cédula ya tiene una cuenta. Si es tuya, escríbenos.",
+  escribenos: "Escríbenos",
+  nombresInvalido: "Escribe tu nombre solo con letras.",
 };
 
 export const c4 = {
@@ -75,6 +100,18 @@ export const c4 = {
   botao: "Guardar",
   placaInvalida: "Revisa la placa: solo letras y números.",
   rodando: "Para cambiar tu carro, primero toca Dejar de rodar.",
+  // ── C4 nova (D-080, D-082, D-083; PY-323): cinco caixas, uma por linha ──
+  caixas: [
+    "Tengo licencia de conducir vigente.",
+    "Tengo certificado médico vigente.",
+    "El carro tiene RCV vigente.",
+    "Uso soporte o manos libres.",
+    "El letrero que escribo es el de mi carro.",
+  ] as const,
+  apoioNovo:
+    "Puesto Ya no revisa estos papeles, salvo tu licencia. Estos datos los das tú.",
+  rastro:
+    "Guardamos quién apartó y en qué carro, por la seguridad de los dos. No preguntamos si eres de línea ni usamos tus datos para multas.",
 };
 
 export const c5 = {
@@ -153,9 +190,21 @@ export const c6 = {
   cerrarSesion: "Cerrar sesión",
   borrarCuenta: "Borrar mi cuenta",
   versao: (v: string) => `Versión ${v}`,
+  // ── C6 nova (D-080 a D-082; PY-323) ──
+  cambiarFoto: "Cambiar foto",
+  /** "María González · V-••••5678 · Datos aprobados ✓" */
+  dados: (
+    nome: string,
+    cedula: string,
+    estado: "aprobada" | "en_revision" | "rechazada",
+  ) =>
+    `${nome} · ${cedula} · ${estado === "aprobada" ? "Datos aprobados ✓" : estado === "en_revision" ? "En revisión" : "Falta algo"}`,
+  verQue: "Ver qué",
+  dadoErrado: "¿Algún dato está mal? Escríbenos.",
   borrar: {
     titulo: "¿Borrar tu cuenta?",
-    texto: "Borramos tu nombre, tu teléfono y tu carro. No se puede deshacer.",
+    texto:
+      "Tu nombre, tu foto y tu carro dejan de verse ahora. Por seguridad guardamos los datos de tus viajes 90 días, por si alguien reporta algo. Después se borran.",
     sim: "Sí, borrar",
     cancelar: "Cancelar",
     pendente: "Primero termina lo que tienes pendiente.",

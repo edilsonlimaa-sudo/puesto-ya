@@ -238,6 +238,20 @@ async function preparar(cfg: Local, i: number, linha: Linha): Promise<Chofer> {
     p_puestos: 4,
     p_declaracao: true,
   });
+  // D-080: chofer falso já aprovado (com `verificacao_obrigatoria` = 1, quem não está
+  // aprovado recebe `nao_aprovado` no sair_a_rodar). Service role, só no local.
+  const ap = await fetch(`${cfg.url}/rest/v1/usuarios?id=eq.${uid}`, {
+    method: "PATCH",
+    headers: {
+      apikey: cfg.servico,
+      Authorization: `Bearer ${cfg.servico}`,
+      "Content-Type": "application/json",
+      Prefer: "return=minimal",
+    },
+    body: JSON.stringify({ verificacao: "aprobada" }),
+  });
+  if (!ap.ok)
+    throw new Error(`aprovar ${tel}: ${ap.status} ${await ap.text()}`);
   const total = comprimentoM(linha.pontos);
   const agora = Date.now();
   return {

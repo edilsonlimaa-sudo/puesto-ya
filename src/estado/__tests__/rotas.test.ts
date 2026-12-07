@@ -27,6 +27,21 @@ const estado = (
   apartado: null,
   busca: null,
   apartados: [],
+  identidade: {
+    nombres: "María José",
+    apellidos: "Pérez",
+    cedula: "V-••••5678",
+    tem_foto: true,
+    foto: null,
+  },
+  verificacao: {
+    estado: "aprobada",
+    obrigatoria: true,
+    conta: null,
+    carro: null,
+    perfil: null,
+    carro_pendente: null,
+  },
   ...mais,
 });
 
@@ -214,5 +229,88 @@ describe("podeFicar", () => {
     expect(podeFicar("/prepara", "/letrero")).toBe(true);
     expect(podeFicar("/prepara", "/rodando")).toBe(true);
     expect(podeFicar("/prepara", "/destino")).toBe(false);
+  });
+});
+
+describe("rotaPara · verificação (spec §1.4 item 5, D-080)", () => {
+  const conta = {
+    id: "v1",
+    tipo: "conta" as const,
+    estado: "rechazada" as const,
+    tentativa: 1,
+    gesto: "dos" as const,
+    motivos: ["selfie" as const],
+    pecas_faltando: null,
+    pasta: "u/v1",
+    enviado_em: "2027-01-10T12:00:00Z",
+    decidido_em: "2027-01-10T13:00:00Z",
+  };
+  const comV = (
+    v: Partial<EstadoAtual["verificacao"]>,
+    mais: Partial<EntradaRota> = {},
+    ident: Partial<EstadoAtual["identidade"]> = {},
+  ) =>
+    base({
+      estado: estado({
+        verificacao: { ...estado().verificacao, ...v },
+        identidade: { ...estado().identidade, ...ident },
+      }),
+      ...mais,
+    });
+
+  it("parâmetro desligado (APK sem câmera): nada muda", () => {
+    expect(
+      rotaPara(comV({ estado: "sem_enviar", obrigatoria: false })).rota,
+    ).toBe("/destino");
+  });
+  it("nem enviada → V1, antes da C5", () => {
+    expect(rotaPara(comV({ estado: "sem_enviar" }, { c5Ok: false })).rota).toBe(
+      "/verifica",
+    );
+  });
+  it("conta antiga sem os dados novos → C3 primeiro", () => {
+    expect(
+      rotaPara(comV({ estado: "sem_enviar" }, {}, { nombres: null })).rota,
+    ).toBe("/datos");
+  });
+  it("[Enviar] tocado e não terminou → V6 (Sin señal…)", () => {
+    const local = { envioPendente: "v1", v7Vista: null };
+    expect(
+      rotaPara(comV({ estado: "sem_enviar" }, { verificacaoLocal: local }))
+        .rota,
+    ).toBe("/verifica/perfil");
+  });
+  it("rechazada não vista → V7; depois de vista, segue com a faixa", () => {
+    expect(rotaPara(comV({ estado: "rechazada", conta })).rota).toBe(
+      "/verifica/falta",
+    );
+    const vista = { envioPendente: null, v7Vista: "v1:1" };
+    expect(
+      rotaPara(
+        comV({ estado: "rechazada", conta }, { verificacaoLocal: vista }),
+      ).rota,
+    ).toBe("/destino");
+  });
+  it("nova rejeição (tentativa 2) aparece de novo", () => {
+    const vista = { envioPendente: null, v7Vista: "v1:1" };
+    expect(
+      rotaPara(
+        comV(
+          { estado: "rechazada", conta: { ...conta, tentativa: 2 } },
+          { verificacaoLocal: vista },
+        ),
+      ).rota,
+    ).toBe("/verifica/falta");
+  });
+  it("en revisión e bloqueada não param: P1/CH1 com a faixa", () => {
+    expect(rotaPara(comV({ estado: "en_revision" })).rota).toBe("/destino");
+    expect(rotaPara(comV({ estado: "bloqueada" })).rota).toBe("/destino");
+  });
+  it("da P1/CH1 dá para abrir a V7 e os passos; da V1, corrigir a C3", () => {
+    expect(podeFicar("/verifica/falta", "/destino")).toBe(true);
+    expect(podeFicar("/verifica/carro", "/letrero")).toBe(true);
+    expect(podeFicar("/datos", "/verifica")).toBe(true);
+    expect(podeFicar("/destino", "/verifica")).toBe(false);
+    expect(podeFicar("/verifica/perfil", "/prepara")).toBe(true);
   });
 });

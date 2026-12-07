@@ -19,7 +19,11 @@ export type CodigoErro =
   | "limite"
   | "invalido"
   | "suspenso"
-  | "ja_reportado";
+  | "ja_reportado"
+  /** D-080: conta não aprovada tentou apartar ou sair a rodar (diálogo de verificacao.ts). */
+  | "nao_aprovado"
+  /** C3: a cédula já é de outra conta. */
+  | "cedula_em_uso";
 
 export type RespostaOk<T> = { ok: true; agora: string } & T;
 export type RespostaErro = {
@@ -259,6 +263,77 @@ export interface EstadoAtual {
   busca: BuscaEstado | null;
   apartados: ApartadoChofer[];
   viagens?: Viagem[];
+  /** PY-313 (D-080, D-082). */
+  identidade: Identidade;
+  verificacao: VerificacaoEstado;
+}
+
+// ── Identidade e verificação (PY-313; spec C3, V1–V7, §4.4) ──────────────────
+/** Dados da C3 nova. Tudo null em conta criada antes da D-080 (passa pela C3 só com estes campos). */
+export interface Identidade {
+  nombres: string | null;
+  apellidos: string | null;
+  /** Máscara "V-••••5678"; o número nunca volta ao app. */
+  cedula: string | null;
+  tem_foto: boolean;
+  /** Caminho da foto de perfil aprovada no bucket (FotoPerfil); null sem foto. */
+  foto: string | null;
+}
+
+export type EstadoConta =
+  "sem_enviar" | "en_revision" | "aprobada" | "rechazada" | "bloqueada";
+
+export type TipoVerificacao = "conta" | "carro" | "perfil";
+
+/** Nome do arquivo no bucket: {usuario}/{verificacao}/{peca}.jpg */
+export type Peca = "cedula" | "selfie" | "licencia" | "carro" | "perfil";
+
+/** Os seis motivos fixos da V7 (o texto está em t.verificacao.motivos). */
+export type MotivoRejeicao =
+  "cedula" | "selfie" | "datos" | "licencia" | "placa" | "perfil";
+
+export type Gesto = "uno" | "dos" | "tres" | "pulgar";
+
+/** interno.verificacao_json */
+export interface Verificacao {
+  id: string;
+  tipo: TipoVerificacao;
+  estado:
+    | "rascunho"
+    | "en_revision"
+    | "aprobada"
+    | "rechazada"
+    | "bloqueada"
+    | "expirada";
+  /** 1, 2 ou 3 (a 3ª rejeição bloqueia). */
+  tentativa: number;
+  /** Sorteado pelo servidor; o mesmo nos [Repetir] da tentativa (V3). */
+  gesto: Gesto | null;
+  motivos: MotivoRejeicao[];
+  /** Só em rascunho: as peças que ainda não estão no bucket, na ordem das telas. */
+  pecas_faltando: Peca[] | null;
+  /** Prefixo no bucket: "{usuario}/{verificacao}". */
+  pasta: string;
+  enviado_em: string | null;
+  decidido_em: string | null;
+}
+
+export interface VerificacaoEstado {
+  estado: EstadoConta;
+  /** Parâmetro verificacao_obrigatoria: false até o APK com câmera (PY-330). */
+  obrigatoria: boolean;
+  /** A verificação da conta mais recente (qualquer estado), ou null se nunca começou. */
+  conta: Verificacao | null;
+  /** Troca de carro ou de foto aberta (rascunho, en_revision ou rechazada). */
+  carro: Verificacao | null;
+  perfil: Verificacao | null;
+  /** Carro novo esperando a revisão (o atual segue valendo). */
+  carro_pendente: {
+    modelo: string;
+    cor: string;
+    placa: string;
+    puestos_total: number;
+  } | null;
 }
 
 // ── Eventos que o app grava (arq §11.1; espelha interno.tipos_evento_cliente) ─

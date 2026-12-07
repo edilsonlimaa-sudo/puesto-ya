@@ -5,6 +5,7 @@ import { avisos } from "./es/avisos";
 import { chofer } from "./es/chofer";
 import { c1, c2, c3, c4, c5, c6, c7, c8, geral } from "./es/comum";
 import { pasajero } from "./es/pasajero";
+import { verificacao } from "./es/verificacao";
 
 export const t = {
   geral,
@@ -19,4 +20,5 @@ export const t = {
   pasajero,
   chofer,
   avisos,
+  verificacao,
 };
