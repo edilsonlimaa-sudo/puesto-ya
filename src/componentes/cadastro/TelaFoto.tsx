@@ -239,10 +239,12 @@ function Camera({
     const d = desfechoEnvio(r);
     if (d.tipo === "enviado") {
       setFase({ tipo: "enviado" });
-      setTimeout(
-        () => router.replace(destinoDepoisDoEnvio(ctx.modo) as Href),
-        ENVIADO_MS,
-      );
+      setTimeout(() => {
+        // Trocas de carro e de foto voltam à C6 ou à CH1 de onde vieram.
+        const troca = ctx.modo === "trocaCarro" || ctx.modo === "trocaPerfil";
+        if (troca && router.canGoBack()) router.back();
+        else router.replace(destinoDepoisDoEnvio(ctx.modo) as Href);
+      }, ENVIADO_MS);
     } else if (d.tipo === "falhou") {
       setFase(previa);
       setFalha(d.falha);

@@ -41,8 +41,6 @@ export const c2 = {
 
 export const c3 = {
   titulo: "Cuéntanos de ti",
-  nomePergunta: "¿Cómo te llamas?",
-  nomePlaceholder: "Tu primer nombre",
   papelPergunta: "¿Cómo vas a usar Puesto Ya?",
   passageiro: { titulo: "Voy a montarme", apoio: "Busco carro en la esquina" },
   chofer: { titulo: "Soy chofer", apoio: "Tengo carro y letrero" },

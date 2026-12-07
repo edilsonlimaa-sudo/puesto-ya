@@ -1,8 +1,9 @@
-// C6 · Mi cuenta (spec C6; tela c6-mi-cuenta-chofer.png). PY-057 (mínima) + PY-206 (completa).
-// Nome + [Cambiar], telefone, carro + [Cambiar] (C4), "Reportar un viaje de hoy" → C7,
-// "Términos y privacidad" (web), "Escríbenos" (WhatsApp), "Cerrar sesión", "Borrar mi cuenta".
-// Sem a calificación (v1.1).
-import { router } from "expo-router";
+// C6 · Mi cuenta (spec C6; D-080 a D-083). PY-057 + PY-206 + PY-323.
+// Foto de perfil + [Cambiar foto] (V6 da troca), "María González · V-••••5678 · Datos
+// aprobados ✓" (nome sem [Cambiar], D-082), telefone, carro + [Cambiar] (C4) com a troca em
+// revisão, calificación do chofer, "Reportar un viaje de hoy" → C7, termos, Escríbenos,
+// "Cerrar sesión", "Borrar mi cuenta".
+import { type Href, router, useCanGoBack } from "expo-router";
 import { useState } from "react";
 import {
   ActivityIndicator,
@@ -12,7 +13,6 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -20,8 +20,15 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { CHAVES, queryClient, useConfig, useEstado } from "@/api/consultas";
 import { ErroSemSinal } from "@/api/resposta";
 import { supabase } from "@/api/supabase";
-import { BotaoAcao } from "@/componentes/BotaoAcao";
 import { BotaoVoltar } from "@/componentes/BotaoVoltar";
+import {
+  estadoDados,
+  linhaDados,
+  nomeDaConta,
+  podeTrocarFoto,
+  trocaCarro,
+  trocaFoto,
+} from "@/componentes/cadastro/conta";
 import { CarroLado } from "@/componentes/CarroLado";
 import {
   desfechoApagar,
@@ -30,10 +37,10 @@ import {
 } from "@/componentes/chofer/conta";
 import { useViagens } from "@/componentes/chofer/useViagens";
 import { Dialogo } from "@/componentes/Dialogo";
+import { FotoPerfil } from "@/componentes/FotoPerfil";
 import { Icone, type NomeIcone } from "@/componentes/Icone";
 import { cor, espaco } from "@/componentes/tema";
-import { avisoNome, erroDoServidor, nomeValido } from "@/estado/cadastro";
-import { formatarPlaca, inicial, telefoneLocal } from "@/estado/conta";
+import { formatarPlaca, telefoneLocal } from "@/estado/conta";
 import { useLocal } from "@/estado/store";
 import { VERSAO_APP } from "@/estado/useDestino";
 import { enviarEventos, registrarEvento } from "@/servicos/eventos";
@@ -57,18 +64,20 @@ export default function C6() {
   const [confirmarSaida, setConfirmarSaida] = useState(false);
   const [verViagens, setVerViagens] = useState(false);
   const viagens = useViagens(verViagens);
-  // nome
-  const [editando, setEditando] = useState(false);
-  const [nome, setNome] = useState("");
-  const [erroNome, setErroNome] = useState<string | null>(null);
+  const podeVoltar = useCanGoBack();
   // borrar
   const [borrar, setBorrar] = useState<"confirmar" | "pendente" | null>(null);
   const [falhaBorrar, setFalhaBorrar] = useState<string | null>(null);
 
   if (!estado) return <SafeAreaView style={s.tela} />;
-  const { usuario, carro } = estado;
+  const { usuario, carro, verificacao, calificacao } = estado;
   const chofer = usuario.papel === "chofer";
   const whatsapp = linkWhatsApp(contato);
+  const nome = nomeDaConta(estado);
+  const dados = estadoDados(verificacao);
+  const foto = trocaFoto(verificacao);
+  const troca = trocaCarro(verificacao);
+  const tc = t.confianca.c6;
 
   async function sair() {
     // O evento sai antes do signOut: sem sessão ele esperaria o próximo login.
@@ -78,28 +87,6 @@ export default function C6() {
     if (error) await supabase.auth.signOut({ scope: "local" });
     setConfirmarSaida(false);
     limparLocal();
-  }
-
-  function editarNome() {
-    setNome(usuario.nome ?? "");
-    setErroNome(null);
-    setEditando(true);
-  }
-
-  async function guardarNome() {
-    setErroNome(null);
-    try {
-      const { rpc } = await import("@/api/rpc");
-      const r = await rpc.salvarPerfil({ nome: nome.trim() });
-      if (!r.ok) {
-        setErroNome(erroDoServidor(r).texto);
-        return;
-      }
-      await queryClient.invalidateQueries({ queryKey: CHAVES.estado });
-      setEditando(false);
-    } catch (e) {
-      setErroNome(falhaDe(e));
-    }
   }
 
   async function apagar() {
@@ -123,8 +110,6 @@ export default function C6() {
     router.push({ pathname: "/cuenta/reportar", params: { apartado } });
   }
 
-  const aviso = erroNome ?? avisoNome(nome);
-
   return (
     <SafeAreaView style={s.tela}>
       <ScrollView
@@ -133,79 +118,68 @@ export default function C6() {
       >
         <View style={s.cabeca}>
           <BotaoVoltar
-            onPress={() =>
-              router.canGoBack() ? router.back() : router.replace("/")
-            }
+            onPress={() => (podeVoltar ? router.back() : router.replace("/"))}
           />
           <Text style={s.titulo}>{t.c6.titulo}</Text>
         </View>
 
         <View style={s.perfil}>
-          <View style={[s.linha, chofer && s.linhaComDivisor]}>
-            <View style={s.avatar}>
-              <Text style={s.avatarLetra}>
-                {inicial(editando ? nome : usuario.nome)}
-              </Text>
-            </View>
+          <View style={s.linha}>
+            <FotoPerfil
+              caminho={estado.identidade?.foto ?? null}
+              nome={nome}
+              tamanho={64}
+            />
             <View style={s.linhaTexto}>
-              {editando ? (
-                <TextInput
-                  testID="c6-nome-campo"
-                  value={nome}
-                  onChangeText={(v) => {
-                    setNome(v);
-                    setErroNome(null);
-                  }}
-                  placeholder={t.c3.nomePlaceholder}
-                  placeholderTextColor={cor.cinza500}
-                  accessibilityLabel={t.c3.nomePergunta}
-                  autoFocus
-                  autoCapitalize="words"
-                  autoComplete="given-name"
-                  maxLength={20}
-                  returnKeyType="done"
-                  onSubmitEditing={() => {
-                    if (nomeValido(nome)) void guardarNome();
-                  }}
-                  style={[s.campoNome, aviso && s.campoErro]}
-                />
-              ) : (
-                <Text style={s.nome} testID="c6-nome">
-                  {usuario.nome}
-                </Text>
-              )}
+              <Text style={s.nome} testID="c6-dados">
+                {linhaDados(estado)}
+              </Text>
               <Text style={s.sub} testID="c6-telefone">
                 {telefoneLocal(usuario.telefone)}
               </Text>
             </View>
-            {editando ? (
-              <BotaoAcao
-                titulo={t.c4.botao}
-                onPress={guardarNome}
-                desligado={!nomeValido(nome) || nome.trim() === usuario.nome}
-                avisoSemSinal={null}
-                estilo={s.guardar}
-                testID="c6-guardar-nome"
+          </View>
+          <View style={s.botoesPerfil}>
+            {verificacao.estado === "aprobada" && (
+              <Botaozinho
+                testID="c6-cambiar-foto"
+                titulo={
+                  foto?.tipo === "recusada"
+                    ? t.verificacao.tomarOtra
+                    : t.c6.cambiarFoto
+                }
+                desligado={!podeTrocarFoto(verificacao)}
+                onPress={() => router.push("/verifica/perfil" as Href)}
               />
-            ) : (
-              <Pressable
-                testID="c6-cambiar-nome"
-                accessibilityRole="button"
-                accessibilityLabel={`${t.c6.cambiar} ${usuario.nome ?? ""}`}
-                onPress={editarNome}
-                style={({ pressed }) => [s.mudar, pressed && { opacity: 0.7 }]}
-              >
-                <Text style={s.mudarTexto}>{t.c6.cambiar}</Text>
-              </Pressable>
+            )}
+            {dados === "rechazada" && (
+              <Botaozinho
+                testID="c6-ver-que"
+                titulo={t.c6.verQue}
+                onPress={() => router.push("/verifica/falta" as Href)}
+              />
             )}
           </View>
-          {editando && aviso && (
-            <Text style={s.erro} testID="c6-erro-nome">
-              {aviso}
+          {foto && (
+            <Text
+              style={[s.aviso, foto.tipo === "recusada" && s.avisoRecusa]}
+              testID="c6-foto-troca"
+            >
+              {foto.texto}
+            </Text>
+          )}
+          {whatsapp && (
+            <Text
+              style={s.link}
+              accessibilityRole="link"
+              testID="c6-dado-errado"
+              onPress={() => void Linking.openURL(whatsapp)}
+            >
+              {t.c6.dadoErrado}
             </Text>
           )}
           {chofer && carro && (
-            <View style={s.linha}>
+            <View style={[s.linha, s.linhaComDivisorTopo]}>
               <View style={[s.avatar, s.avatarCarro]}>
                 <CarroLado largura={44} />
               </View>
@@ -222,14 +196,28 @@ export default function C6() {
                   {carro.modelo} {carro.cor} · {formatarPlaca(carro.placa)}
                 </Text>
               </View>
-              <Pressable
+              <Botaozinho
                 testID="c6-cambiar-carro"
-                accessibilityRole="button"
+                titulo={t.c6.cambiar}
                 onPress={() => router.push("/cuenta/carro")}
-                style={({ pressed }) => [s.mudar, pressed && { opacity: 0.7 }]}
-              >
-                <Text style={s.mudarTexto}>{t.c6.cambiar}</Text>
-              </Pressable>
+              />
+            </View>
+          )}
+          {chofer && troca && (
+            <Text
+              style={[s.aviso, troca.tipo === "recusada" && s.avisoRecusa]}
+              testID="c6-carro-troca"
+            >
+              {troca.texto}
+            </Text>
+          )}
+          {chofer && (
+            <View style={[s.linhaCalificacion, s.linhaComDivisorTopo]}>
+              <Text style={s.calificacion} testID="c6-calificacion">
+                {calificacao && calificacao.media !== null
+                  ? tc.calificacion(calificacao.media, calificacao.n)
+                  : tc.semCalificacion}
+              </Text>
             </View>
           )}
         </View>
@@ -375,6 +363,36 @@ export default function C6() {
   );
 }
 
+/** [Cambiar] / [Cambiar foto] / [Ver qué] dentro do cartão do perfil */
+function Botaozinho({
+  testID,
+  titulo,
+  desligado,
+  onPress,
+}: {
+  testID: string;
+  titulo: string;
+  desligado?: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: desligado }}
+      disabled={desligado}
+      onPress={onPress}
+      style={({ pressed }) => [
+        s.mudar,
+        desligado && { opacity: 0.45 },
+        pressed && { opacity: 0.7 },
+      ]}
+    >
+      <Text style={s.mudarTexto}>{titulo}</Text>
+    </Pressable>
+  );
+}
+
 /** › à direita do item */
 function Seta() {
   return <Icone nome="seguir" cor={cor.cinza500} tamanho={22} traco={2.2} />;
@@ -449,7 +467,29 @@ const s = StyleSheet.create({
     minHeight: 72,
     paddingVertical: 8,
   },
-  linhaComDivisor: { borderBottomWidth: 1, borderBottomColor: cor.cinza200 },
+  linhaComDivisorTopo: { borderTopWidth: 1, borderTopColor: cor.cinza200 },
+  botoesPerfil: { flexDirection: "row", gap: 10, paddingBottom: 10 },
+  aviso: {
+    fontSize: 15,
+    lineHeight: 20,
+    color: cor.cinza500,
+    paddingBottom: 10,
+  },
+  avisoRecusa: { color: cor.vermelho },
+  link: {
+    fontSize: 15,
+    lineHeight: 20,
+    fontWeight: "600",
+    color: cor.azul,
+    paddingBottom: 12,
+  },
+  linhaCalificacion: { paddingVertical: 16 },
+  calificacion: {
+    fontSize: 16,
+    lineHeight: 21,
+    fontWeight: "600",
+    color: cor.preto,
+  },
   linhaTexto: { flex: 1, minWidth: 0 },
   avatar: {
     width: 44,
@@ -460,21 +500,7 @@ const s = StyleSheet.create({
     justifyContent: "center",
   },
   avatarCarro: { backgroundColor: cor.branco, overflow: "hidden" },
-  avatarLetra: { fontSize: 20, fontWeight: "700", color: cor.branco },
-  nome: { fontSize: 19, lineHeight: 23, fontWeight: "700", color: cor.preto },
-  campoNome: {
-    fontSize: 19,
-    fontWeight: "700",
-    color: cor.preto,
-    backgroundColor: cor.branco,
-    borderRadius: 12,
-    borderWidth: 2,
-    borderColor: cor.azul,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-  },
-  campoErro: { borderColor: cor.vermelho },
-  erro: { fontSize: 15, color: cor.vermelho, paddingBottom: 10 },
+  nome: { fontSize: 17, lineHeight: 22, fontWeight: "700", color: cor.preto },
   sub: { fontSize: 15, lineHeight: 20, color: cor.cinza500, marginTop: 2 },
   carro: { fontSize: 17, lineHeight: 21, fontWeight: "700", color: cor.preto },
   mudar: {
@@ -489,7 +515,6 @@ const s = StyleSheet.create({
     elevation: 1,
   },
   mudarTexto: { fontSize: 16, fontWeight: "700", color: cor.preto },
-  guardar: { width: 110 },
   menu: { marginTop: 12 },
   item: {
     flexDirection: "row",

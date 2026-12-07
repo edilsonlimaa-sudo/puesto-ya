@@ -1,5 +1,5 @@
-// Faixa da revisão no topo da P1 e da CH1 (spec "Estados da revisão"; D-080): fica nos
-// _layout.tsx de (pasajero) e (chofer), acima da pilha, só em /destino e /letrero.
+// Faixa no topo da P1 e da CH1 (spec "Estados da revisão" e C4; D-080): fica nos _layout.tsx
+// de (pasajero) e (chofer), acima da pilha. O que mostrar vem de faixaDoTopo (revisao.ts).
 import { type Href, router, usePathname } from "expo-router";
 import { useEffect, useState } from "react";
 import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
@@ -8,9 +8,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useConfig, useEstado } from "@/api/consultas";
 import { linkWhatsApp } from "@/componentes/chofer/conta";
 import { cor, espaco } from "@/componentes/tema";
-import { faixaVerificacao } from "@/estado/verificacao";
 
-import { conteudoFaixa, mostraFaixa } from "./revisao";
+import { faixaDoTopo } from "./revisao";
 
 export function FaixaRevisao({ escuro }: { escuro?: boolean }) {
   const caminho = usePathname();
@@ -24,15 +23,16 @@ export function FaixaRevisao({ escuro }: { escuro?: boolean }) {
     return () => clearInterval(id);
   }, []);
 
-  if (!estado || !mostraFaixa(caminho)) return null;
-  const f = faixaVerificacao(estado.verificacao, agora);
+  const f = estado ? faixaDoTopo(estado, caminho, agora) : null;
   if (!f) return null;
-  const { texto, acao } = conteudoFaixa(f);
-  const alerta = f === "rechazada" || f === "bloqueada";
-  const mostraAcao = acao && (acao.tipo === "verQue" || whatsapp);
+  const { texto, apoio, acao, alerta } = f;
+  const abreWhatsapp = acao?.tipo === "escribenos" || acao?.tipo === "whatsapp";
+  const mostraAcao = acao && (!abreWhatsapp || whatsapp);
+  const claro = escuro && !alerta;
 
   function tocar() {
     if (acao?.tipo === "verQue") router.push("/verifica/falta" as Href);
+    else if (acao?.tipo === "fotoCarro") router.push("/verifica/carro" as Href);
     else if (whatsapp) void Linking.openURL(whatsapp);
   }
 
@@ -58,9 +58,14 @@ export function FaixaRevisao({ escuro }: { escuro?: boolean }) {
           },
         ]}
       >
-        <Text style={[s.texto, escuro && !alerta && { color: cor.branco }]}>
-          {texto}
-        </Text>
+        <View style={s.textos}>
+          <Text style={[s.texto, claro && { color: cor.branco }]}>{texto}</Text>
+          {apoio && (
+            <Text style={[s.apoio, claro && { color: cor.noiteTexto2 }]}>
+              {apoio}
+            </Text>
+          )}
+        </View>
         {mostraAcao && (
           <Pressable
             testID="faixa-revisao-acao"
@@ -69,13 +74,11 @@ export function FaixaRevisao({ escuro }: { escuro?: boolean }) {
             hitSlop={8}
             style={({ pressed }) => [
               s.acao,
-              escuro && !alerta && s.acaoEscura,
+              claro && s.acaoEscura,
               pressed && { opacity: 0.7 },
             ]}
           >
-            <Text
-              style={[s.acaoTexto, escuro && !alerta && { color: cor.preto }]}
-            >
+            <Text style={[s.acaoTexto, claro && { color: cor.preto }]}>
               {acao.rotulo}
             </Text>
           </Pressable>
@@ -96,14 +99,14 @@ const s = StyleSheet.create({
     paddingHorizontal: 16,
     borderRadius: 18,
   },
+  textos: { flex: 1, minWidth: 180, gap: 4 },
   texto: {
-    flex: 1,
-    minWidth: 180,
     fontSize: 15,
     lineHeight: 20,
     fontWeight: "500",
     color: cor.preto,
   },
+  apoio: { fontSize: 14, lineHeight: 19, color: cor.cinza500 },
   acao: {
     minHeight: 40,
     paddingHorizontal: 14,

@@ -1,9 +1,10 @@
-import type { Verificacao, VerificacaoEstado } from "@/api/tipos";
+import type { EstadoAtual, Verificacao, VerificacaoEstado } from "@/api/tipos";
 import { t } from "@/textos/es";
 
 import {
   conteudoFaixa,
   estadoV7,
+  faixaDoTopo,
   mostraFaixa,
   motivosEmOrdem,
   rejeicaoVista,
@@ -102,5 +103,85 @@ describe("V7", () => {
     const reenvio = conta({ estado: "rascunho", tentativa: 2 });
     expect(rejeicaoVista(estadoV7(ver("rechazada", reenvio)))).toBeNull();
     expect(rejeicaoVista({ tipo: "bloqueada" })).toBeNull();
+  });
+});
+
+describe("faixa do topo (P1/CH1)", () => {
+  const agora = Date.parse("2026-12-07T12:00:00Z");
+  function e(
+    papel: "chofer" | "passageiro",
+    v: Partial<VerificacaoEstado>,
+  ): Pick<EstadoAtual, "verificacao" | "usuario"> {
+    return {
+      usuario: { papel } as EstadoAtual["usuario"],
+      verificacao: {
+        estado: "aprobada",
+        obrigatoria: true,
+        conta: null,
+        carro: null,
+        perfil: null,
+        carro_pendente: null,
+        ...v,
+      },
+    };
+  }
+  const trocaEmRevisao = {
+    carro: conta({ tipo: "carro", estado: "en_revision", motivos: [] }),
+    carro_pendente: {
+      modelo: "Aveo",
+      cor: "gris",
+      placa: "AB456CD",
+      puestos_total: 4,
+    },
+  };
+
+  it("fora da P1/CH1, nada", () => {
+    expect(
+      faixaDoTopo(e("passageiro", { estado: "en_revision" }), "/carros", agora),
+    ).toBeNull();
+  });
+
+  it("a da verificação vem primeiro", () => {
+    const f = faixaDoTopo(
+      e("chofer", { estado: "rechazada", ...trocaEmRevisao }),
+      "/letrero",
+      agora,
+    );
+    expect(f).toMatchObject({
+      texto: t.verificacao.faixa.rechazada,
+      alerta: true,
+    });
+  });
+
+  it("troca de carro em revisão: só na CH1, com o aviso do carro anterior", () => {
+    const f = faixaDoTopo(e("chofer", trocaEmRevisao), "/letrero", agora);
+    expect(f?.texto).toMatch(/^Carro nuevo en revisión: Aveo gris/);
+    expect(f?.apoio).toBe(t.verificacao.carroAnterior);
+    expect(f?.acao).toBeNull();
+    expect(
+      faixaDoTopo(e("chofer", trocaEmRevisao), "/destino", agora),
+    ).toBeNull();
+  });
+
+  it("troca de carro recusada: [Tomar otra foto]", () => {
+    const f = faixaDoTopo(
+      e("chofer", {
+        carro: conta({
+          tipo: "carro",
+          estado: "rechazada",
+          motivos: ["placa"],
+        }),
+      }),
+      "/letrero",
+      agora,
+    );
+    expect(f).toMatchObject({
+      acao: { tipo: "fotoCarro", rotulo: t.verificacao.tomarOtraFoto },
+      alerta: true,
+    });
+  });
+
+  it("aprovada e sem troca: nada", () => {
+    expect(faixaDoTopo(e("chofer", {}), "/letrero", agora)).toBeNull();
   });
 });
