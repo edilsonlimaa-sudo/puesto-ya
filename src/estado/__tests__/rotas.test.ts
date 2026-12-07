@@ -312,6 +312,11 @@ describe("rotaPara · verificação (spec §1.4 item 5, D-080)", () => {
     expect(podeFicar("/datos", "/verifica")).toBe(true);
     expect(podeFicar("/destino", "/verifica")).toBe(false);
     expect(podeFicar("/verifica/perfil", "/prepara")).toBe(true);
+    // sem C5 depois de uma rejeição: a V7 vista não tira a pessoa do reenvio
+    expect(podeFicar("/verifica/falta", "/prepara")).toBe(true);
+    expect(podeFicar("/verifica/selfie", "/prepara")).toBe(true);
+    expect(podeFicar("/datos", "/prepara")).toBe(true);
+    expect(podeFicar("/destino", "/prepara")).toBe(false);
   });
 });
 

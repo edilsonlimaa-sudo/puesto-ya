@@ -20,6 +20,7 @@ import { CHAVES, queryClient, useEstado } from "@/api/consultas";
 import { ErroServidor } from "@/api/resposta";
 import type { CarroLista, PedidoPassageiro } from "@/api/tipos";
 import { BotaoAcao } from "@/componentes/BotaoAcao";
+import { DialogoNaoAprovado } from "@/componentes/cadastro/DialogoNaoAprovado";
 import { CarroLado } from "@/componentes/CarroLado";
 import { Dialogo } from "@/componentes/Dialogo";
 import { Simbolo } from "@/componentes/Logo";
@@ -188,6 +189,8 @@ export default function P4() {
     if (r.erro !== "estado_mudou") setErro(true);
   }
 
+  const [naoAprovado, setNaoAprovado] = useState(false);
+
   async function siApartar() {
     const c = proximo.data;
     if (!pedido || !c) return;
@@ -209,6 +212,12 @@ export default function P4() {
       });
     } catch {
       setErro(true);
+      return;
+    }
+    if (!r.ok && r.erro === "nao_aprovado") {
+      // D-080: a conta deixou de valer no meio do caminho; o servidor manda (R7).
+      void queryClient.invalidateQueries({ queryKey: CHAVES.estado });
+      setNaoAprovado(true);
       return;
     }
     const falha = falhaProximo(r);
@@ -290,6 +299,14 @@ export default function P4() {
           </View>
         ) : (
           <View style={s.cartaoVazio} />
+        )}
+        {estado.data && (
+          <DialogoNaoAprovado
+            visivel={naoAprovado}
+            verificacao={estado.data.verificacao}
+            acao="apartar"
+            onFechar={() => setNaoAprovado(false)}
+          />
         )}
       </View>
     );

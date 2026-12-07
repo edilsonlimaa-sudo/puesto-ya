@@ -141,8 +141,10 @@ const PERMITIDAS: Partial<Record<Rota, Rota[]>> = {
   "/verifica": [...VERIFICA, "/datos", "/carro"],
   "/verifica/perfil": [...VERIFICA],
   "/verifica/falta": [...VERIFICA, "/datos", "/carro"],
-  // A V6 mostra "Recibimos tus fotos…" por 2 s antes de seguir para a C5.
-  "/prepara": ["/prepara", "/verifica/perfil"],
+  // A V6 mostra "Recibimos tus fotos…" por 2 s antes de seguir para a C5. Quem perdeu a C5
+  // (aparelho novo, reinstalou) depois de uma rejeição vê a V7, que a marca como vista e a
+  // rotaPara passa a dar /prepara: a V7 e o reenvio (C3, V2–V6) continuam valendo.
+  "/prepara": ["/prepara", ...VERIFICA, "/datos", "/carro"],
   // P4 e P5 também ficam quando o pedido/apartado acaba de fechar e a rotaPara volta à P1:
   // a tela mostra o fim (B3a/B3b com o próximo carro, "¡Buen viaje!", vencido…) e só sai
   // pelo toque da passageira. Sem nada para mostrar, a própria tela vai à /destino.

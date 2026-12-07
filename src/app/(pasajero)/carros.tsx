@@ -26,6 +26,7 @@ import { CHAVES, queryClient, useEstado } from "@/api/consultas";
 import { ErroSemSinal, ErroServidor } from "@/api/resposta";
 import type { CarroLista } from "@/api/tipos";
 import { BotaoAcao, useSemSinal } from "@/componentes/BotaoAcao";
+import { DialogoNaoAprovado } from "@/componentes/cadastro/DialogoNaoAprovado";
 import { Dialogo } from "@/componentes/Dialogo";
 import { Faixa } from "@/componentes/Faixa";
 import { Icone } from "@/componentes/Icone";
@@ -58,6 +59,7 @@ import {
   type Lista,
 } from "@/componentes/pasajero/p3";
 import { cor, espaco, raio, texto } from "@/componentes/tema";
+import { contaLiberada } from "@/estado/verificacao";
 import { lerUltimaEsquina } from "@/local/loDeSiempre";
 import { registrarEvento } from "@/servicos/eventos";
 import { Mapa } from "@/servicos/mapa";
@@ -232,6 +234,8 @@ export default function P3() {
   // D-053: sem permissão de avisos, um único diálogo antes de apartar.
   const [semAvisosPara, setSemAvisosPara] = useState<CarroLista | null>(null);
   const apartarIgualRef = useRef(false);
+  // D-080: conta ainda não aprovada (com a trava ligada) → o diálogo explica, sem pedido.
+  const [naoAprovado, setNaoAprovado] = useState(false);
 
   const [tela, setTela] = useState({ largura: 0, altura: 0 });
   const [alturaFolha, setAlturaFolha] = useState(0);
@@ -268,6 +272,12 @@ export default function P3() {
       setFalha(e instanceof ErroSemSinal ? "semSinal" : "erro");
       return;
     }
+    if (!r.ok && r.erro === "nao_aprovado") {
+      // O app achava que estava liberada: o servidor manda (R7).
+      void queryClient.invalidateQueries({ queryKey: CHAVES.estado });
+      setNaoAprovado(true);
+      return;
+    }
     const f = falhaApartar(r);
     if (f === null || f === "estadoMudou") {
       // Pedido criado (→ P4) ou já há outro pedido/apartado: a guarda leva à tela.
@@ -280,6 +290,11 @@ export default function P3() {
   }
 
   async function tocarApartar(c: CarroLista) {
+    const v = estado.data?.verificacao;
+    if (v && !contaLiberada(v)) {
+      setNaoAprovado(true);
+      return;
+    }
     if (!apartarIgualRef.current && (await lerAvisos()) !== "concedida") {
       setSemAvisosPara(c);
       return;
@@ -563,6 +578,14 @@ export default function P3() {
           },
         ]}
       />
+      {estado.data && (
+        <DialogoNaoAprovado
+          visivel={naoAprovado}
+          verificacao={estado.data.verificacao}
+          acao="apartar"
+          onFechar={() => setNaoAprovado(false)}
+        />
+      )}
     </View>
   );
 }
