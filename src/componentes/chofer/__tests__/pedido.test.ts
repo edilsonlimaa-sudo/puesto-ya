@@ -1,6 +1,7 @@
 import type { PedidoChofer } from "@/api/tipos";
 
 import {
+  contadorPassageira,
   fimSemResposta,
   fracaoBarra,
   pedidoAberto,
@@ -77,5 +78,25 @@ describe("CH2 antes do recibo", () => {
       tipo: "some",
     });
     expect(fimSemResposta("A4", semRecibo, t0)).toEqual({ tipo: "cancelado" });
+  });
+});
+
+describe("contadorPassageira (D-083, PY-325)", () => {
+  it("3 ou mais viagens: N viajes en Puesto Ya", () => {
+    expect(contadorPassageira({ viagens: 12, cuenta_nueva: false })).toBe(
+      "12 viajes en Puesto Ya",
+    );
+    expect(contadorPassageira({ viagens: 3 })).toBe("3 viajes en Puesto Ya");
+  });
+  it("menos de 3: Cuenta nueva", () => {
+    expect(contadorPassageira({ viagens: null, cuenta_nueva: true })).toBe(
+      "Cuenta nueva",
+    );
+  });
+  it("nunca mostra 1 ou 2 viagens (o servidor não manda; se mandar, nada)", () => {
+    expect(contadorPassageira({ viagens: 2, cuenta_nueva: false })).toBeNull();
+  });
+  it("servidor velho, sem os campos: nada", () => {
+    expect(contadorPassageira({})).toBeNull();
   });
 });

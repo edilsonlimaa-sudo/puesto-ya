@@ -1,6 +1,7 @@
 // CH2 dentro do app (spec CH2; ch2-pedido.png): cobre a CH3 enquanto o pedido está
 // aberto. Texto grande; metade de baixo é botão: [No] ~1/3 e [Sí, paso] ~2/3.
 // Toques ignorados nos primeiros 0,8 s. A barra vem do `expira_em` do servidor.
+// Contador dela (D-083): "12 viajes en Puesto Ya" ou "Cuenta nueva"; sem nome e sem foto.
 import { useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -16,6 +17,7 @@ import { avisos } from "@/textos/es/avisos";
 import { aDistancia } from "@/textos/formato";
 
 import {
+  contadorPassageira,
   fimSemResposta,
   type FimPedido,
   fracaoBarra,
@@ -111,6 +113,7 @@ export function PedidoCH2({
   }
 
   const fracao = fracaoBarra(pedido, agoraServidor(dif, agora));
+  const contador = contadorPassageira(pedido);
   return (
     <SafeAreaView style={s.tela} testID="ch2">
       <View style={s.barra}>
@@ -134,6 +137,11 @@ export function PedidoCH2({
         <Text style={s.pessoas}>
           {`${avisos.personas(pedido.cuantos)}, ${aDistancia(pedido.distancia_m)}`}
         </Text>
+        {contador && (
+          <Text style={s.contador} testID="ch2-contador">
+            {contador}
+          </Text>
+        )}
       </View>
       <View style={s.botoes}>
         <Pressable
@@ -228,6 +236,7 @@ const s = StyleSheet.create({
     color: cor.preto,
   },
   pessoas: { fontSize: 22, color: cor.noiteTexto2 },
+  contador: { fontSize: 17, color: cor.noiteTexto2, marginTop: -6 },
   botoes: {
     height: "45%",
     flexDirection: "row",

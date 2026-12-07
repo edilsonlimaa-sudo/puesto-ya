@@ -9,6 +9,7 @@ import {
   cartoes,
   chegou,
   emDestaque,
+  fotoAtiva,
   modoCartao,
   podeAquiEstoy,
 } from "../regrasApartado";
@@ -118,5 +119,27 @@ describe("[Aquí estoy] (D-077)", () => {
       podeAquiEstoy({ estado: "tolerancia_vencida", distancia_m: 10 }),
     ).toBe(false);
     expect(podeAquiEstoy({ estado: "perto", distancia_m: null })).toBe(false);
+  });
+});
+
+describe("fotoAtiva (D-081, PY-324)", () => {
+  it("mostra o caminho com o apartado aberto, em qualquer estado ativo", () => {
+    for (const estado of [
+      "ativo",
+      "perto",
+      "chegando",
+      "tolerancia",
+      "tolerancia_vencida",
+    ] as const)
+      expect(fotoAtiva({ estado, foto: "u/v/perfil.jpg" })).toBe(
+        "u/v/perfil.jpg",
+      );
+  });
+  it("some quando o apartado fecha, mesmo com o caminho velho na tela", () => {
+    expect(fotoAtiva({ estado: "fechado", foto: "u/v/perfil.jpg" })).toBeNull();
+  });
+  it("sem foto (ou servidor velho): null, a tela mostra a inicial", () => {
+    expect(fotoAtiva({ estado: "ativo", foto: null })).toBeNull();
+    expect(fotoAtiva({ estado: "ativo" })).toBeNull();
   });
 });
