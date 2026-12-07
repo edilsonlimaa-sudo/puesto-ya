@@ -168,6 +168,8 @@ function Camera({
   const [perm, setPerm] = useState<PermCamera | null>(null);
   const [naoAbre, setNaoAbre] = useState(!cameraDisponivel);
   const [tentativaCamera, setTentativaCamera] = useState(0);
+  // Novas tentativas sozinhas depois de um erro ao abrir (zera no [Reintentar]).
+  const [automaticas, setAutomaticas] = useState(0);
   const [pronta, setPronta] = useState(false);
   const [tirando, setTirando] = useState(false);
   const [quadro, setQuadro] = useState({ w: 0, h: 0 });
@@ -333,10 +335,13 @@ function Camera({
               animateShutter={false}
               onCameraReady={() => setPronta(true)}
               onMountError={() => {
-                // A câmera da tela anterior pode ainda estar sendo solta: uma nova tentativa
-                // sozinha antes do "No pudimos abrir la cámara".
-                if (tentativaCamera === 0)
-                  setTimeout(() => setTentativaCamera(1), 700);
+                // A câmera da tela anterior pode ainda estar sendo solta: duas novas
+                // tentativas sozinhas antes do "No pudimos abrir la cámara".
+                if (automaticas < 2)
+                  setTimeout(() => {
+                    setAutomaticas((n) => n + 1);
+                    setTentativaCamera((n) => n + 1);
+                  }, 800);
                 else setNaoAbre(true);
               }}
             />
@@ -388,6 +393,7 @@ function Camera({
                 aoPermitir={async () => setPerm(await pedirPermissaoCamera())}
                 aoReintentar={() => {
                   setNaoAbre(!cameraDisponivel);
+                  setAutomaticas(0);
                   setPronta(false);
                   setTentativaCamera((n) => n + 1);
                 }}
