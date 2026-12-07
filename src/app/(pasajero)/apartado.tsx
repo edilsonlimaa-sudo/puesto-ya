@@ -21,7 +21,7 @@ import {
 } from "@/componentes/pasajero/FolhaCancelar";
 import { Faixa } from "@/componentes/Faixa";
 import { FotoPerfil } from "@/componentes/FotoPerfil";
-import { Viagens } from "@/componentes/pasajero/CartaoCarro";
+import { Sinais } from "@/componentes/pasajero/CartaoCarro";
 import { Icone } from "@/componentes/Icone";
 import {
   lerApartadoCache,
@@ -677,7 +677,7 @@ export default function P5() {
             {placaTexto ? <Placa texto={placaTexto} /> : null}
           </View>
           <View style={s.sinais}>
-            <Viagens carro={ap.carro} />
+            <Sinais carro={ap.carro} />
           </View>
           {placaTexto ? (
             <View style={s.mira}>
