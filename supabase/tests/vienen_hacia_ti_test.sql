@@ -1,10 +1,10 @@
--- PY-083/084/085 · "Vienen hacia ti" (D-036, D-055): núcleo, movimento e motivos de saída.
+-- PY-083/084/085 + PY-305 · Lista (D-036 → D-075, D-055): núcleo, direção, histerese e motivos de saída.
 -- Esquina em (9.75, -63.18); os carros vêm do sul, na mesma longitude: a distância
 -- até a esquina é a diferença de latitude (≈ 110,6 km por grau aqui).
 BEGIN;
 -- O banco local é compartilhado (simulador, trilhas): o teste começa sem sessões
 DELETE FROM public.sessoes_rodar;
-SELECT plan(16);
+SELECT plan(21);
 
 INSERT INTO auth.users (id, phone, aud, role) VALUES
   ('00000000-0000-0000-0083-0000000000a1', '584149983000', 'authenticated', 'authenticated'),
@@ -63,52 +63,92 @@ SELECT pg_temp.chofer(13, 700,  700,  600,  500);                      -- já pa
 
 CREATE FUNCTION pg_temp.lista(cuantos int default 1, perto boolean default false) RETURNS int[]
 LANGUAGE sql AS $$
-  SELECT array_agg(right(c.chofer_id::text, 2)::int ORDER BY c.distancia_m)
-    FROM interno.candidatos((SELECT id FROM b), cuantos, perto) c $$;
+  SELECT array_agg(right(c.chofer_id::text, 2)::int ORDER BY o)
+    FROM interno.candidatos((SELECT id FROM b), cuantos, perto) WITH ORDINALITY AS x(chofer_id, sessao_id, nome,
+         modelo, cor, ponta_origem, ponta_destino, livres, distancia_m, lat, lng, direcao, perto, o)
+    JOIN LATERAL (SELECT x.chofer_id) c ON true $$;
+CREATE FUNCTION pg_temp.campo(n int, col text, perto boolean default true) RETURNS text LANGUAGE sql AS $$
+  SELECT to_jsonb(c) ->> col FROM interno.candidatos((SELECT id FROM b), 1, perto) c
+   WHERE c.chofer_id = pg_temp.uid(n) $$;
 
--- ── PY-083 · núcleo ───────────────────────────────────────────────────────
--- fora: ping velho (2), sentido (3), < 150 m (5), > 1 km (6); ordem por distância
-SELECT is(pg_temp.lista(), ARRAY[9, 1, 4, 7],
-  'só quem vem chegando, entre 150 m e 1 km, com ping < 40 s e no sentido certo, por distância');
-SELECT is(pg_temp.lista(2), ARRAY[9, 1, 7], '¿Cuántos? 2: o carro com 1 libre sai');
-SELECT ok(5 = ANY(pg_temp.lista(1, true)), 'incluir_perto traz o carro a < 150 m');
-SELECT is((SELECT distancia_m FROM interno.candidatos((SELECT id FROM b), 1)
-            WHERE chofer_id = pg_temp.uid(9)), 400, 'distância arredondada a 50 m');
+-- ── PY-305 (D-075) · todos os carros do letreiro num raio de 5 km ─────────────
+UPDATE public.parametros SET valor = 8 WHERE chave = 'lista_max_carros';
+-- fora: ping velho (2), sentido (3), < 150 m sem incluir_perto (5). Primeiro os que vêm, por
+-- distância (9, 1, 4, 7, 6 — o de 1,2 km agora entra); depois os outros (10, 8, 12 a 400–500 m);
+-- 11 e 13 ficam fora pelo limite de 8.
+SELECT is((pg_temp.lista())[1:5], ARRAY[9, 1, 4, 7, 6], 'primeiro os que vêm, por distância, até 5 km');
+SELECT is((SELECT array_agg(x ORDER BY x) FROM unnest((pg_temp.lista())[6:]) x), ARRAY[8, 10, 12],
+  'depois os outros, por distância, até lista_max_carros');
+SELECT ok(NOT (pg_temp.lista() && ARRAY[2, 3, 5]), 'ping velho, sentido errado e < 150 m (sem incluir_perto) ficam fora');
+SELECT ok(NOT 4 = ANY(pg_temp.lista(2)), '¿Cuántos? 2: o carro com 1 libre sai');
 UPDATE public.parametros SET valor = 2 WHERE chave = 'lista_max_carros';
 SELECT is(pg_temp.lista(), ARRAY[9, 1], 'limite de carros (lista_max_carros)');
-UPDATE public.parametros SET valor = 5 WHERE chave = 'lista_max_carros';
+UPDATE public.parametros SET valor = 20 WHERE chave = 'lista_max_carros';
 
--- ── PY-084 · movimento ────────────────────────────────────────────────────
-SELECT ok(NOT 8 = ANY(pg_temp.lista()), 'não se aproxima (caiu < 50 m): fora');
-SELECT ok(9 = ANY(pg_temp.lista()) AND NOT 10 = ANY(pg_temp.lista()), 'parado 59 s fica; 61 s sai');
-SELECT ok(NOT 11 = ANY(pg_temp.lista()), 'se afastando do último ponto em movimento: fora');
-SELECT ok(NOT 12 = ANY(pg_temp.lista()), 'pontos em movimento com mais de 90 s não contam: fora');
+-- direção bruta: vem / outra / parado
+SELECT is(ARRAY[pg_temp.campo(9, 'direcao'), pg_temp.campo(8, 'direcao'), pg_temp.campo(11, 'direcao'),
+                pg_temp.campo(13, 'direcao'), pg_temp.campo(10, 'direcao'), pg_temp.campo(12, 'direcao')],
+  ARRAY['vem', 'outra', 'outra', 'outra', 'parado', 'parado'],
+  'vem (caiu ≥ 50 m); outra (caiu pouco, se afasta, já passou); parado (> 60 s ou sem pontos em movimento)');
+SELECT is(pg_temp.campo(5, 'perto'), 'true', 'incluir_perto traz o carro a < 150 m marcado como perto');
+SELECT is(ARRAY[pg_temp.campo(9, 'distancia_m'), pg_temp.campo(6, 'distancia_m')], ARRAY['400', '1000'],
+  'distância em passos de 100 m abaixo de 1 km e de 500 m acima');
+UPDATE public.parametros SET valor = 8 WHERE chave = 'lista_max_carros';
 
 -- ── PY-085 · vienen_hacia_ti e motivos ────────────────────────────────────
 CREATE FUNCTION pg_temp.vienen(cuantos int, exibidos int[], modo text) RETURNS jsonb LANGUAGE sql AS $$
   SELECT testes.chamar('00000000-0000-0000-0083-0000000000a1',
     format('SELECT public.vienen_hacia_ti(%L, %s, %L::uuid[], %L)', (SELECT id FROM b), cuantos,
            (SELECT coalesce(array_agg(pg_temp.uid(x)), '{}') FROM unnest(exibidos) x), modo)) $$;
+CREATE FUNCTION pg_temp.dir(n int) RETURNS text LANGUAGE sql AS $$
+  SELECT e ->> 'direcao' FROM jsonb_array_elements(pg_temp.vienen(1, '{}', 'lista') -> 'carros') e
+   WHERE e ->> 'chofer_id' = pg_temp.uid(n)::text $$;
 
-SELECT is(jsonb_array_length(pg_temp.vienen(1, '{}', 'abertura') -> 'carros'), 4, 'abertura devolve os carros');
+SELECT is(jsonb_array_length(pg_temp.vienen(1, '{}', 'abertura') -> 'carros'), 8,
+  'abertura devolve os carros (com o de < 150 m)');
+SELECT is((SELECT e ->> 'perto' FROM jsonb_array_elements(pg_temp.vienen(1, '{}', 'lista') -> 'carros') e
+            WHERE e ->> 'chofer_id' = pg_temp.uid(5)::text), 'true', 'o de < 150 m vem na lista com perto');
 -- PY-304 (D-074): a lista não entrega a posição exata de quem ela não apartou
 SELECT ok((SELECT bool_and((c ->> 'lat')::numeric % 0.00225 = 0 AND (c ->> 'lng')::numeric % 0.00225 = 0
              AND (c ->> 'lat')::numeric <> round((9.75 - 500 / 110600.0)::numeric, 6))
              FROM jsonb_array_elements(pg_temp.vienen(1, '{}', 'lista') -> 'carros') c),
   'posição dos carros em grade de ~250 m, nunca a exata');
-SELECT pg_temp.vienen(1, '{}', 'lista');
 SELECT is((SELECT count(*)::int FROM public.eventos WHERE ts >= now() AND tipo = 'lista_exibida'
              AND usuario_id = '00000000-0000-0000-0083-0000000000a1'), 1,
   'lista_exibida só na abertura, não na atualização de 10 s');
-SELECT is(jsonb_array_length(pg_temp.vienen(1, '{}', 'proximo') -> 'carros'), 1, 'proximo: só o primeiro carro');
+SELECT is(pg_temp.vienen(1, '{}', 'proximo') #>> '{carros,0,chofer_id}', pg_temp.uid(9)::text,
+  'proximo: só o primeiro que vem (o de < 150 m não, porque não se aparta)');
 
--- o carro 1 deixa de rodar; os outros estão fora da lista por um motivo cada
+-- histerese (D-075): o 8 passa a vir; a tela só troca depois de 30 s
+SELECT is(pg_temp.dir(8), 'outra', 'histerese: começa como outra');
+UPDATE public.posicoes_chofer SET m3_geo = pg_temp.sul(700), m2_geo = pg_temp.sul(600)
+ WHERE chofer_id = pg_temp.uid(8);
+SELECT is(pg_temp.dir(8), 'outra', 'passou a vir, mas a tela ainda mostra outra (< 30 s)');
+UPDATE public.direcao_exibida SET bruta_desde = bruta_desde - interval '31 seconds'
+ WHERE sessao_id = (SELECT sessao_id FROM public.posicoes_chofer WHERE chofer_id = pg_temp.uid(8));
+SELECT is(pg_temp.dir(8), 'vem', 'vindo há mais de 30 s: a tela troca para vem');
+
+-- No há < 30 min, em outra busca: a mesma passageira não vê esse chofer
+INSERT INTO public.buscas (id, passageiro_id, ponta, ponta_norm, esquina, encerrada_em, encerrada_motivo)
+VALUES ('00000000-0000-0000-0083-00000000b0b0', '00000000-0000-0000-0083-0000000000a1', 'Tipuro', 'tipuro',
+        pg_temp.sul(0), now(), 'substituida');
+INSERT INTO public.pedidos (busca_id, passageiro_id, chofer_id, sessao_id, cuantos, distancia_m, origem, estado,
+                            expira_em, respondido_em)
+SELECT '00000000-0000-0000-0083-00000000b0b0', '00000000-0000-0000-0083-0000000000a1', s.chofer_id, s.id, 1, 500,
+       'lista', 'recusado', now(), now() - interval '10 minutes'
+  FROM public.sessoes_rodar s WHERE s.chofer_id = pg_temp.uid(7) AND s.estado = 'rodando';
+SELECT ok(NOT 7 = ANY(pg_temp.lista()), 'No há 10 min (outra busca): o 7 some para ela');
+UPDATE public.pedidos SET respondido_em = now() - interval '31 minutes'
+ WHERE busca_id = '00000000-0000-0000-0083-00000000b0b0';
+SELECT ok(7 = ANY(pg_temp.lista()), 'passados 30 min, o 7 volta');
+
+-- o carro 1 deixa de rodar; 2 e 3 estão fora por um motivo cada
 SELECT testes.chamar(pg_temp.uid(1), $$ SELECT public.deixar_de_rodar(true) $$);
 UPDATE public.usuarios SET suspenso = true WHERE id = pg_temp.uid(12);
 SELECT is((SELECT jsonb_object_agg(right(s ->> 'chofer_id', 2), s ->> 'motivo')
-             FROM jsonb_array_elements(pg_temp.vienen(1, ARRAY[1, 2, 3, 5, 8, 10, 12, 13], 'lista') -> 'saidas') s),
-  '{"01":"deixou_de_rodar","02":"sem_sinal","03":"trocou_sentido","05":"chegando","13":"ja_passou"}'::jsonb,
-  'um motivo por saída; não se aproximar (8), parado demais (10) e suspenso (12) somem sem cartão cinza');
+             FROM jsonb_array_elements(pg_temp.vienen(1, ARRAY[1, 2, 3, 12], 'lista') -> 'saidas') s),
+  '{"01":"deixou_de_rodar","02":"sem_sinal","03":"trocou_sentido"}'::jsonb,
+  'um motivo por saída; suspenso (12) some sem cartão cinza; sem chegando nem ja_passou (D-075)');
 SELECT is(pg_temp.vienen(2, ARRAY[4], 'lista') #>> '{saidas,0,motivo}', 'lotou', 'livres < ¿Cuántos? → lotou');
 SELECT is(testes.chamar('00000000-0000-0000-0083-0000000000a2',
             format('SELECT public.vienen_hacia_ti(%L, 1)', (SELECT id FROM b))) ->> 'erro', 'estado_mudou',

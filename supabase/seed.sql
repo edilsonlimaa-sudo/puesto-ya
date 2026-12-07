@@ -13,11 +13,11 @@ insert into public.parametros (chave, valor, minimo, maximo, descricao) values
   ('velocidade_parado_kmh',        5, null, null, 'Abaixo disso o carro está parado; trava a edição do letreiro (D-028)'),
   ('lista_raio_min_m',           150, null, null, 'Não se pede a carro mais perto que isso (D-028, D-036). Aceita sobrescrita por ponta'),
   ('ping_vivo_s',                 40, null, null, 'Sem ping há mais que isso, o carro sai da lista (D-036)'),
-  ('lista_raio_max_m',          1000, null, null, 'Raio da lista "Vienen hacia ti" (D-036). Aceita sobrescrita por ponta'),
+  ('lista_raio_max_m',          5000, null, null, 'Raio da lista "Vienen hacia ti" (D-036). Aceita sobrescrita por ponta'),
   ('aproximacao_m',               50, null, null, 'Queda mínima de distância para "se aproximando" (D-036). Aceita sobrescrita por ponta'),
   ('aproximacao_pings',            3, null, null, 'Janela de pings da aproximação (D-036)'),
   ('parado_na_lista_s',           60, null, null, 'Parado depois de se aproximar continua na lista (D-036). Aceita sobrescrita por ponta'),
-  ('lista_max_carros',             5, null, null, 'Cartões na lista (D-036)'),
+  ('lista_max_carros',             8, null, null, 'Cartões na lista (D-036)'),
   ('arredondar_m',                50, null, null, 'Arredondamento da distância na tela (D-036)'),
   ('apartado_max_min',            10,    5,   10, 'Teto do apartado até a tolerância começar (D-048, D-056)'),
   ('vencer_apos_tolerancia_min',   2, null, null, 'Vencimento depois do fim da tolerância (D-056)');
