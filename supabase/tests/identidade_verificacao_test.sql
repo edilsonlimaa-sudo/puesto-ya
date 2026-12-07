@@ -129,7 +129,10 @@ UPDATE public.usuarios SET teste = false WHERE id = pg_temp.u('c1');
 -- ── Painel: rejeitar a selfie ──────────────────────────────────────────────
 SELECT throws_ok($$ SELECT pg_temp.ch('a1', 'SELECT public.fila_verificacao()') $$, 'PY002', 'papel_errado',
   'só admin abre a fila');
-SELECT is(pg_temp.ch('ad', 'SELECT public.fila_verificacao()') #>> '{pendentes,0,usuario,cedula}', 'V12345678',
+-- o banco local é compartilhado com as trilhas: procura a conta do teste, não a 1ª da fila
+SELECT is((SELECT p #>> '{usuario,cedula}' FROM jsonb_array_elements(
+             pg_temp.ch('ad', 'SELECT public.fila_verificacao()') -> 'pendentes') p
+            WHERE p #>> '{usuario,id}' = pg_temp.u('a1')::text), 'V12345678',
   'na fila: a cédula digitada para conferir com a foto');
 SELECT is(pg_temp.ver_como('ad', 'a1'), 3, 'admin lê as fotos');
 SELECT is(pg_temp.decidir(pg_temp.v('a1'), false, '{licencia}') ->> 'campo', 'motivos',
