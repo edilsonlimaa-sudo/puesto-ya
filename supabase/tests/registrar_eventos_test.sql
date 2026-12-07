@@ -44,8 +44,8 @@ SELECT is(testes.chamar('00000000-0000-0000-0000-0000000006a1', $$ SELECT public
   '1', 'suspenso registra c8_exibida');
 
 SELECT ok(NOT ('sem_aproximacao_exibida' = ANY (interno.tipos_evento_cliente()))
-          AND NOT ('estrelas_pedidas' = ANY (interno.tipos_evento_cliente())),
-  'tipos [v1.1] fora da lista');
+          AND ('estrelas_pedidas' = ANY (interno.tipos_evento_cliente())),
+  'tipo [v1.1] fora da lista; estrelas_pedidas dentro (PY-315, D-083)');
 
 SELECT * FROM finish();
 ROLLBACK;

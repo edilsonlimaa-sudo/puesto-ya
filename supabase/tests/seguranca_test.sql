@@ -49,6 +49,7 @@ INSERT INTO permitidas (funcao, papel) VALUES
   ('public.posicao_embarque', 'authenticated'),
   ('public.aqui_estoy', 'authenticated'),
   -- PY-313
+  ('public.avaliar', 'authenticated'),                    -- PY-315
   ('public.salvar_identidade', 'authenticated'),
   ('public.iniciar_verificacao', 'authenticated'),
   ('public.enviar_verificacao', 'authenticated'),

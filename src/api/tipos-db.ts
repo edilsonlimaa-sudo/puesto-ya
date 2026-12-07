@@ -206,6 +206,53 @@ export type Database = {
         };
         Relationships: [];
       };
+      avaliacoes: {
+        Row: {
+          apartado_id: string;
+          chofer_id: string;
+          criado_em: string;
+          nota: number;
+          passageiro_id: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          apartado_id: string;
+          chofer_id: string;
+          criado_em?: string;
+          nota: number;
+          passageiro_id?: string | null;
+        };
+        Update: {
+          apartado_id?: string;
+          chofer_id?: string;
+          criado_em?: string;
+          nota?: number;
+          passageiro_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "avaliacoes_apartado_id_fkey";
+            columns: ["apartado_id"];
+            isOneToOne: true;
+            referencedRelation: "apartados";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "avaliacoes_chofer_id_fkey";
+            columns: ["chofer_id"];
+            isOneToOne: false;
+            referencedRelation: "usuarios";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "avaliacoes_passageiro_id_fkey";
+            columns: ["passageiro_id"];
+            isOneToOne: false;
+            referencedRelation: "usuarios";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       buscas: {
         Row: {
           arredondada: boolean;
@@ -1062,6 +1109,7 @@ export type Database = {
           testador: boolean;
           teste: boolean;
           verificacao: string;
+          viagens: number;
         };
         ComputedFields: never;
         Insert: {
@@ -1082,6 +1130,7 @@ export type Database = {
           testador?: boolean;
           teste?: boolean;
           verificacao?: string;
+          viagens?: number;
         };
         Update: {
           apellidos?: string | null;
@@ -1101,6 +1150,7 @@ export type Database = {
           testador?: boolean;
           teste?: boolean;
           verificacao?: string;
+          viagens?: number;
         };
         Relationships: [];
       };
@@ -1187,6 +1237,7 @@ export type Database = {
         Args: { p_dados?: Json; p_op: string };
         Returns: Json;
       };
+      avaliar: { Args: { p_apartado: string; p_nota: number }; Returns: Json };
       cancelar_pedido: { Args: { p_pedido: string }; Returns: Json };
       config_app: { Args: Record<PropertyKey, never>; Returns: Json };
       criar_busca: {

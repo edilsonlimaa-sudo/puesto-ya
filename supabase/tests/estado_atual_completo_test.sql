@@ -15,7 +15,7 @@ CREATE TEMP TABLE p1 AS SELECT (testes.chamar(pg_temp.u('a1'), format('SELECT pu
   (SELECT b FROM bs WHERE n = 1), pg_temp.u('c1'))) #>> '{pedido,id}')::uuid AS id;
 SELECT is(pg_temp.estado('a1') #>> '{pedido,estado}', 'criado', 'passageira reaberta no meio de um pedido: pedido (P4)');
 SELECT is((pg_temp.estado('c1') -> 'pedido') - 'id'::text - 'expira_em'::text - 'seq'::text - 'recibo_em'::text,
-  '{"estado":"criado","cuantos":1,"distancia_m":500,"repostado":false,"referencia":"frente a la panadería","esquina_nome":"Av. Orinoco con Av. Juncal"}'::jsonb,
+  '{"estado":"criado","cuantos":1,"distancia_m":500,"repostado":false,"referencia":"frente a la panadería","esquina_nome":"Av. Orinoco con Av. Juncal","viagens":null,"cuenta_nueva":true}'::jsonb,
   'chofer: o pedido aberto, sem o nome da passageira (CH2)');
 
 -- Sí → apartado: passageira na P5, chofer com o cartão "Te espera María"

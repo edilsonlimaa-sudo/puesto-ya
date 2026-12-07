@@ -46,8 +46,8 @@ SELECT is((SELECT jsonb_build_array(estado, puestos, distancia_atual_m, teto_em 
             WHERE pedido_id = (SELECT id FROM p1)),
   jsonb_build_array('ativo', 1, 500, interval '30 minutes'), 'apartado ativo a 500 m, teto de 30 min (D-075)');
 SELECT is((SELECT pg_temp.dados('a1', 'B1') - 'chofer_id' - 'pedido_id'),
-  '{"nome_chofer":"José","modelo":"Corsa","cor":"gris","placa":"AB123CD","ponta_origem":"Centro","ponta_destino":"Tipuro"}'::jsonb,
-  'B1 leva o carro, a placa e o letreiro (sem frase)');
+  '{"nome_chofer":"José","modelo":"Corsa","cor":"gris","placa":"AB123CD","ponta_origem":"Centro","ponta_destino":"Tipuro","viagens":0,"calificacao":null}'::jsonb,
+  'B1 leva o carro, a placa, o letreiro e os sinais do chofer (sem frase)');
 
 -- ── sem recibo em 5 s ──────────────────────────────────────────────────────
 CREATE TEMP TABLE p2 AS SELECT pg_temp.apartar(2, 2) AS id;

@@ -22,8 +22,8 @@ SELECT is((SELECT r #>> '{pedido,estado}' FROM r1), 'criado', 'apartar cria o pe
 SELECT is((SELECT expira_em - criado_em FROM public.pedidos WHERE passageiro_id = pg_temp.u('a1')),
   interval '5 seconds', 'expira_em = criado + recibo_pedido_s');
 SELECT is((SELECT envelope -> 'dados' FROM public.fila_push WHERE usuario_id = pg_temp.u('c1') AND tipo = 'A2'),
-  '{"esquina_nome":"Av. Orinoco con Av. Juncal","referencia":"frente a la panadería","cuantos":1,"distancia_m":500}'::jsonb,
-  'A2 ao chofer: esquina, referência, cuantos e distância, sem o nome da passageira (D-019)');
+  '{"esquina_nome":"Av. Orinoco con Av. Juncal","referencia":"frente a la panadería","cuantos":1,"distancia_m":500,"viagens":null,"cuenta_nueva":true}'::jsonb,
+  'A2 ao chofer: esquina, referência, cuantos, distância e "Cuenta nueva", sem o nome da passageira (D-019)');
 SELECT is((SELECT pedidos_recebidos FROM public.sessoes_rodar WHERE chofer_id = pg_temp.u('c1')), 1,
   'pedidos_recebidos + 1');
 SELECT is((SELECT dados ->> 'origem' FROM public.eventos WHERE ts >= now() AND tipo = 'pedido_criado' AND usuario_id = pg_temp.u('a1')),
