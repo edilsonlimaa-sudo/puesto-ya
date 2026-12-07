@@ -1,19 +1,16 @@
 {
   "expo": {
-    "name": "puestoya",
+    "name": "Puesto Ya",
     "slug": "puesto-ya",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "puestoya",
     "userInterfaceStyle": "automatic",
-    "ios": {
-      "icon": "./assets/expo.icon"
-    },
     "android": {
       "package": "com.puestoya.app",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#16181D",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -47,15 +44,17 @@
       [
         "expo-notifications",
         {
-          "sounds": ["./assets/sons/pedido.wav", "./assets/sons/llegando.wav"]
+          "sounds": ["./assets/sons/pedido.wav", "./assets/sons/llegando.wav"],
+          "icon": "./assets/images/notificacao.png",
+          "color": "#FFCB05"
         }
       ],
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#208AEF",
+          "backgroundColor": "#16181D",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "imageWidth": 120
         }
       ]
     ],
