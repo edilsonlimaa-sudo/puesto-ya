@@ -19,7 +19,7 @@ insert into public.parametros (chave, valor, minimo, maximo, descricao) values
   ('parado_na_lista_s',           60, null, null, 'Parado depois de se aproximar continua na lista (D-036). Aceita sobrescrita por ponta'),
   ('lista_max_carros',             8, null, null, 'Cartões na lista (D-036)'),
   ('arredondar_m',                50, null, null, 'Arredondamento da distância na tela (D-036)'),
-  ('apartado_max_min',            10,    5,   10, 'Teto do apartado até a tolerância começar (D-048, D-056)'),
+  ('apartado_max_min',            30,    5,   30, 'Teto do apartado até a tolerância começar (D-048, D-056)'),
   ('vencer_apos_tolerancia_min',   2, null, null, 'Vencimento depois do fim da tolerância (D-056)');
 
 -- ── Spec §5.3 (D-054, D-059) ─────────────────────────────────────────────────

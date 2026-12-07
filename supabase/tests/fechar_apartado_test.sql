@@ -62,10 +62,10 @@ SELECT testes.chamar(pg_temp.u('c4'), $$ SELECT public.deixar_de_rodar(true) $$)
 SELECT is(jsonb_build_array(pg_temp.resultado((SELECT id FROM ap WHERE n = 4)), pg_temp.tem('a4', 'B7')),
   '["chofer_parou", true]'::jsonb, 'deixou de rodar: chofer_parou + B7');
 
--- ── teto de 10 min: só em ativo/perto ──────────────────────────────────────
-UPDATE public.apartados SET estado = 'tolerancia', tolerancia_fim = interno.agora() + interval '20 minutes'
+-- ── teto de 30 min (D-075): só em ativo/perto ──────────────────────────────────────
+UPDATE public.apartados SET estado = 'tolerancia', tolerancia_fim = interno.agora() + interval '40 minutes'
  WHERE id = (SELECT id FROM ap WHERE n = 6);
-SELECT testes.avancar(601);
+SELECT testes.avancar(1801);
 SELECT interno.vencer_prazos();
 SELECT is(jsonb_build_array(pg_temp.resultado((SELECT id FROM ap WHERE n = 5)), pg_temp.tem('a5', 'B9'), pg_temp.tem('c5', 'A10')),
   '["vencido", true, true]'::jsonb, 'teto: vencido + B9 + A10');

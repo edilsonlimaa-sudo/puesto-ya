@@ -18,13 +18,13 @@ SET LOCAL teste.agora = '2026-12-05 12:00:00+00';
 SELECT is(interno.agora(), '2026-12-05 12:00:00+00'::timestamptz, 'agora obedece teste.agora');
 
 -- Parâmetros da spec §5.1 carregados pelo seed
-SELECT is((SELECT valor FROM public.parametros WHERE chave = 'apartado_max_min'), 10::numeric, 'teto padrão 10 min');
-SELECT is((SELECT count(*) FROM public.parametros), 19::bigint, '19 parâmetros (17 da v1 + 2 da D-075)');
+SELECT is((SELECT valor FROM public.parametros WHERE chave = 'apartado_max_min'), 30::numeric, 'teto padrão 30 min (D-075)');
+SELECT is((SELECT count(*) FROM public.parametros), 21::bigint, '21 parâmetros (17 da v1 + 4 da D-075)');
 
--- O check recusa teto fora de 5–10 (D-048)
+-- O check recusa teto fora de 5–30 (D-048, D-075)
 SELECT throws_ok(
-  $$UPDATE public.parametros SET valor = 11 WHERE chave = 'apartado_max_min'$$,
-  '23514', NULL, 'apartado_max_min = 11 é recusado'
+  $$UPDATE public.parametros SET valor = 31 WHERE chave = 'apartado_max_min'$$,
+  '23514', NULL, 'apartado_max_min = 31 é recusado'
 );
 
 -- Bloqueados comparam pela forma normalizada

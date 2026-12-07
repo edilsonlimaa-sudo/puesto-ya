@@ -35,7 +35,8 @@ SELECT throws_ok($$ SELECT pg_temp.acao('a', 4, 'nao_vou_poder_passar') $$, 'PY0
   'passageira não faz ação do chofer');
 SELECT throws_ok($$ SELECT pg_temp.acao('c', 4, 'cancelar', 'nao_preciso') $$, 'PY002', 'papel_errado',
   'chofer não faz ação da passageira');
-SELECT is(pg_temp.acao('a', 1, 'cancelar', 'sem_aproximacao') #>> '{erro}', 'invalido', 'sem_aproximacao é v1.1: invalido');
+SELECT is(pg_temp.acao('a', 1, 'cancelar', 'sem_aproximacao') #>> '{erro}', 'estado_mudou',
+  'sem_aproximacao com o carro vindo agora: estado_mudou (D-075)');
 SELECT is(testes.chamar(pg_temp.u('c2'), format('SELECT public.acao_apartado(%L, ''subiu'')', pg_temp.id(1))) ->> 'erro',
   'estado_mudou', 'chofer não mexe no apartado de outro chofer');
 
