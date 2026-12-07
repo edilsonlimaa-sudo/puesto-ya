@@ -43,19 +43,10 @@ export const c3 = {
   titulo: "Cuéntanos de ti",
   nomePergunta: "¿Cómo te llamas?",
   nomePlaceholder: "Tu primer nombre",
-  nomeApoio: "Solo mostramos tu primer nombre.",
   papelPergunta: "¿Cómo vas a usar Puesto Ya?",
   passageiro: { titulo: "Voy a montarme", apoio: "Busco carro en la esquina" },
   chofer: { titulo: "Soy chofer", apoio: "Tengo carro y letrero" },
   papelAviso: "Para cambiar esto después tendrás que crear la cuenta otra vez.",
-  // os trechos em negrito viram links para a web
-  termos: [
-    "Tengo 18 años o más y acepto los ",
-    "términos",
-    " y la ",
-    "privacidad",
-    ".",
-  ] as const,
   botao: "Seguir",
   nomeBloqueado: "Ese nombre no se puede usar.",
   nomeInvalido: "Escribe solo tu primer nombre.",
@@ -71,6 +62,7 @@ export const c3 = {
   },
   apoioNome:
     "Solo mostramos tu primer nombre. Revisa bien: después no se puede cambiar.",
+  // os trechos em negrito viram links para a web
   termosNovos: [
     "Acepto los ",
     "términos",
