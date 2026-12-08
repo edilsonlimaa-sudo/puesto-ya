@@ -179,6 +179,11 @@ export const c6 = {
   cerrarSesion: "Cerrar sesión",
   borrarCuenta: "Borrar mi cuenta",
   versao: (v: string) => `Versión ${v}`,
+  // a atualização OTA ativa: data de publicação e começo do id (os do painel do EAS)
+  versaoAtualizada: (v: string, quando: string | null, id: string) =>
+    quando
+      ? `Versión ${v} · act. ${quando} · ${id}`
+      : `Versión ${v} · act. ${id}`,
   // ── C6 nova (D-080 a D-082; PY-323) ──
   cambiarFoto: "Cambiar foto",
   /** "María González · V-••••5678 · Datos aprobados ✓" */

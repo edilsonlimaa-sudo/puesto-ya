@@ -42,8 +42,8 @@ import { Icone, type NomeIcone } from "@/componentes/Icone";
 import { cor, espaco } from "@/componentes/tema";
 import { formatarPlaca, telefoneLocal } from "@/estado/conta";
 import { useLocal } from "@/estado/store";
-import { VERSAO_APP } from "@/estado/useDestino";
 import { enviarEventos, registrarEvento } from "@/servicos/eventos";
+import { versaoAtiva } from "@/servicos/versaoAtiva";
 import { abrirWeb } from "@/servicos/web";
 import { t } from "@/textos/es";
 
@@ -265,7 +265,9 @@ export default function C6() {
         </View>
       </ScrollView>
 
-      <Text style={s.versao}>{t.c6.versao(VERSAO_APP)}</Text>
+      <Text style={s.versao} testID="c6-versao">
+        {versaoAtiva()}
+      </Text>
 
       <Dialogo
         visivel={confirmarSaida}
