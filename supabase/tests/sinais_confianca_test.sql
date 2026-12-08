@@ -36,7 +36,8 @@ SELECT is((SELECT envelope -> 'dados' FROM public.fila_push WHERE usuario_id = p
             - 'esquina_nome' - 'referencia' - 'distancia_m',
   '{"cuantos": 1, "viagens": 3, "cuenta_nueva": false}'::jsonb, 'A2: "3 viajes en Puesto Ya"');
 SELECT is((pg_temp.ch('c5', 'SELECT public.estado_atual()') #> '{pedido}') - 'id' - 'estado' - 'expira_em' - 'recibo_em'
-            - 'repostado' - 'seq' - 'esquina_nome' - 'referencia' - 'distancia_m' - 'cuantos',
+            - 'repostado' - 'seq' - 'esquina_nome' - 'referencia' - 'distancia_m' - 'cuantos'
+            - 'lat' - 'lng',                                                   -- PY-332
   '{"viagens": 3, "cuenta_nueva": false}'::jsonb, 'CH2 (estado_atual do chofer) com o contador');
 UPDATE public.usuarios SET viagens = 2 WHERE id = pg_temp.u('a5');
 SELECT is(interno.dados_a2((SELECT p FROM public.pedidos p WHERE id = (SELECT id FROM p5))) - 'esquina_nome'

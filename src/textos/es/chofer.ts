@@ -47,6 +47,9 @@ export const chofer = {
         ? `Última ubicación hace ${s} s`
         : `Última ubicación hace ${Math.floor(s / 60)} min`,
     aquiEstoy: "Aquí estoy",
+    // D-087: com o minuto dela correndo (sem "minuto", D-066)
+    dicaNoEstaba: (nome: string | null) =>
+      `Si ${nome ?? "tu pasajero"} no sale, en un momento podrás marcar «No estaba».`,
     avisada: (nome: string | null) => `Le avisamos a ${nome ?? "la pasajera"}`,
     libre: "Libre",
     ocupado: "Ocupado",
@@ -105,6 +108,9 @@ export const chofer = {
   // CH2 · ¿Pasas por aquí? dentro do app (spec CH2)
   ch2: {
     pregunta: "¿Pasas por aquí?",
+    // mapa da CH2 (D-087): o pino da esquina e o quadro da distância
+    aqui: "Aquí",
+    enLineaRecta: "en línea recta",
     no: "No",
     si: "Sí, paso",
     listo: (nome: string | null, esquina: string | null) =>

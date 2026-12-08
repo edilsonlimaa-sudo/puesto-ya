@@ -30,6 +30,21 @@ export function podeAquiEstoy(
 }
 
 /**
+ * [María se montó] no cartão (D-087): a ≤ 150 m ou já no minuto dela, até fechar.
+ * Fecha o apartado como o toque no assento (com Deshacer).
+ */
+export function podeSeMonto(
+  a: Pick<ApartadoChofer, "estado" | "distancia_m">,
+): boolean {
+  return a.estado !== "fechado" && chegou(a);
+}
+
+/** "Si María no sale, en un momento podrás marcar «No estaba»" (D-087): o minuto corre. */
+export function temDicaNoEstaba(a: Pick<ApartadoChofer, "estado">): boolean {
+  return a.estado === "chegando" || a.estado === "tolerancia";
+}
+
+/**
  * Foto dela no cartão (D-081, PY-324): só depois do Sí e enquanto o apartado não fechou.
  * O servidor já manda null quando fecha; esta guarda cobre um estado velho na tela.
  */

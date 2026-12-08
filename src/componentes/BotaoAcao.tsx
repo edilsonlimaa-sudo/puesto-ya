@@ -47,6 +47,9 @@ interface Props {
   avisoSemSinal?: string | null;
   /** Texto à esquerda, como nas opções de uma folha ("¿Por qué cancelas?", p5-cancelar). */
   alinharEsquerda?: boolean;
+  /** Meia largura (D-087: [Espero un poco más] [No estaba] lado a lado): letra menor,
+   *  até 2 linhas centradas. */
+  meio?: boolean;
   estilo?: ViewStyle;
   testID?: string;
 }
@@ -66,6 +69,7 @@ export function BotaoAcao({
   escuro,
   avisoSemSinal,
   alinharEsquerda,
+  meio,
   estilo,
   testID,
 }: Props) {
@@ -102,6 +106,7 @@ export function BotaoAcao({
           s.base,
           v.caixa,
           alinharEsquerda && s.esquerda,
+          meio && s.meio,
           variante === "contorno" && { borderColor: corTexto },
           !ativo && s.desligado,
           pressed && s.apertado,
@@ -115,7 +120,9 @@ export function BotaoAcao({
               s.titulo,
               { color: corTexto },
               variante === "chofer" && s.tituloChofer,
+              meio && s.tituloMeio,
             ]}
+            numberOfLines={meio ? 2 : undefined}
           >
             {ocupado && tituloOcupado ? tituloOcupado : titulo}
           </Text>
@@ -165,6 +172,8 @@ const s = StyleSheet.create({
   esquerda: { alignItems: "flex-start" },
   titulo: { fontSize: 19, fontWeight: "700" },
   tituloChofer: { fontSize: 21 },
+  meio: { paddingHorizontal: 10 },
+  tituloMeio: { fontSize: 17, lineHeight: 21, textAlign: "center" },
   desligado: { opacity: 0.38 },
   apertado: { opacity: 0.8 },
   aviso: {

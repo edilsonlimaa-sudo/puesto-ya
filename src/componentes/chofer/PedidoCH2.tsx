@@ -2,8 +2,16 @@
 // aberto. Texto grande; metade de baixo é botão: [No] ~1/3 e [Sí, paso] ~2/3.
 // Toques ignorados nos primeiros 0,8 s. A barra vem do `expira_em` do servidor.
 // Contador dela (D-083): "12 viajes en Puesto Ya" ou "Cuenta nueva"; sem nome e sem foto.
+// Mapa em cima (D-087): o carro dele e o pino "Aquí" na esquina do pedido, sem toque;
+// sem posição do carro ou sem esquina, só texto como antes.
 import { useEffect, useRef, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import type { PedidoChofer } from "@/api/tipos";
@@ -11,7 +19,9 @@ import { Icone } from "@/componentes/Icone";
 import { cor, espaco } from "@/componentes/tema";
 import { agoraServidor } from "@/estado/relogio";
 import { useLocal } from "@/estado/store";
+import { Mapa } from "@/servicos/mapa";
 import { responderPedido } from "@/servicos/rodar";
+import { usePosicaoCarro } from "@/servicos/servicoRodando";
 import { t } from "@/textos/es";
 import { avisos } from "@/textos/es/avisos";
 import { aDistancia } from "@/textos/formato";
@@ -21,6 +31,7 @@ import {
   fimSemResposta,
   type FimPedido,
   fracaoBarra,
+  mapaDoPedido,
   MENSAGEM_MS,
   podeTocar,
   temMensagem,
@@ -28,6 +39,10 @@ import {
 } from "./pedido";
 
 const tx = t.chofer.ch2;
+
+/** Parte da tela com o mapa (D-087); os botões ficam com ~30%. */
+const FRACAO_MAPA = 0.4;
+const MARGEM_MAPA = { topo: 44, base: 84, esquerda: 48, direita: 96 };
 
 interface Props {
   pedido: PedidoChofer;
@@ -64,6 +79,8 @@ export function PedidoCH2({
   aoFechar,
 }: Props) {
   const dif = useLocal((s) => s.diferencaRelogioMs);
+  const carro = usePosicaoCarro((s) => s.pos);
+  const { height: alturaTela } = useWindowDimensions();
   const [abertoEm] = useState(() => Date.now());
   const [agora, setAgora] = useState(() => Date.now());
   const [fim, setFim] = useState<FimPedido | null>(null);
@@ -114,15 +131,48 @@ export function PedidoCH2({
 
   const fracao = fracaoBarra(pedido, agoraServidor(dif, agora));
   const contador = contadorPassageira(pedido);
+  const mapa = mapaDoPedido(carro, pedido, tx.aqui, MARGEM_MAPA);
+  const barra = (
+    <View style={[s.barra, mapa && s.barraSobre]}>
+      <View style={[s.barraCheia, { width: `${fracao * 100}%` }]} />
+    </View>
+  );
   return (
     <SafeAreaView style={s.tela} testID="ch2">
-      <View style={s.barra}>
-        <View style={[s.barraCheia, { width: `${fracao * 100}%` }]} />
-      </View>
-      <View style={s.texto}>
-        <Text style={s.pregunta}>{tx.pregunta}</Text>
+      {mapa ? (
+        <View
+          style={[
+            s.mapaCaixa,
+            { height: Math.round(alturaTela * FRACAO_MAPA) },
+          ]}
+          pointerEvents="none"
+          testID="ch2-mapa"
+        >
+          <Mapa
+            centro={mapa.enquadrar.pontos[1]}
+            zoom={16}
+            marcadores={mapa.marcadores}
+            enquadrar={mapa.enquadrar}
+            style={StyleSheet.absoluteFill}
+          />
+          {barra}
+          <View style={s.quadro} testID="ch2-distancia">
+            <Text style={s.quadroDist}>{aDistancia(pedido.distancia_m)}</Text>
+            <Text style={s.quadroSub}>{tx.enLineaRecta}</Text>
+          </View>
+        </View>
+      ) : (
+        barra
+      )}
+      <View style={[s.texto, mapa && s.textoComMapa]}>
+        <Text style={[s.pregunta, mapa && s.preguntaComMapa]}>
+          {tx.pregunta}
+        </Text>
         {pedido.esquina_nome && (
-          <Text style={s.esquina} numberOfLines={3}>
+          <Text
+            style={[s.esquina, mapa && s.esquinaComMapa]}
+            numberOfLines={mapa ? 2 : 3}
+          >
             {pedido.esquina_nome}
           </Text>
         )}
@@ -134,8 +184,10 @@ export function PedidoCH2({
             </Text>
           </View>
         )}
-        <Text style={s.pessoas}>
-          {`${avisos.personas(pedido.cuantos)}, ${aDistancia(pedido.distancia_m)}`}
+        <Text style={[s.pessoas, mapa && s.pessoasComMapa]}>
+          {mapa
+            ? avisos.personas(pedido.cuantos)
+            : `${avisos.personas(pedido.cuantos)}, ${aDistancia(pedido.distancia_m)}`}
         </Text>
         {contador && (
           <Text style={s.contador} testID="ch2-contador">
@@ -143,7 +195,7 @@ export function PedidoCH2({
           </Text>
         )}
       </View>
-      <View style={s.botoes}>
+      <View style={[s.botoes, mapa && s.botoesComMapa]}>
         <Pressable
           testID="ch2-no"
           accessibilityRole="button"
@@ -200,6 +252,38 @@ const s = StyleSheet.create({
     overflow: "hidden",
   },
   barraCheia: { height: "100%", borderRadius: 5, backgroundColor: cor.branco },
+  // D-087: a barra passa por cima do mapa, no topo
+  barraSobre: {
+    position: "absolute",
+    top: 14,
+    left: 0,
+    right: 0,
+    marginTop: 0,
+    backgroundColor: "rgba(22,24,29,0.55)",
+  },
+  mapaCaixa: { overflow: "hidden", backgroundColor: cor.noite2 },
+  quadro: {
+    position: "absolute",
+    right: 16,
+    bottom: 16,
+    backgroundColor: cor.noite,
+    borderRadius: 18,
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+  },
+  quadroDist: {
+    fontSize: 30,
+    lineHeight: 34,
+    fontWeight: "800",
+    letterSpacing: -0.8,
+    color: cor.branco,
+  },
+  quadroSub: { fontSize: 14, fontWeight: "600", color: cor.noiteTexto2 },
+  textoComMapa: { paddingTop: espaco.s4, gap: 8 },
+  preguntaComMapa: { fontSize: 36, lineHeight: 40, letterSpacing: -1.4 },
+  esquinaComMapa: { fontSize: 26, lineHeight: 30 },
+  pessoasComMapa: { fontSize: 20 },
+  botoesComMapa: { height: "30%" },
   texto: {
     flex: 1,
     paddingHorizontal: espaco.margem,

@@ -2,6 +2,8 @@
 // ch3-no-aparece.png, ch3-menu-apartado.png; D-056, D-060).
 // O 1º (o mais perto, ou o que não aparece) é grande; a partir do 2º, uma linha só.
 // No embarque (D-077): "María en vivo" / "Última ubicación" e o [Aquí estoy] a ≤ 150 m.
+// D-087: a ≤ 150 m, [María se montó] amarelo (o mesmo do toque no assento, com Deshacer),
+// o [Aquí estoy] de contorno embaixo e, com o minuto dela correndo, a dica do "No estaba".
 // Foto dela à esquerda (D-081, PY-324): o caminho só vem com o apartado ativo; sem foto,
 // a inicial. Nunca na CH2.
 import { router } from "expo-router";
@@ -32,6 +34,8 @@ import {
   fotoAtiva,
   type ModoCartao,
   podeAquiEstoy,
+  podeSeMonto,
+  temDicaNoEstaba,
 } from "./regrasApartado";
 import { useEmbarqueCH3 } from "./useEmbarqueCH3";
 
@@ -44,9 +48,17 @@ interface Props {
   aoNaoVouPoder: () => void;
   /** link "No estaba" do modo `esperando` (chama o servidor) */
   aoNoEstaba: () => Promise<unknown>;
+  /** [María se montó] (D-087): a tela fecha o apartado como no toque do assento */
+  aoSeMonto: () => void;
 }
 
-export function CartaoApartado({ a, modo, aoNaoVouPoder, aoNoEstaba }: Props) {
+export function CartaoApartado({
+  a,
+  modo,
+  aoNaoVouPoder,
+  aoNoEstaba,
+  aoSeMonto,
+}: Props) {
   const perto = chegou(a);
   const linha1 = tx.teEspera(a.nome, a.puestos);
   if (modo === "naoAparece") {
@@ -88,7 +100,22 @@ export function CartaoApartado({ a, modo, aoNaoVouPoder, aoNoEstaba }: Props) {
         </View>
       )}
       <LinhaEmbarque a={a} />
+      {podeSeMonto(a) && (
+        <BotaoAcao
+          testID="ch3-se-monto"
+          titulo={tx.seMonto(a.nome)}
+          variante="chofer"
+          avisoSemSinal={null}
+          estilo={s.seMonto}
+          onPress={aoSeMonto}
+        />
+      )}
       {podeAquiEstoy(a) && <AquiEstoy a={a} />}
+      {temDicaNoEstaba(a) && (
+        <Text style={s.dica} testID="ch3-dica-no-estaba">
+          {tx.dicaNoEstaba(a.nome)}
+        </Text>
+      )}
       <View style={s.rodape}>
         <Pressable
           testID="ch3-repetir"
@@ -151,6 +178,7 @@ function AquiEstoy({ a }: { a: ApartadoChofer }) {
     <BotaoAcao
       testID="ch3-aqui-estoy"
       titulo={tx.aquiEstoy}
+      variante="contorno"
       onPress={async () => {
         const r = await rpc.aquiEstoy(a.id);
         if (r.ok || r.erro === "limite") setAvisadaEm(Date.now());
@@ -377,6 +405,8 @@ const s = StyleSheet.create({
     paddingVertical: 12,
   },
   avisadaTexto: { fontSize: 18, fontWeight: "800", color: cor.preto },
+  seMonto: { marginTop: 4 },
+  dica: { fontSize: 15, lineHeight: 20, color: cor.cinza500 },
   link: { alignSelf: "flex-end", paddingVertical: 4 },
   linkTexto: {
     fontSize: 15,

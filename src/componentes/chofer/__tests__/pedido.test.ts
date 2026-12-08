@@ -4,7 +4,9 @@ import {
   contadorPassageira,
   fimSemResposta,
   fracaoBarra,
+  mapaDoPedido,
   pedidoAberto,
+  ZOOM_MAX_CH2,
   podeTocar,
   temMensagem,
   venceu,
@@ -98,5 +100,41 @@ describe("contadorPassageira (D-083, PY-325)", () => {
   });
   it("servidor velho, sem os campos: nada", () => {
     expect(contadorPassageira({})).toBeNull();
+  });
+});
+
+describe("mapa da CH2 (D-087)", () => {
+  const margem = { topo: 44, base: 84, esquerda: 48, direita: 96 };
+  const carro = { lat: 9.74, lng: -63.184 };
+  it("carro e pino Aquí na esquina do pedido, enquadrados", () => {
+    const m = mapaDoPedido(
+      carro,
+      { lat: 9.7457, lng: -63.1832 },
+      "Aquí",
+      margem,
+    );
+    expect(m?.marcadores).toEqual([
+      { id: "carro", coord: carro, tipo: "carro" },
+      {
+        id: "esquina",
+        coord: { lat: 9.7457, lng: -63.1832 },
+        tipo: "voce",
+        rotulo: "Aquí",
+      },
+    ]);
+    expect(m?.enquadrar).toEqual({
+      pontos: [carro, { lat: 9.7457, lng: -63.1832 }],
+      margem,
+      zoomMax: ZOOM_MAX_CH2,
+    });
+  });
+  it("sem posição do carro ou sem esquina, só texto", () => {
+    expect(
+      mapaDoPedido(null, { lat: 9.7, lng: -63.1 }, "Aquí", margem),
+    ).toBeNull();
+    expect(
+      mapaDoPedido(carro, { lat: null, lng: null }, "Aquí", margem),
+    ).toBeNull();
+    expect(mapaDoPedido(carro, {}, "Aquí", margem)).toBeNull();
   });
 });

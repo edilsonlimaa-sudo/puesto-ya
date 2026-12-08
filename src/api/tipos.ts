@@ -160,6 +160,9 @@ export interface PedidoChofer {
   viagens?: number | null;
   /** PY-315: menos de 3 viagens → "Cuenta nueva" */
   cuenta_nueva?: boolean;
+  /** PY-332 (D-087): a esquina da busca (grade de ~55 m), para o mapa da CH2 */
+  lat?: number | null;
+  lng?: number | null;
 }
 
 /** Pedido aberto: a forma depende do papel. */

@@ -12,6 +12,8 @@ import {
   fotoAtiva,
   modoCartao,
   podeAquiEstoy,
+  podeSeMonto,
+  temDicaNoEstaba,
 } from "../regrasApartado";
 
 const ap = (
@@ -141,5 +143,25 @@ describe("fotoAtiva (D-081, PY-324)", () => {
   it("sem foto (ou servidor velho): null, a tela mostra a inicial", () => {
     expect(fotoAtiva({ estado: "ativo", foto: null })).toBeNull();
     expect(fotoAtiva({ estado: "ativo" })).toBeNull();
+  });
+});
+
+describe("[María se montó] e a dica do No estaba (D-087)", () => {
+  it("aparece a ≤ 150 m e em todo o minuto dela, até fechar", () => {
+    expect(podeSeMonto(ap("a", 400))).toBe(false);
+    expect(podeSeMonto(ap("a", 150))).toBe(true);
+    expect(podeSeMonto(ap("a", null, { estado: "chegando" }))).toBe(true);
+    expect(podeSeMonto(ap("a", 900, { estado: "tolerancia_vencida" }))).toBe(
+      true,
+    );
+    expect(podeSeMonto(ap("a", 50, { estado: "fechado" }))).toBe(false);
+  });
+  it("a dica só com o minuto correndo", () => {
+    expect(temDicaNoEstaba(ap("a", 100, { estado: "perto" }))).toBe(false);
+    expect(temDicaNoEstaba(ap("a", 100, { estado: "chegando" }))).toBe(true);
+    expect(temDicaNoEstaba(ap("a", 100, { estado: "tolerancia" }))).toBe(true);
+    expect(
+      temDicaNoEstaba(ap("a", 100, { estado: "tolerancia_vencida" })),
+    ).toBe(false);
   });
 });

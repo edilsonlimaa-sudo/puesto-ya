@@ -214,22 +214,26 @@ export default function CH3() {
       ? (donos[indiceEntreApartados(assentos, i)]?.nome ?? null)
       : null,
   );
+  /** María se montó: toque no assento Apartado ou o botão do cartão (D-087) */
+  const seMontou = (a: ApartadoChofer) => {
+    setErro(null);
+    // os N assentos de María viram Ocupado juntos
+    const nova = assentos.map((x, j) =>
+      x === "apartado" &&
+      donos[indiceEntreApartados(assentos, j)]?.apartadoId === a.id
+        ? "ocupado"
+        : x,
+    );
+    setAntesApartado(assentos);
+    setOrdem(nova);
+    tocarApartado(a);
+  };
   const tocar = (i: number) => {
     setErro(null);
     if (assentos[i] === "apartado") {
       const dono = donos[indiceEntreApartados(assentos, i)];
       const a = apartados.find((x) => x.id === dono?.apartadoId);
-      if (!a) return;
-      // os N assentos de María viram Ocupado juntos
-      const nova = assentos.map((x, j) =>
-        x === "apartado" &&
-        donos[indiceEntreApartados(assentos, j)]?.apartadoId === a.id
-          ? "ocupado"
-          : x,
-      );
-      setAntesApartado(assentos);
-      setOrdem(nova);
-      tocarApartado(a);
+      if (a) seMontou(a);
       return;
     }
     const mov = movDoToque(assentos[i]);
@@ -296,6 +300,7 @@ export default function CH3() {
               aoNoEstaba={async () =>
                 mostrarErro(await acaoChofer(a.id, "nao_estava"))
               }
+              aoSeMonto={() => seMontou(a)}
             />
           ) : (
             <CartaoCompacto
@@ -307,21 +312,34 @@ export default function CH3() {
         )}
         {destaque && modo === "naoAparece" && (
           <>
+            {/* D-087: se ela aparecer agora, o "se montó" vem primeiro */}
             <BotaoAcao
-              testID="ch3-espero"
-              titulo={avisos.botoes.esperoUnPoco}
+              testID="ch3-se-monto"
+              titulo={tx.seMonto(destaque.nome)}
               variante="chofer"
-              local
-              onPress={() => esperarMais(destaque.id)}
+              onPress={() => seMontou(destaque)}
             />
-            <BotaoAcao
-              testID="ch3-no-estaba"
-              titulo={avisos.botoes.noEstaba}
-              variante="contornoNoite"
-              onPress={async () =>
-                mostrarErro(await acaoChofer(destaque.id, "nao_estava"))
-              }
-            />
+            <View style={s.lado}>
+              <BotaoAcao
+                testID="ch3-espero"
+                titulo={avisos.botoes.esperoUnPoco}
+                variante="contornoNoite"
+                local
+                meio
+                estilo={s.metade}
+                onPress={() => esperarMais(destaque.id)}
+              />
+              <BotaoAcao
+                testID="ch3-no-estaba"
+                titulo={avisos.botoes.noEstaba}
+                variante="contornoNoite"
+                meio
+                estilo={s.metade}
+                onPress={async () =>
+                  mostrarErro(await acaoChofer(destaque.id, "nao_estava"))
+                }
+              />
+            </View>
           </>
         )}
 
@@ -624,6 +642,8 @@ const s = StyleSheet.create({
     color: cor.branco,
   },
   deshacerBotao: { fontSize: 16, fontWeight: "800", color: cor.amarelo },
+  lado: { flexDirection: "row", gap: 12 },
+  metade: { flex: 1 },
   dejar: { marginHorizontal: espaco.margem, marginBottom: espaco.s4 },
 });
 

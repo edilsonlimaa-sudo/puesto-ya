@@ -1,5 +1,6 @@
 // Regras puras da CH2 dentro do app (spec CH2; D-028, D-052, D-053).
 import type { EstadoAtual, PedidoChofer } from "@/api/tipos";
+import type { Enquadramento, Margem, MarcadorMapa } from "@/servicos/mapa";
 import { confianca } from "@/textos/es/confianca";
 
 /** Toques ignorados logo que a CH2 abre: os botões caem onde estavam os assentos. */
@@ -86,4 +87,30 @@ export function contadorPassageira(
     return confianca.viajes(p.viagens);
   if (p.cuenta_nueva) return confianca.cuentaNueva;
   return null;
+}
+
+/** O mapa da CH2 (D-087) não chega mais perto que isto, mesmo com o carro na esquina. */
+export const ZOOM_MAX_CH2 = 17;
+
+/**
+ * O mapa da CH2 (D-087): o carro dele e o pino "Aquí" na esquina do pedido (a da
+ * busca, nunca o GPS dela), enquadrados na área livre. Sem posição do carro ou sem
+ * esquina, null: a CH2 fica só com texto.
+ */
+export function mapaDoPedido(
+  carro: { lat: number; lng: number } | null,
+  p: Pick<PedidoChofer, "lat" | "lng">,
+  rotuloPino: string,
+  margem: Margem,
+): { marcadores: MarcadorMapa[]; enquadrar: Enquadramento } | null {
+  if (!carro || typeof p.lat !== "number" || typeof p.lng !== "number")
+    return null;
+  const esquina = { lat: p.lat, lng: p.lng };
+  return {
+    marcadores: [
+      { id: "carro", coord: carro, tipo: "carro" },
+      { id: "esquina", coord: esquina, tipo: "voce", rotulo: rotuloPino },
+    ],
+    enquadrar: { pontos: [carro, esquina], margem, zoomMax: ZOOM_MAX_CH2 },
+  };
 }
