@@ -7,6 +7,8 @@ import {
   distanciaM,
   falhaCriarBusca,
   limparReferencia,
+  limparRua,
+  MAX_RUA,
   MAX_REFERENCIA,
   nomeEsquina,
 } from "../p2";
@@ -28,16 +30,18 @@ describe("nomeEsquina", () => {
     ).toEqual({
       tela: "Avenida Bella Vista con Avenida Libertador",
       servidor: "Avenida Bella Vista con Avenida Libertador",
+      pedeRua: false,
     });
   });
   it('só uma rua: "Cerca de …" na tela, a rua para o chofer', () => {
     expect(nomeEsquina({ tipo: "rua", nome: "Avenida Orinoco" })).toEqual({
       tela: "Cerca de Avenida Orinoco",
       servidor: "Avenida Orinoco",
+      pedeRua: false,
     });
   });
-  it("sem nome (ou nome vazio): texto da spec e null para o servidor", () => {
-    const esperado = { tela: pasajero.p2.semNome, servidor: null };
+  it("sem nome (ou nome vazio): pede a rua a ela (D-088)", () => {
+    const esperado = { tela: pasajero.p2.calle, servidor: null, pedeRua: true };
     expect(nomeEsquina({ tipo: "sem_nome", nome: null })).toEqual(esperado);
     expect(nomeEsquina({ tipo: "rua", nome: "  " })).toEqual(esperado);
   });
@@ -98,6 +102,9 @@ describe("falhaCriarBusca", () => {
       falhaCriarBusca(erro({ erro: "texto_bloqueado", campo: "referencia" })),
     ).toBe("referenciaBloqueada");
     expect(
+      falhaCriarBusca(erro({ erro: "texto_bloqueado", campo: "esquina" })),
+    ).toBe("ruaBloqueada");
+    expect(
       falhaCriarBusca(erro({ erro: "invalido", campo: "referencia" })),
     ).toBe("referenciaLonga");
     expect(falhaCriarBusca(erro({ erro: "estado_mudou" }))).toBe("estadoMudou");
@@ -116,5 +123,15 @@ describe("limparReferencia", () => {
       "frente a la farmacia",
     );
     expect(limparReferencia("x".repeat(50))).toHaveLength(MAX_REFERENCIA);
+  });
+});
+
+describe("limparRua (D-088)", () => {
+  it("vazia vira null: [Esperar aquí] fica desligado", () => {
+    expect(limparRua("  ")).toBeNull();
+  });
+  it("junta espaços e corta em 40", () => {
+    expect(limparRua("  Calle   3  ")).toBe("Calle 3");
+    expect(limparRua("x".repeat(60))).toHaveLength(MAX_RUA);
   });
 });

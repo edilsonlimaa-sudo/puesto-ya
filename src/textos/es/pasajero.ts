@@ -34,7 +34,14 @@ export const pasajero = {
     tu: "Tú",
     buscandoGps: "Buscando dónde estás…",
     cercaDe: (rua: string) => `Cerca de ${rua}`,
-    semNome: "Esquina sin nombre en el mapa",
+    // só para buscas antigas sem nome (D-088: agora ela escreve a rua)
+    semNome: "Punto marcado en el mapa",
+    // D-088: sem rua com nome no mapa, ela escreve a rua (vai ao chofer)
+    calle: "¿En qué calle estás?",
+    callePlaceholder: "Ej.: Calle 3, Los Girasoles",
+    calleApoio:
+      "Aquí el mapa no tiene el nombre de la calle. El chofer verá lo que escribas.",
+    calleBloqueada: "Ese nombre no se puede usar.",
     referencia: "Referencia",
     opcional: "(opcional)",
     referenciaPlaceholder: "Ej.: frente a la farmacia",

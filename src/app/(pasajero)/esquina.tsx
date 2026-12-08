@@ -1,4 +1,6 @@
 // P2 · ¿En qué esquina esperas? (spec P2; tela p2-esquina.png; D-003, D-051, D-058).
+// D-088: sem rua com nome no mapa, pede "¿En qué calle estás?" (obrigatório) e manda a rua
+// escrita como nome da esquina.
 // O pino é fixo no centro do mapa: quem se move é o mapa. A esquina da busca é o centro.
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
@@ -33,6 +35,8 @@ import {
   fimDoLimite,
   restante,
   limparReferencia,
+  limparRua,
+  MAX_RUA,
   MAX_REFERENCIA,
   nomeEsquina,
   type EsquinaServidor,
@@ -103,6 +107,8 @@ export default function P2() {
   const noPais = !movido && pino === CENTRO_PAIS;
 
   const [referencia, setReferencia] = useState("");
+  const [rua, setRua] = useState("");
+  const [focoRua, setFocoRua] = useState(false);
   const [focoRef, setFocoRef] = useState(false);
   const [falha, setFalha] = useState<Falha | null>(null);
   const [limiteAte, setLimiteAte] = useState<number | null>(null);
@@ -134,6 +140,10 @@ export default function P2() {
   }
 
   const aviso = pino && !mapaFalhou ? avisoGps(gps, pino) : null;
+  const pedeRua = !movendo && nome?.pedeRua === true;
+  const ruaEscrita = limparRua(rua);
+  /** o nome que vai ao chofer: o do mapa ou a rua escrita por ela (D-088) */
+  const nomeServidor = nome?.pedeRua ? ruaEscrita : (nome?.servidor ?? null);
   const bloqueado = limiteAte !== null;
 
   function voltarP1() {
@@ -159,7 +169,7 @@ export default function P2() {
         ponta,
         lat: pino.lat,
         lng: pino.lng,
-        esquinaNome: nome?.servidor ?? null,
+        esquinaNome: nomeServidor,
         referencia: ref,
       });
     } catch (e) {
@@ -181,7 +191,8 @@ export default function P2() {
     void registrarEvento("esquina_marcada", {
       lat: pino.lat,
       lng: pino.lng,
-      nome: nome?.tela ?? null,
+      nome: nome?.pedeRua ? null : (nome?.tela ?? null),
+      rua_escrita: nome?.pedeRua === true,
       dist_gps_m: gpsOk ? Math.round(distanciaM(gpsOk, pino)) : null,
       precisao_gps_m:
         gpsOk?.precisaoM != null ? Math.round(gpsOk.precisaoM) : null,
@@ -191,7 +202,7 @@ export default function P2() {
     void salvarUltimaEsquina({
       lat: pino.lat,
       lng: pino.lng,
-      nome: nome?.tela ?? tx.semNome,
+      nome: (nome?.pedeRua ? ruaEscrita : nome?.tela) ?? tx.semNome,
     });
     void queryClient.invalidateQueries({
       queryKey: ["pasajero", "ultimaEsquina"],
@@ -294,6 +305,43 @@ export default function P2() {
           <Text style={s.esquina} testID="p2-esquina" numberOfLines={2}>
             {tituloEsquina || " "}
           </Text>
+          {pedeRua && (
+            <>
+              <View
+                style={[
+                  s.campo,
+                  s.campoRua,
+                  focoRua && s.campoFoco,
+                  falha === "ruaBloqueada" && s.campoErro,
+                ]}
+              >
+                <Icone nome="pin" cor={cor.cinza500} />
+                <TextInput
+                  testID="p2-rua"
+                  style={s.entrada}
+                  value={rua}
+                  onChangeText={(v) => {
+                    setRua(v);
+                    if (falha === "ruaBloqueada") setFalha(null);
+                  }}
+                  onFocus={() => setFocoRua(true)}
+                  onBlur={() => setFocoRua(false)}
+                  placeholder={tx.callePlaceholder}
+                  placeholderTextColor={cor.cinza500}
+                  maxLength={MAX_RUA}
+                  autoCapitalize="words"
+                  returnKeyType="next"
+                />
+              </View>
+              {falha === "ruaBloqueada" ? (
+                <Text style={s.erro} accessibilityRole="alert">
+                  {tx.calleBloqueada}
+                </Text>
+              ) : (
+                <Text style={s.refApoio}>{tx.calleApoio}</Text>
+              )}
+            </>
+          )}
           <Text style={s.apoio}>{tx.apoio}</Text>
 
           {aviso && (
@@ -357,7 +405,14 @@ export default function P2() {
             testID="p2-esperar"
             titulo={tx.esperarAqui}
             onPress={esperarAqui}
-            desligado={!pino || noPais || movendo || bloqueado || !ponta}
+            desligado={
+              !pino ||
+              noPais ||
+              movendo ||
+              bloqueado ||
+              !ponta ||
+              (pedeRua && !ruaEscrita)
+            }
             estilo={s.acao}
           />
           {(bloqueado || falha === "limite") && (
@@ -487,6 +542,7 @@ const s = StyleSheet.create({
     outlineColor: "transparent", // web: o foco já pinta a borda azul do campo
   },
   refApoio: { ...texto.pequeno, color: cor.cinza500, marginTop: 6 },
+  campoRua: { marginTop: 10 },
   erro: {
     ...texto.pequeno,
     color: cor.vermelho,

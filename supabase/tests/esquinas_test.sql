@@ -3,7 +3,7 @@ BEGIN;
 -- dados próprios: o recorte do OSM carregado no local não interfere
 DELETE FROM public.cruzamentos;
 DELETE FROM public.ruas;
-SELECT plan(5);
+SELECT plan(8);
 
 INSERT INTO auth.users (id, phone, aud, role) VALUES
   ('00000000-0000-0000-0000-0000000081a1', '584149981001', 'authenticated', 'authenticated');
@@ -29,6 +29,18 @@ SELECT is(pg_temp.esquina(9.7600, -63.2000) - 'ok' - 'agora',
   'nada a ≤ 60 m → sem_nome');
 SELECT is(pg_temp.esquina(9.7463, -63.1833) ->> 'tipo', 'sem_nome',
   'cruzamento a ~67 m já não conta');
+-- D-088: a rua com nome vale até 150 m
+SELECT is(pg_temp.esquina(9.7489, -63.1850) - 'ok' - 'agora',
+  '{"tipo":"rua","nome":"Av. Bolívar"}'::jsonb,
+  'rua a ~122 m → a rua (D-088: até 150 m)');
+SELECT is(pg_temp.esquina(9.7482, -63.1850) ->> 'tipo', 'sem_nome',
+  'rua a ~200 m já não conta → a P2 pede a rua');
+-- D-088: o nome escrito por ela passa pelo filtro, como a referência
+SELECT is(testes.chamar('00000000-0000-0000-0000-0000000081a1',
+  $$ SELECT public.criar_busca('Centro', 9.75, -63.18, 'Calle de puta', null) $$)
+  #>> '{erro}' || '/' || (testes.chamar('00000000-0000-0000-0000-0000000081a1',
+  $$ SELECT public.criar_busca('Centro', 9.75, -63.18, 'Calle de puta', null) $$) ->> 'campo'),
+  'texto_bloqueado/esquina', 'rua escrita com palavrão → texto_bloqueado no campo esquina');
 SELECT is(testes.chamar('00000000-0000-0000-0000-0000000081a1', 'SELECT public.esquina_mais_proxima(null, -63.18)') ->> 'campo', 'posicao', 'sem posição → invalido/posicao');
 
 SELECT * FROM finish();
