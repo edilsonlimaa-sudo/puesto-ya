@@ -80,6 +80,14 @@ const DESENHOS = {
       <Path d="M4 4l16 16" />
     </>
   ),
+  // centrar: volta o mapa a enquadrar Tú e o carro (P5, D-086)
+  centrar: (
+    <>
+      <Circle cx="12" cy="12" r="7" />
+      <Circle cx="12" cy="12" r="1.2" />
+      <Path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+    </>
+  ),
   plus: <Path d="M12 5v14M5 12h14" />,
   minus: <Path d="M5 12h14" />,
   bell: (

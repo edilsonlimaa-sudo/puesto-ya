@@ -24,6 +24,8 @@ export interface Embarque {
   parou: boolean;
   parar: () => void;
   retomar: () => void;
+  /** a última leitura do GPS dela enquanto compartilha: a bolinha no mapa (D-086) */
+  posicao: { id: string; lat: number; lng: number } | null;
 }
 
 /** `apartadoId` só quando o apartado está no embarque (emEmbarque) e com rede. */
@@ -44,6 +46,7 @@ export function useEmbarque(apartadoId: string | null): Embarque {
     enviado: boolean;
     fim: boolean;
   } | null>(null);
+  const [posicao, setPosicao] = useState<Embarque["posicao"]>(null);
   const acabou = !!apartadoId && ultima?.id === apartadoId && ultima.fim;
   const ligar = !!apartadoId && !parou && appAtivo && !acabou;
 
@@ -53,6 +56,7 @@ export function useEmbarque(apartadoId: string | null): Embarque {
     let ocupado = false;
     let ultimoEnvio: number | null = null;
     const desligar = observarPosicao((l) => {
+      if (vivo) setPosicao({ id: apartadoId, lat: l.lat, lng: l.lng });
       const agora = Date.now();
       if (ocupado || !podeEnviarEmbarque(ultimoEnvio, agora)) return;
       ocupado = true;
@@ -85,6 +89,7 @@ export function useEmbarque(apartadoId: string | null): Embarque {
   }, [ligar, apartadoId]);
 
   return {
+    posicao: ligar && posicao?.id === apartadoId ? posicao : null,
     compartilhando:
       ligar && ultima?.id === apartadoId && ultima.enviado === true,
     parou,

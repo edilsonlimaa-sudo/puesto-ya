@@ -26,6 +26,10 @@ import {
   tituloAtivo,
   ultimoPingMs,
   zoomApartado,
+  deslocamentoFolha,
+  folhaAberta,
+  folhaDepoisDoArrasto,
+  pontosDoMapa,
 } from "../p5";
 
 const ap = (over: Partial<ApartadoPassageiro> = {}): ApartadoPassageiro => ({
@@ -455,5 +459,37 @@ describe("fotoChofer (D-081, PY-324)", () => {
   it("sem foto ou servidor velho: null (a inicial)", () => {
     expect(fotoChofer({ estado: "ativo", foto_chofer: null })).toBeNull();
     expect(fotoChofer({ estado: "ativo" })).toBeNull();
+  });
+});
+
+describe("folha e mapa da P5 (D-086)", () => {
+  it("arrastar para cima abre; para baixo resume; pouco não troca", () => {
+    expect(folhaDepoisDoArrasto(false, -60, 0)).toBe(true);
+    expect(folhaDepoisDoArrasto(true, 60, 0)).toBe(false);
+    expect(folhaDepoisDoArrasto(false, -20, 0)).toBe(false);
+    expect(folhaDepoisDoArrasto(true, 20, 0)).toBe(true);
+  });
+  it("um peteleco rápido troca mesmo com pouco arrasto", () => {
+    expect(folhaDepoisDoArrasto(false, -15, -0.9)).toBe(true);
+    expect(folhaDepoisDoArrasto(true, 15, 0.9)).toBe(false);
+  });
+  it('"no se ha acercado" abre a folha sozinha', () => {
+    expect(folhaAberta(false, true)).toBe(true);
+    expect(folhaAberta(false, false)).toBe(false);
+    expect(folhaAberta(true, false)).toBe(true);
+  });
+  it("a folha acompanha o dedo: aberta desce até 320; fechada só respira", () => {
+    expect(deslocamentoFolha(true, 150)).toBe(150);
+    expect(deslocamentoFolha(true, 900)).toBe(320);
+    expect(deslocamentoFolha(false, 200)).toBe(24);
+    expect(deslocamentoFolha(false, -400)).toBe(-24);
+    expect(deslocamentoFolha(true, -40)).toBe(-10);
+  });
+  it("o mapa enquadra só o que existe: Tú, o carro e a bolinha dela", () => {
+    const e = { lat: 1, lng: 2 };
+    const c = { lat: 3, lng: 4 };
+    expect(pontosDoMapa(e, c, null)).toEqual([e, c]);
+    expect(pontosDoMapa(e, null, null)).toEqual([e]);
+    expect(pontosDoMapa(e, c, { id: "x", ...e } as never)).toEqual([e, c, e]);
   });
 });

@@ -10,8 +10,13 @@ import {
   type CameraRef,
   type ViewStateChangeEvent,
 } from "@maplibre/maplibre-react-native";
-import { useEffect, useRef } from "react";
-import { StyleSheet, View, type NativeSyntheticEvent } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import {
+  StyleSheet,
+  View,
+  type LayoutChangeEvent,
+  type NativeSyntheticEvent,
+} from "react-native";
 
 import { cor } from "@/componentes/tema";
 
@@ -23,7 +28,12 @@ import {
   ordenarMarcadores,
   paraLngLat,
 } from "./mapaLogica";
-import { ZOOM_MAX, ZOOM_MIN, type Coordenada } from "./mapaTiles";
+import {
+  enquadrarPontos,
+  ZOOM_MAX,
+  ZOOM_MIN,
+  type Coordenada,
+} from "./mapaTiles";
 import { AtribuicaoOsm, MarcadorVisual } from "./mapaVisuais";
 
 export function MapaMapLibre({
@@ -33,9 +43,11 @@ export function MapaMapLibre({
   aoMoverInicio,
   aoMoverFim,
   aoFalhar,
+  enquadrar,
   style,
 }: PropsMapa) {
   const camera = useRef<CameraRef>(null);
+  const [tamanho, setTamanho] = useState({ largura: 0, altura: 0 });
   // Onde o mapa está agora (atualizado a cada parada). Se a tela devolver esse
   // mesmo centro em `centro`, a câmera não se mexe.
   const atual = useRef<Coordenada>(centro);
@@ -49,6 +61,38 @@ export function MapaMapLibre({
     atual.current = alvo;
     camera.current?.easeTo({ center: paraLngLat(alvo), duration: 400 });
   }, [centro.lat, centro.lng]);
+
+  // P5 (D-086): desliza a câmera até todos os pontos caberem na área livre. A
+  // primeira vez (logo depois do layout) vai direto, sem animação.
+  // O alvo é calculado no render (conta pura); o efeito só roda quando os números mudam.
+  const alvo = enquadrar
+    ? enquadrarPontos(
+        enquadrar.pontos,
+        tamanho.largura,
+        tamanho.altura,
+        enquadrar.margem,
+        enquadrar.zoomMax,
+      )
+    : null;
+  const jaEnquadrou = useRef(false);
+  const alvoLat = alvo?.centro.lat;
+  const alvoLng = alvo?.centro.lng;
+  const alvoZoom = alvo?.zoom;
+  useEffect(() => {
+    if (
+      alvoLat === undefined ||
+      alvoLng === undefined ||
+      alvoZoom === undefined
+    )
+      return;
+    atual.current = { lat: alvoLat, lng: alvoLng };
+    camera.current?.easeTo({
+      center: paraLngLat(atual.current),
+      zoom: alvoZoom,
+      duration: jaEnquadrou.current ? 700 : 0,
+    });
+    jaEnquadrou.current = true;
+  }, [alvoLat, alvoLng, alvoZoom]);
 
   const aoComecar = (e: NativeSyntheticEvent<ViewStateChangeEvent>) => {
     if (!e.nativeEvent.userInteraction) return;
@@ -71,7 +115,15 @@ export function MapaMapLibre({
   };
 
   return (
-    <View style={[estilos.caixa, style]}>
+    <View
+      style={[estilos.caixa, style]}
+      onLayout={(e: LayoutChangeEvent) =>
+        setTamanho({
+          largura: e.nativeEvent.layout.width,
+          altura: e.nativeEvent.layout.height,
+        })
+      }
+    >
       <MapLibreMap
         style={StyleSheet.absoluteFill}
         mapStyle={ESTILO_OPENFREEMAP}

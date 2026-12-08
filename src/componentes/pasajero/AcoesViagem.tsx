@@ -107,16 +107,23 @@ function Pilula({
   );
 }
 
-/** Pílulas dos fins com subida ("¡Buen viaje!", "José marcó que te subiste."). */
-export function PilulasViagem({ apartado }: { apartado: ApartadoPassageiro }) {
+/** Pílulas dos fins com subida ("¡Buen viaje!", "José marcó que te subiste.") e,
+ *  `curtas`, da folha resumida da P5 (D-086: Compartir e Reportar sempre à vista, D-053). */
+export function PilulasViagem({
+  apartado,
+  curtas,
+}: {
+  apartado: ApartadoPassageiro;
+  curtas?: boolean;
+}) {
   return (
-    <View style={s.pilulas}>
+    <View style={[s.pilulas, curtas && s.pilulasCurtas]}>
       <Pilula
         testID="p5-compartir"
         icone="compartir"
-        rotulo={tx.compartirMiViaje}
+        rotulo={curtas ? tx.compartir : tx.compartirMiViaje}
         onPress={() => compartir(apartado)}
-        cresce
+        cresce={!curtas}
       />
       <Pilula
         testID="p5-reportar"
@@ -146,6 +153,7 @@ const s = StyleSheet.create({
     marginTop: 4,
   },
   pilulas: { flexDirection: "row", gap: 10, marginTop: 24 },
+  pilulasCurtas: { marginTop: 14 },
   pilula: {
     flexDirection: "row",
     alignItems: "center",

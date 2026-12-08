@@ -1,6 +1,7 @@
 -- PY-220 · foto_liquidez (arq §2.7, §5; D-033)
 BEGIN;
 DELETE FROM public.sessoes_rodar;
+DELETE FROM public.liquidez;  -- o cron do banco local já pode ter tirado fotos de verdade
 SELECT plan(6);
 
 CREATE FUNCTION pg_temp.u(x text) RETURNS uuid LANGUAGE sql AS $$

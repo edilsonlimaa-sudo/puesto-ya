@@ -8,9 +8,17 @@ import type { StyleProp, ViewStyle } from "react-native";
 import { temNativo } from "./capacidades";
 import { escolherImplementacao } from "./mapaLogica";
 import { MapaReserva } from "./mapaReserva";
-import type { Coordenada } from "./mapaTiles";
+import type { Coordenada, Margem } from "./mapaTiles";
 
-export type { Coordenada } from "./mapaTiles";
+export type { Coordenada, Margem } from "./mapaTiles";
+
+export interface Enquadramento {
+  pontos: Coordenada[];
+  /** faixas cobertas (folha embaixo, faixa do topo), em px */
+  margem: Margem;
+  /** o zoom não passa disto quando os pontos estão colados */
+  zoomMax: number;
+}
 
 export interface MarcadorMapa {
   id: string;
@@ -37,6 +45,9 @@ export interface PropsMapa {
   /** os tiles não carregaram (P2: "No pudimos cargar el mapa…" + Reintentar,
    *  que remonta o Mapa com outra `key`) */
   aoFalhar?: () => void;
+  /** P5 (D-086): a câmera desliza para mostrar todos os pontos na área livre e
+   *  segue quando eles ou as margens mudam. `null` = não mexe (o dedo assumiu). */
+  enquadrar?: Enquadramento | null;
   style?: StyleProp<ViewStyle>;
 }
 

@@ -4,7 +4,16 @@
 // No embarque (D-077) a tela manda a posição dela ao chofer a cada 3 s (useEmbarque).
 import { router, useLocalSearchParams, type Href } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  Animated,
+  LayoutAnimation,
+  PanResponder,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { CHAVES, queryClient, useEstado } from "@/api/consultas";
@@ -52,6 +61,11 @@ import {
   tipoFim,
   ultimoPingMs,
   zoomApartado,
+  ZOOM_MAX_P5,
+  deslocamentoFolha,
+  folhaAberta,
+  folhaDepoisDoArrasto,
+  pontosDoMapa,
 } from "@/componentes/pasajero/p5";
 import { cor, espaco, raio } from "@/componentes/tema";
 import { agoraServidor, segundosAte } from "@/estado/relogio";
@@ -64,7 +78,7 @@ import { metros, placa } from "@/textos/formato";
 import { t } from "@/textos/es";
 
 const tx = t.pasajero.p5;
-const SOBREPOSICAO_FOLHA = 28;
+const NATIVO = Platform.OS !== "web";
 const VIGIAR_MS = 5000;
 
 function nomeCarro(ap: ApartadoPassageiro): string {
@@ -261,8 +275,41 @@ export default function P5() {
 
   const [cancelar, setCancelar] = useState(false);
   const [erro, setErro] = useState(false);
-  const [tela, setTela] = useState({ largura: 0, altura: 0 });
   const [alturaFolha, setAlturaFolha] = useState(0);
+  // D-086: folha de duas alturas (abre resumida) e mapa que segue Tú e o carro até
+  // o dedo mexer nele; o botão de centrar volta a seguir.
+  const [abertaEscolha, setAbertaEscolha] = useState(false);
+  const [seguindo, setSeguindo] = useState(true);
+  // Criado uma vez: o gesto guarda a escolha atual no próprio fechamento
+  // (`atual`), lida e escrita só pelos handlers.
+  const [folha] = useState(() => {
+    const arrasto = new Animated.Value(0);
+    const atual = { aberta: false };
+    const trocar = (nova: boolean) => {
+      if (nova !== atual.aberta)
+        LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+      atual.aberta = nova;
+      setAbertaEscolha(nova);
+      Animated.spring(arrasto, {
+        toValue: 0,
+        useNativeDriver: NATIVO,
+        bounciness: 0,
+      }).start();
+    };
+    // O arrasto vale em toda a folha: só vira gesto quando o dedo anda na
+    // vertical, então os toques nos botões continuam sendo toques.
+    const gesto = PanResponder.create({
+      onMoveShouldSetPanResponderCapture: (_, g) =>
+        Math.abs(g.dy) > 10 && Math.abs(g.dy) > Math.abs(g.dx) * 1.5,
+      onPanResponderMove: (_, g) =>
+        arrasto.setValue(deslocamentoFolha(atual.aberta, g.dy)),
+      onPanResponderRelease: (_, g) =>
+        trocar(folhaDepoisDoArrasto(atual.aberta, g.dy, g.vy)),
+      onPanResponderTerminate: () => trocar(atual.aberta),
+      onPanResponderTerminationRequest: () => false,
+    });
+    return { arrasto, trocar, panHandlers: gesto.panHandlers };
+  });
 
   function buscarOutroCarro() {
     void queryClient.invalidateQueries({ queryKey: CHAVES.estado });
@@ -512,30 +559,79 @@ export default function P5() {
         ? (d ?? undefined)
         : `${ap.carro.ponta_origem.toUpperCase()} → ${ap.carro.ponta_destino.toUpperCase()}`,
     });
-  const zoom = zoomApartado(distancia);
-  const alturaMapa = Math.max(
-    0,
-    tela.altura - alturaFolha + SOBREPOSICAO_FOLHA,
+  if (embarque.posicao)
+    marcadores.push({ id: "minha", coord: embarque.posicao, tipo: "gps" });
+  // D-086: o mapa ocupa a tela inteira e enquadra Tú, o carro e (embarque) ela,
+  // na área que a folha deixa livre; para de seguir quando o dedo mexe no mapa.
+  const enquadrar =
+    seguindo && esquina
+      ? {
+          pontos: pontosDoMapa(esquina, coordCarro, embarque.posicao),
+          margem: {
+            topo: insets.top + 84,
+            base: alturaFolha + 40,
+            esquerda: 48,
+            direita: 64,
+          },
+          zoomMax: ZOOM_MAX_P5,
+        }
+      : null;
+  const aberta = folhaAberta(abertaEscolha, naoSeAcercou);
+
+  const acoesCompletas = principal ? (
+    <>
+      <BotaoAcao
+        testID="p5-ya-me-subi"
+        avisoSemSinal={null}
+        titulo={tx.yaMeSubi}
+        onPress={() => acao({ acao: "ja_subi" })}
+        estilo={s.acaoPrincipal}
+      />
+      <View style={s.acoes}>
+        <View style={s.acaoCancelar}>
+          <BotaoAcao
+            testID="p5-cancelar"
+            titulo={tx.cancelarPuesto}
+            variante="texto"
+            onPress={() => setCancelar(true)}
+          />
+        </View>
+        <IconesViagem apartado={ap} />
+      </View>
+    </>
+  ) : (
+    <>
+      <View style={s.acoes}>
+        <View style={s.acaoCancelar}>
+          <BotaoAcao
+            testID="p5-cancelar"
+            avisoSemSinal={null}
+            titulo={tx.cancelarPuesto}
+            variante="contorno"
+            onPress={() => setCancelar(true)}
+          />
+        </View>
+        <IconesViagem apartado={ap} />
+      </View>
+      <BotaoAcao
+        testID="p5-ya-me-subi"
+        titulo={tx.yaMeSubi}
+        variante="texto"
+        onPress={() => acao({ acao: "ja_subi" })}
+      />
+    </>
   );
 
   return (
-    <View
-      style={s.tela}
-      onLayout={(e) =>
-        setTela({
-          largura: e.nativeEvent.layout.width,
-          altura: e.nativeEvent.layout.height,
-        })
-      }
-    >
-      <View style={[s.mapa, { height: alturaMapa }]}>
-        {esquina && alturaMapa > 0 && (
+    <View style={s.tela}>
+      <View style={StyleSheet.absoluteFill}>
+        {esquina && (
           <Mapa
-            // a folha muda de altura entre os estados: o mapa redesenha no novo tamanho
-            key={`${zoom}-${Math.round(alturaMapa)}`}
             centro={esquina}
-            zoom={zoom}
+            zoom={zoomApartado(distancia)}
             marcadores={marcadores}
+            enquadrar={enquadrar}
+            aoMoverInicio={() => setSeguindo(false)}
             style={StyleSheet.absoluteFill}
           />
         )}
@@ -559,11 +655,35 @@ export default function P5() {
         </View>
       )}
 
-      <View
-        style={s.folha}
+      {!seguindo && esquina && (
+        <Pressable
+          testID="p5-centrar"
+          accessibilityRole="button"
+          accessibilityLabel={tx.centrarMapa}
+          onPress={() => setSeguindo(true)}
+          style={[s.centrar, { bottom: alturaFolha + 14 }]}
+        >
+          <Icone nome="centrar" tamanho={24} />
+        </Pressable>
+      )}
+
+      <Animated.View
+        style={[s.folha, { transform: [{ translateY: folha.arrasto }] }]}
         onLayout={(e) => setAlturaFolha(e.nativeEvent.layout.height)}
+        testID={aberta ? "p5-folha-aberta" : "p5-folha-resumida"}
+        {...folha.panHandlers}
       >
         <View style={s.escura}>
+          <Pressable
+            testID="p5-alca"
+            accessibilityRole="button"
+            accessibilityLabel={aberta ? tx.verMenos : tx.verMas}
+            onPress={() => folha.trocar(!aberta)}
+            hitSlop={{ top: 12, bottom: 8, left: 60, right: 60 }}
+            style={s.alcaToque}
+          >
+            <View style={s.alca} />
+          </Pressable>
           <View style={s.tituloLinha}>
             {semSinal && (
               <View style={s.tituloIcone}>
@@ -577,12 +697,15 @@ export default function P5() {
               {titulo}
             </Text>
             {relogio !== null && (
-              <Text style={s.relogio} testID="p5-contagem">
+              <Text
+                style={[s.relogio, !aberta && s.relogioResumido]}
+                testID="p5-contagem"
+              >
                 {relogio}
               </Text>
             )}
           </View>
-          {(ea === "longe" || ea === "perto") && (
+          {aberta && (ea === "longe" || ea === "perto") && (
             <Text style={s.apoio} testID="p5-apoio">
               {apoioEspera(distancia) === "longe"
                 ? tx.apoioLonge(nome)
@@ -609,12 +732,16 @@ export default function P5() {
               <View style={s.bolaTuMiolo} />
             </View>
           </View>
-          <View style={s.rotulos}>
-            <Text style={[s.rotuloCarro, semSinal && s.rotuloApagado]}>
-              {d && !semSinal ? tx.barra(nome, d) : tx.barraSemDistancia(nome)}
-            </Text>
-            <Text style={s.rotuloTu}>{tx.tu}</Text>
-          </View>
+          {aberta && (
+            <View style={s.rotulos}>
+              <Text style={[s.rotuloCarro, semSinal && s.rotuloApagado]}>
+                {d && !semSinal
+                  ? tx.barra(nome, d)
+                  : tx.barraSemDistancia(nome)}
+              </Text>
+              <Text style={s.rotuloTu}>{tx.tu}</Text>
+            </View>
+          )}
         </View>
 
         <View style={[s.painel, { paddingBottom: insets.bottom + 18 }]}>
@@ -665,76 +792,57 @@ export default function P5() {
             <FotoPerfil
               caminho={fotoChofer(ap)}
               nome={ap.carro.nome_chofer ?? ""}
-              tamanho={52}
+              tamanho={aberta ? 52 : 44}
             />
             <View style={[s.carroTextos, s.carroTextosFoto]}>
-              <Text style={s.carroNome}>{carroNome}</Text>
-              <Text style={s.carroSub}>
+              <Text
+                style={[s.carroNome, !aberta && s.carroNomeResumido]}
+                numberOfLines={aberta ? undefined : 1}
+              >
+                {carroNome}
+              </Text>
+              <Text style={s.carroSub} numberOfLines={aberta ? undefined : 1}>
                 {nome}
                 {ap.puestos > 1 ? ` · ${tx.apartaste(ap.puestos)}` : ""}
               </Text>
             </View>
             {placaTexto ? <Placa texto={placaTexto} /> : null}
           </View>
-          <View style={s.sinais}>
-            <Sinais carro={ap.carro} />
-          </View>
-          {placaTexto ? (
-            <View style={s.mira}>
-              <Icone nome="search" tamanho={20} />
-              <Text style={s.miraTexto}>
-                {tx.miraPlaca} <Text style={s.miraPlaca}>{placaTexto}</Text>.
-              </Text>
-            </View>
-          ) : null}
-          <Text style={s.pago}>{t.pasajero.pago}</Text>
-
-          {principal ? (
+          {aberta ? (
             <>
-              <BotaoAcao
-                testID="p5-ya-me-subi"
-                avisoSemSinal={null}
-                titulo={tx.yaMeSubi}
-                onPress={() => acao({ acao: "ja_subi" })}
-                estilo={s.acaoPrincipal}
-              />
-              <View style={s.acoes}>
-                <View style={s.acaoCancelar}>
-                  <BotaoAcao
-                    testID="p5-cancelar"
-                    titulo={tx.cancelarPuesto}
-                    variante="texto"
-                    onPress={() => setCancelar(true)}
-                  />
-                </View>
-                <IconesViagem apartado={ap} />
+              <View style={s.sinais}>
+                <Sinais carro={ap.carro} />
               </View>
+              {placaTexto ? (
+                <View style={s.mira}>
+                  <Icone nome="search" tamanho={20} />
+                  <Text style={s.miraTexto}>
+                    {tx.miraPlaca} <Text style={s.miraPlaca}>{placaTexto}</Text>
+                    .
+                  </Text>
+                </View>
+              ) : null}
+              <Text style={s.pago}>{t.pasajero.pago}</Text>
+              {acoesCompletas}
             </>
           ) : (
             <>
-              <View style={s.acoes}>
-                <View style={s.acaoCancelar}>
-                  <BotaoAcao
-                    testID="p5-cancelar"
-                    avisoSemSinal={null}
-                    titulo={tx.cancelarPuesto}
-                    variante="contorno"
-                    onPress={() => setCancelar(true)}
-                  />
-                </View>
-                <IconesViagem apartado={ap} />
-              </View>
-              <BotaoAcao
-                testID="p5-ya-me-subi"
-                titulo={tx.yaMeSubi}
-                variante="texto"
-                onPress={() => acao({ acao: "ja_subi" })}
-              />
+              {principal && (
+                <BotaoAcao
+                  testID="p5-ya-me-subi"
+                  avisoSemSinal={null}
+                  titulo={tx.yaMeSubi}
+                  onPress={() => acao({ acao: "ja_subi" })}
+                  estilo={s.acaoPrincipal}
+                />
+              )}
+              {/* Compartir e Reportar sempre à vista (D-053) */}
+              <PilulasViagem apartado={ap} curtas />
             </>
           )}
           {erro && <Text style={s.erro}>{t.geral.erroServidor}</Text>}
         </View>
-      </View>
+      </Animated.View>
 
       <FolhaCancelar
         visivel={cancelar}
@@ -800,7 +908,21 @@ const s = StyleSheet.create({
     paddingHorizontal: 0,
     justifyContent: "space-between",
   },
-  mapa: { position: "absolute", top: 0, left: 0, right: 0, overflow: "hidden" },
+  centrar: {
+    position: "absolute",
+    right: 16,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: cor.branco,
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: "#000",
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 4,
+  },
   toast: {
     position: "absolute",
     left: 16,
@@ -830,9 +952,16 @@ const s = StyleSheet.create({
     backgroundColor: cor.noite,
     borderTopLeftRadius: raio.lg,
     borderTopRightRadius: raio.lg,
-    paddingTop: 20,
+    paddingTop: 8,
     paddingHorizontal: espaco.margem,
     paddingBottom: 28 + 26,
+  },
+  alcaToque: { alignSelf: "center", paddingVertical: 4, marginBottom: 10 },
+  alca: {
+    width: 44,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: cor.noiteLinha,
   },
   faixaTopo: { position: "absolute", left: 16, right: 16 },
   tituloLinha: { flexDirection: "row", alignItems: "center", gap: 10 },
@@ -846,6 +975,7 @@ const s = StyleSheet.create({
     color: cor.branco,
   },
   tituloLlegando: { fontSize: 22, lineHeight: 27 },
+  relogioResumido: { fontSize: 40, lineHeight: 46 },
   relogio: {
     fontSize: 58,
     lineHeight: 64,
@@ -938,6 +1068,7 @@ const s = StyleSheet.create({
     letterSpacing: -0.5,
     color: cor.preto,
   },
+  carroNomeResumido: { fontSize: 20, lineHeight: 24 },
   carroSub: { fontSize: 16, color: cor.cinza500, marginTop: 4 },
   placa: {
     borderWidth: 2,

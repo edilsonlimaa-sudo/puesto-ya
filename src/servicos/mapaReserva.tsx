@@ -14,9 +14,14 @@ import {
 import { cor } from "@/componentes/tema";
 
 import type { PropsMapa } from "./mapa";
-import { cantoDaCaixa, ordenarMarcadores } from "./mapaLogica";
+import {
+  cantoDaCaixa,
+  chaveEnquadramento,
+  ordenarMarcadores,
+} from "./mapaLogica";
 import {
   arrastar,
+  enquadrarPontos,
   limitarZoom,
   projetar,
   TAMANHO_TILE,
@@ -48,6 +53,7 @@ export function MapaReserva({
   aoMoverInicio,
   aoMoverFim,
   aoFalhar,
+  enquadrar,
   style,
 }: PropsMapa) {
   const [tamanho, setTamanho] = useState({ largura: 0, altura: 0 });
@@ -59,6 +65,26 @@ export function MapaReserva({
   if (centro.lat !== centroProp.lat || centro.lng !== centroProp.lng) {
     setCentroProp(centro);
     setVista((v) => ({ ...v, centro }));
+  }
+
+  // P5 (D-086): enquadra os pontos. Os tiles são de zoom inteiro: arredonda para
+  // baixo, para todos caberem.
+  const chaveAlvo = enquadrar
+    ? `${chaveEnquadramento(enquadrar)}|${tamanho.largura}x${tamanho.altura}`
+    : "";
+  const [chaveFeita, setChaveFeita] = useState("");
+  if (chaveAlvo && chaveAlvo !== chaveFeita && enquadrar) {
+    const alvo = enquadrarPontos(
+      enquadrar.pontos,
+      tamanho.largura,
+      tamanho.altura,
+      enquadrar.margem,
+      enquadrar.zoomMax,
+    );
+    if (alvo) {
+      setChaveFeita(chaveAlvo);
+      setVista({ centro: alvo.centro, z: limitarZoom(Math.floor(alvo.zoom)) });
+    }
   }
 
   // Gesto pelos props de responder do View: handlers comuns, recriados a cada render.

@@ -1,6 +1,6 @@
 // Lógica pura do adaptador do mapa (PY-086): qual implementação roda, conversões
 // para o MapLibre e a geometria dos marcadores. Sem React, para o Jest.
-import type { MarcadorMapa } from "./mapa";
+import type { Enquadramento, MarcadorMapa } from "./mapa";
 import type { Coordenada } from "./mapaTiles";
 
 export type ImplementacaoMapa = "maplibre" | "reserva";
@@ -71,4 +71,22 @@ export function ordenarMarcadores(marcadores: MarcadorMapa[]): MarcadorMapa[] {
   const peso = (m: MarcadorMapa) =>
     m.tipo === "gps" ? -1 : m.tipo === "voce" ? 2 : m.apagado ? 0 : 1;
   return [...marcadores].sort((a, b) => peso(a) - peso(b));
+}
+
+/** Chave estável do enquadramento (D-086): muda só quando um ponto anda ~1 m ou uma
+ *  margem muda 1 px; a câmera não se mexe à toa a cada render. */
+export function chaveEnquadramento(
+  e: Enquadramento | null | undefined,
+): string {
+  if (!e) return "";
+  const pts = e.pontos.map((p) => `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`);
+  const m = e.margem;
+  return [
+    pts.join(";"),
+    Math.round(m.topo),
+    Math.round(m.base),
+    Math.round(m.esquerda),
+    Math.round(m.direita),
+    e.zoomMax,
+  ].join("|");
 }

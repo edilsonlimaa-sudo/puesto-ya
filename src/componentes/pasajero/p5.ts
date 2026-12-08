@@ -254,6 +254,42 @@ export function zoomApartado(distancia: number | null): number {
   return 12;
 }
 
+// ── Folha e mapa (D-086) ─────────────────────────────────────────────────────
+/** O mapa chega até o nível da rua, nunca mais perto. */
+export const ZOOM_MAX_P5 = 18;
+/** Arrasto (px) ou velocidade (px/ms) que troca a altura da folha. */
+export const ARRASTO_TROCA_PX = 40;
+const VELOCIDADE_TROCA = 0.5;
+
+/** Depois de soltar o dedo: a folha fica aberta? (dy < 0 é para cima) */
+export function folhaDepoisDoArrasto(
+  aberta: boolean,
+  dy: number,
+  vy: number,
+): boolean {
+  if (dy < -ARRASTO_TROCA_PX || vy < -VELOCIDADE_TROCA) return true;
+  if (dy > ARRASTO_TROCA_PX || vy > VELOCIDADE_TROCA) return false;
+  return aberta;
+}
+
+/** Abre sozinha quando a tela pede uma decisão dela ("José no se ha acercado"). */
+export function folhaAberta(escolha: boolean, naoSeAcercou: boolean): boolean {
+  return escolha || naoSeAcercou;
+}
+
+type Ponto = { lat: number; lng: number };
+
+/** O que o mapa enquadra: o pino "Tú", o carro e, no embarque, a bolinha dela. */
+export function pontosDoMapa(
+  esquina: Ponto | null,
+  carro: Ponto | null,
+  minha: Ponto | null,
+): Ponto[] {
+  return [esquina, carro, minha]
+    .filter((p): p is Ponto => p !== null)
+    .map((p) => ({ lat: p.lat, lng: p.lng }));
+}
+
 // ── apartado_cache (arq §9.6) ────────────────────────────────────────────────
 /** Um apartado vive no máximo ~33 min (30 + tolerância + 2, D-075). */
 export const CACHE_VALIDO_MS = 40 * 60_000;
@@ -321,4 +357,11 @@ export function msAteFimTolerancia(segundosAteFim: number): number {
   return segundosAteFim > 0
     ? segundosAteFim * 1000 + 1000
     : DE_NOVO_TOLERANCIA_MS;
+}
+
+/** Quanto a folha acompanha o dedo enquanto arrasta (px; > 0 desce). Fechada ela só
+ *  "respira" (±24); aberta desce com o dedo até 320 e sobe só 24. */
+export function deslocamentoFolha(aberta: boolean, dy: number): number {
+  if (dy < 0) return Math.max(-24, dy / 4);
+  return aberta ? Math.min(320, dy) : Math.min(24, dy / 4);
 }

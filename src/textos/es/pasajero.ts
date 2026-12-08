@@ -165,6 +165,10 @@ export const pasajero = {
     barra: (nome: string, d: string) => `${nome}, a ${d}`,
     barraSemDistancia: (nome: string) => nome,
     tu: "Tú",
+    /** Folha de duas alturas e mapa que enquadra (D-086) */
+    verMas: "Ver más",
+    verMenos: "Ver menos",
+    centrarMapa: "Centrar el mapa",
     miraPlaca: "Antes de subir, mira la placa:",
     apartaste: (n: number) => `Apartaste ${n} puestos`,
     cancelarPuesto: "Cancelar puesto",

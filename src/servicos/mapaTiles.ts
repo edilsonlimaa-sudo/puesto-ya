@@ -118,3 +118,52 @@ export function tilesVisiveis(
 export function urlTile(t: Pick<TileVisivel, "z" | "x" | "y">): string {
   return `https://tile.openstreetmap.org/${t.z}/${t.x}/${t.y}.png`;
 }
+
+// ── Enquadramento (D-086): todos os pontos visíveis na área livre da tela ──────────
+
+/** Faixas da tela cobertas por outra coisa (folha, faixa do topo), em px. */
+export interface Margem {
+  topo: number;
+  base: number;
+  esquerda: number;
+  direita: number;
+}
+
+/**
+ * Centro e zoom (fracionário) que põem todos os `pontos` dentro da tela de
+ * largura×altura, descontadas as margens. Um ponto só (ou pontos colados) para no
+ * `zoomMax`. `null` sem pontos ou sem tela.
+ */
+export function enquadrarPontos(
+  pontos: Coordenada[],
+  largura: number,
+  altura: number,
+  margem: Margem,
+  zoomMax: number,
+): { centro: Coordenada; zoom: number } | null {
+  if (pontos.length === 0 || largura <= 0 || altura <= 0) return null;
+  const livreL = Math.max(1, largura - margem.esquerda - margem.direita);
+  const livreA = Math.max(1, altura - margem.topo - margem.base);
+  const m0 = pontos.map((p) => paraMundo(p, 0));
+  const xs = m0.map((p) => p.x);
+  const ys = m0.map((p) => p.y);
+  const minX = Math.min(...xs);
+  const maxX = Math.max(...xs);
+  const minY = Math.min(...ys);
+  const maxY = Math.max(...ys);
+  const dx = maxX - minX;
+  const dy = maxY - minY;
+  const zCabe = Math.log2(
+    Math.min(dx > 0 ? livreL / dx : Infinity, dy > 0 ? livreA / dy : Infinity),
+  );
+  const zoom = Math.max(ZOOM_MIN, Math.min(zoomMax, zCabe));
+  // o meio dos pontos vai para o meio da área livre (não da tela)
+  const k = 2 ** zoom;
+  const livreX = margem.esquerda + livreL / 2;
+  const livreY = margem.topo + livreA / 2;
+  const centroMundo = {
+    x: ((minX + maxX) / 2) * k - (livreX - largura / 2),
+    y: ((minY + maxY) / 2) * k - (livreY - altura / 2),
+  };
+  return { centro: deMundo(centroMundo, zoom), zoom };
+}
