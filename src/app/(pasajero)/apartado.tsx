@@ -573,7 +573,8 @@ export default function P5() {
             esquerda: 48,
             direita: 64,
           },
-          zoomMax: ZOOM_MAX_P5,
+          // sem a posição do carro ainda: o zoom da distância, não o da rua
+          zoomMax: coordCarro ? ZOOM_MAX_P5 : zoomApartado(distancia),
         }
       : null;
   const aberta = folhaAberta(abertaEscolha, naoSeAcercou);

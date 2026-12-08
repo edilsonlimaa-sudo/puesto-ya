@@ -58,6 +58,7 @@ export function MarcadorVisual({ m }: { m: MarcadorMapa }) {
       {m.rotulo ? (
         <View style={estilos.carroRotulo}>
           <Text
+            numberOfLines={1}
             style={[
               estilos.carroRotuloTexto,
               m.apagado && estilos.carroRotuloApagado,

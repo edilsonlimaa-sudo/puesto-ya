@@ -50,7 +50,8 @@ export function mesmoCentro(a: Coordenada, b: Coordenada): boolean {
 export const CAIXA_MARCADOR = {
   voce: { largura: 160, altura: 88 },
   gps: { largura: 120, altura: 60 },
-  carro: { largura: 240, altura: 96 },
+  // largo para a etiqueta do letreiro da P5 ("ZONA INDUSTRIAL → CENTRO") caber numa linha
+  carro: { largura: 560, altura: 96 },
 } as const satisfies Record<
   MarcadorMapa["tipo"],
   { largura: number; altura: number }
