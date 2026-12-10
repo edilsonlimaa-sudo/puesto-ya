@@ -245,7 +245,7 @@ export default function P3() {
   const [alturaFolha, setAlturaFolha] = useState(0);
   const [fimTopo, setFimTopo] = useState(0);
   // D-097: o mapa segue Tú e os carros até o dedo mexer; o centrar volta a seguir.
-  const mapa = useSeguirMapa();
+  const mapa = useSeguirMapa("p3");
 
   // Sem busca aberta (aberta à mão, ou a busca acabou): volta à P1.
   useEffect(() => {
@@ -346,6 +346,8 @@ export default function P3() {
     t.pasajero.p2.tu,
     metros,
   );
+  // apareceu o 1º carro (ou sumiu o último): volta a seguir; e é o estado do mapa_gesto
+  mapa.marcar(visiveis.length > 0 ? "com_carros" : "sem_carros");
   // D-097: o Tú fica parado no meio da área livre (entre o cabeçalho e a folha) e os
   // carros do mapa cabem por zoom; os que saíram (apagados) podem ficar fora.
   const enquadrar: Enquadramento | null =

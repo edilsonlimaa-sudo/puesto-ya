@@ -263,7 +263,7 @@ export default function P5() {
   // D-086: folha de duas alturas (abre resumida) e mapa que segue Tú e o carro até
   // o dedo mexer nele; o botão de centrar volta a seguir.
   const [abertaEscolha, setAbertaEscolha] = useState(false);
-  const mapa = useSeguirMapa();
+  const mapa = useSeguirMapa("p5");
   const { height: alturaTela } = useWindowDimensions();
   // Criado uma vez: o gesto guarda a escolha atual no próprio fechamento
   // (`atual`), lida e escrita só pelos handlers.
@@ -485,7 +485,7 @@ export default function P5() {
     agoraServidor: agoraSrv,
   });
   // D-097: cada mudança de estado (vindo, perto, llegó, sem sinal) volta a seguir
-  mapa.marcar(`${ap.id}|${ea}|${ap.estado}`);
+  mapa.marcar(ap.estado, `${ap.id}|${ea}`);
   const marcoAqui = marco.id === ap.id ? marco.m : null;
   const novoMarco = atualizarQueda(marcoAqui, distancia, agoraSrv);
   if (marco.id !== ap.id || novoMarco !== marcoAqui)

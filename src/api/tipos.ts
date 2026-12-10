@@ -405,6 +405,7 @@ export const TIPOS_EVENTO_CLIENTE = [
   "reconexao",
   "estrelas_pedidas", // PY-315: E1 exibida (apartado_id)
   "estrelas_puladas", // PY-315: E1 sumiu sem nota (apartado_id)
+  "mapa_gesto", // D-097: { tela: p2|p3|p5, estado } quando o dedo tira o mapa de seguir
 ] as const;
 export type TipoEventoCliente = (typeof TIPOS_EVENTO_CLIENTE)[number];
 
