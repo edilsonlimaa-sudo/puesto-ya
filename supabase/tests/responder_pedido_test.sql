@@ -26,19 +26,19 @@ CREATE FUNCTION pg_temp.dados(c text, tipo text) RETURNS jsonb LANGUAGE sql AS $
   SELECT envelope -> 'dados' FROM public.fila_push WHERE usuario_id = pg_temp.u(c) AND fila_push.tipo = dados.tipo
    ORDER BY id DESC LIMIT 1 $$;
 
--- ── recibo no prazo, e Sí aos 22,9 s ───────────────────────────────────────
+-- ── recibo no prazo, e Sí aos 64,9 s (D-096) ───────────────────────────────────────
 CREATE TEMP TABLE p1 AS SELECT pg_temp.apartar(1, 1) AS id;
 SELECT testes.avancar(2);
 CREATE TEMP TABLE rec AS SELECT pg_temp.recibo(1, (SELECT id FROM p1)) AS r;
 SELECT is((SELECT r ->> 'estado' FROM rec), 'entregue', 'recibo dentro de 5 s: entregue');
-SELECT is((SELECT expira_em - recibo_em FROM public.pedidos WHERE id = (SELECT id FROM p1)), interval '23 seconds',
-  'prazo da resposta: recibo + 20 + 3 s');
+SELECT is((SELECT expira_em - recibo_em FROM public.pedidos WHERE id = (SELECT id FROM p1)), interval '65 seconds',
+  'prazo da resposta: recibo + 60 + 5 s (D-096)');
 SELECT is((SELECT dados ->> 'canal' FROM public.eventos WHERE ts >= now() AND tipo = 'pedido_entregue'), 'push', 'evento pedido_entregue');
 SELECT is(pg_temp.recibo(1, (SELECT id FROM p1)) ->> 'expira_em', (SELECT r ->> 'expira_em' FROM rec),
   'segundo recibo só devolve o prazo');
-SELECT testes.avancar(22.9);
+SELECT testes.avancar(64.9);
 CREATE TEMP TABLE si AS SELECT pg_temp.responder(1, (SELECT id FROM p1), 'si') AS r;
-SELECT is((SELECT estado FROM public.pedidos WHERE id = (SELECT id FROM p1)), 'aceito', 'Sí aos 22,9 s: aceito');
+SELECT is((SELECT estado FROM public.pedidos WHERE id = (SELECT id FROM p1)), 'aceito', 'Sí aos 64,9 s: aceito');
 SELECT is((SELECT r #>> '{apartado,nome}' FROM si), 'María', 'o nome da passageira só aparece depois do Sí (D-019)');
 SELECT is((SELECT jsonb_build_array(livres, apartados_n) FROM public.sessoes_rodar WHERE chofer_id = pg_temp.u('c1')),
   '[2, 1]'::jsonb, 'livres − N, apartados + N');
@@ -59,12 +59,12 @@ SELECT ok((SELECT sem_sinal_forcado FROM public.sessoes_rodar WHERE chofer_id = 
 SELECT is(pg_temp.dados('a2', 'B3b') ->> 'motivo', 'sem_recibo', 'B3b à passageira');
 SELECT ok(pg_temp.dados('c2', 'A3') IS NOT NULL, 'A3 ao chofer');
 
--- ── Sí aos 23,1 s: vencido; e o 3º silêncio manda o A9 ─────────────────────
+-- ── Sí aos 65,1 s: vencido; e o 3º silêncio manda o A9 ─────────────────────
 UPDATE public.sessoes_rodar SET silencios_seguidos = 2 WHERE chofer_id = pg_temp.u('c3');
 CREATE TEMP TABLE p3 AS SELECT pg_temp.apartar(3, 3) AS id;
 SELECT pg_temp.recibo(3, (SELECT id FROM p3));
-SELECT testes.avancar(23.1);
-SELECT is(pg_temp.responder(3, (SELECT id FROM p3), 'si') ->> 'erro', 'vencido', 'Sí aos 23,1 s: vencido');
+SELECT testes.avancar(65.1);
+SELECT is(pg_temp.responder(3, (SELECT id FROM p3), 'si') ->> 'erro', 'vencido', 'Sí aos 65,1 s: vencido');
 SELECT is((SELECT estado FROM public.pedidos WHERE id = (SELECT id FROM p3)), 'sem_resposta', 'pedido sem_resposta');
 SELECT is((SELECT jsonb_build_array(silencios_seguidos, (SELECT dados FROM pg_temp.dados('c3', 'A9') dados))
              FROM public.sessoes_rodar WHERE chofer_id = pg_temp.u('c3')),

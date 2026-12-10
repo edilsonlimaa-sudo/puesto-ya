@@ -12,7 +12,7 @@ import {
   venceu,
 } from "../pedido";
 
-const expira = "2026-12-06T12:00:23.000Z";
+const expira = "2026-12-06T12:01:05.000Z"; // recibo + 60 + 5 s (D-096)
 const t0 = Date.parse("2026-12-06T12:00:00.000Z");
 const ped = {
   id: "p1",
@@ -35,13 +35,21 @@ describe("CH2", () => {
     expect(pedidoAberto(undefined)).toBeNull();
   });
 
-  it("barra de 20 s que acaba 3 s antes do prazo", () => {
+  it("barra de 60 s que acaba 5 s antes do prazo (D-096)", () => {
     expect(fracaoBarra(ped, t0)).toBe(1);
-    expect(fracaoBarra(ped, t0 + 10_000)).toBeCloseTo(0.5);
-    expect(fracaoBarra(ped, t0 + 20_000)).toBe(0);
-    expect(fracaoBarra(ped, t0 + 30_000)).toBe(0);
-    expect(venceu(ped, t0 + 22_999)).toBe(false);
-    expect(venceu(ped, t0 + 23_000)).toBe(true);
+    expect(fracaoBarra(ped, t0 + 30_000)).toBeCloseTo(0.5);
+    expect(fracaoBarra(ped, t0 + 60_000)).toBe(0);
+    expect(fracaoBarra(ped, t0 + 63_000)).toBe(0);
+    expect(venceu(ped, t0 + 64_999)).toBe(false);
+    expect(venceu(ped, t0 + 65_000)).toBe(true);
+  });
+
+  it("a barra tira a duração do expira_em (sobrescrita por trayecto)", () => {
+    const curto = { ...ped, expira_em: "2026-12-06T12:00:25.000Z" }; // 20 + 5 s
+    expect(fracaoBarra(curto, t0 + 10_000)).toBeCloseTo(0.5);
+    expect(fracaoBarra(curto, t0 + 20_000)).toBe(0);
+    const torto = { ...ped, expira_em: "2026-12-06T12:00:02.000Z" };
+    expect(fracaoBarra(torto, t0)).toBe(0);
   });
 
   it("toques ignorados nos primeiros 0,8 s", () => {
@@ -52,7 +60,7 @@ describe("CH2", () => {
   it("pedido que sumiu: o último aviso diz por quê", () => {
     expect(fimSemResposta("A4", ped, t0)).toEqual({ tipo: "cancelado" });
     expect(fimSemResposta("A3", ped, t0)).toEqual({ tipo: "perdido" });
-    expect(fimSemResposta(undefined, ped, t0 + 25_000)).toEqual({
+    expect(fimSemResposta(undefined, ped, t0 + 66_000)).toEqual({
       tipo: "perdido",
     });
     expect(fimSemResposta("A2", ped, t0)).toEqual({ tipo: "some" });

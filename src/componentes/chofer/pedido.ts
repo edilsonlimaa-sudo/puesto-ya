@@ -5,9 +5,12 @@ import { confianca } from "@/textos/es/confianca";
 
 /** Toques ignorados logo que a CH2 abre: os botões caem onde estavam os assentos. */
 export const TRAVA_TOQUE_MS = 800;
-/** A barra mostra 20 s; o prazo do servidor tem mais 3 s de folga (recibo + 20 + 3). */
-export const BARRA_MS = 20_000;
-export const FOLGA_MS = 3_000;
+/**
+ * Folga do servidor depois da barra (`pedido_folga_s`, D-096): prazo = recibo + 60 + 5 s.
+ * A barra em si sai do `expira_em` (recibo → expira − folga), então acompanha o
+ * `pedido_resposta_s` do trayecto sem o app saber o valor.
+ */
+export const FOLGA_MS = 5_000;
 /** Mensagens da CH2 depois da resposta ("Listo…", "Cancelaron el pedido.") */
 export const MENSAGEM_MS = 2_000;
 
@@ -23,13 +26,15 @@ export function pedidoAberto(
 type Prazo = Pick<PedidoChofer, "expira_em" | "recibo_em">;
 
 /**
- * Fração da barra (1 = cheia). Termina 3 s antes do prazo do servidor. Sem recibo o
- * `expira_em` ainda é o prazo do recibo (5 s), não o da resposta: barra cheia.
+ * Fração da barra (1 = cheia). Vai do recibo até a folga antes do prazo do servidor.
+ * Sem recibo o `expira_em` ainda é o prazo do recibo (5 s), não o da resposta: barra cheia.
  */
 export function fracaoBarra(p: Prazo, agoraMs: number): number {
   if (!p.recibo_em) return 1;
+  const inicio = Date.parse(p.recibo_em);
   const fim = Date.parse(p.expira_em) - FOLGA_MS;
-  return Math.max(0, Math.min(1, (fim - agoraMs) / BARRA_MS));
+  if (!(fim > inicio)) return 0;
+  return Math.max(0, Math.min(1, (fim - agoraMs) / (fim - inicio)));
 }
 
 /** Sem recibo quem decide é o servidor (sem_recibo conta como silêncio, sem faixa). */

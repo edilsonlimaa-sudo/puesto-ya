@@ -1,7 +1,7 @@
 -- PY-105 · vencer_prazos passos 1 e 2 · PY-106 · tem_proximo e proximo (arq §4.7; D-029, D-055; P-56)
 BEGIN;
 DELETE FROM public.sessoes_rodar;
-SELECT plan(13);
+SELECT plan(14);
 
 CREATE FUNCTION pg_temp.u(x text) RETURNS uuid LANGUAGE sql AS $$
   SELECT format('00000000-0000-0000-0105-0000000000%s', x)::uuid $$;
@@ -47,14 +47,22 @@ SELECT is((SELECT jsonb_build_array(count(*), bool_and((envelope -> 'dados' ->> 
 SELECT interno.vencer_prazos();
 SELECT is(pg_temp.n('c2', 'A2'), 2, 'reapresenta uma vez só');
 
--- ── passo 1 de novo: sem resposta em recibo + 23 s ─────────────────────────
-SELECT testes.avancar(13);  -- 23,1 s
+-- ── passo 1 de novo: sem resposta em recibo + 65 s (D-096) ────────────────
+SELECT testes.avancar(54.8);  -- 64,9 s
 SELECT interno.vencer_prazos();
-SELECT is(pg_temp.estado((SELECT id FROM p2)), 'sem_resposta', 'recibo + 23 s sem resposta: sem_resposta');
+SELECT is(pg_temp.estado((SELECT id FROM p2)), 'entregue', 'recibo + 64,9 s: ainda esperando');
+SELECT testes.avancar(0.2);  -- 65,1 s
+SELECT interno.vencer_prazos();
+SELECT is(pg_temp.estado((SELECT id FROM p2)), 'sem_resposta', 'recibo + 65 s sem resposta: sem_resposta');
 SELECT is((SELECT dados ->> 'repostado' FROM public.eventos WHERE ts >= now() AND tipo = 'pedido_resposta'
             AND dados ->> 'pedido_id' = (SELECT id FROM p2)::text), 'true', 'evento pedido_resposta com repostado');
 
 -- ── item podre não trava os outros (begin…exception) ───────────────────────
+-- depois de 65 s o relógio dos testes deixou os carros sem ping: volta a deixá-los "vindo"
+UPDATE public.posicoes_chofer SET atualizado_em = interno.agora() - interval '5 seconds',
+       m1_em = interno.agora() - interval '5 seconds', m2_em = interno.agora() - interval '25 seconds',
+       m3_em = interno.agora() - interval '45 seconds';
+UPDATE public.sessoes_rodar SET ultimo_ping_em = interno.agora() - interval '5 seconds';
 CREATE TEMP TABLE p3 AS SELECT pg_temp.apartar(3, 3) AS id;
 CREATE TEMP TABLE p4 AS SELECT pg_temp.apartar(4, 4) AS id;
 CREATE FUNCTION public.teste_falhar() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$

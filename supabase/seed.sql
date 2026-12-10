@@ -5,8 +5,8 @@
 -- llegue_max_m e saida_apos_llegue_m entram pela migração da D-089.
 -- Sem os dois parâmetros [v1.1] da saída antecipada (D-060).
 insert into public.parametros (chave, valor, minimo, maximo, descricao) values
-  ('pedido_resposta_s',           20, null, null, 'Prazo do chofer para responder (D-028). Aceita sobrescrita por trayecto'),
-  ('pedido_folga_s',               3, null, null, 'Folga da resposta (D-028)'),
+  ('pedido_resposta_s',           60, null, null, 'Prazo do chofer para responder (D-028; 60 s pela D-096). Aceita sobrescrita por trayecto'),
+  ('pedido_folga_s',               5, null, null, 'Folga da resposta (D-028; 5 s pela D-096)'),
   ('recibo_pedido_s',              5, null, null, 'Sem recibo do celular do chofer nesse prazo, o pedido cai (D-028; 8–10 se o spike 3 medir p95 > 4 s)'),
   ('silencios_para_sigues',        3, null, null, 'Silêncios seguidos até o "¿Sigues rodando?" (D-028)'),
   ('velocidade_parado_kmh',        5, null, null, 'Abaixo disso o carro está parado; trava a troca de trayecto (D-028, D-090)'),

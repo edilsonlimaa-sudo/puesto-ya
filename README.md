@@ -17,7 +17,7 @@ Puesto Ya digitaliza o **por puesto**, o transporte compartilhado de carros com 
 
 ## Como funciona
 
-**Chofer:** escreve o letreiro, marca o sentido e os puestos livres e sai a rodar. Os pedidos chegam com som e voz ("¿Pasas por Orinoco con Juncal?") e ele responde [Sí, paso] ou [No] em 20 s. Controla os assentos com toques e vê quem o espera em cada esquina.
+**Chofer:** escreve o letreiro, marca o sentido e os puestos livres e sai a rodar. Os pedidos chegam com som e voz ("¿Pasas por Orinoco con Juncal?") e ele responde [Sí, paso] ou [No] em até 60 s. Controla os assentos com toques e vê quem o espera em cada esquina.
 
 **Passageiro:** escolhe o destino e a esquina, vê os carros que vêm vindo (entre 150 m e 1 km) com modelo, cor, puestos e distância, e pede um puesto. Se o chofer diz "No", o app oferece o próximo carro. Com o "Sí", acompanha o carro ao vivo e tem 1 minuto de tolerância ao chegar.
 
