@@ -1,8 +1,10 @@
 // Lógica pura da P2 · ¿En qué esquina esperas? (spec P2; D-051, D-058).
-import type { Resposta } from "@/api/tipos";
+// R12 (PY-353): topo com o destino e o trayecto (ou "· N trayectos"), D-094.
+import type { AlvoBusca, Resposta } from "@/api/tipos";
 import { pasajero } from "@/textos/es/pasajero";
+import { trayectos } from "@/textos/es/trayectos";
 
-import type { LeituraPosicao, Posicao } from "./p1";
+import { type LeituraPosicao, type Posicao, trayectoDoAlvo } from "./p1";
 
 const tx = pasajero.p2;
 
@@ -113,4 +115,27 @@ export function limparRua(v: string): string | null {
 export function limparReferencia(v: string): string | null {
   const r = v.replace(/\s+/g, " ").trim().slice(0, MAX_REFERENCIA);
   return r || null;
+}
+
+// ── Topo (D-094): "→ CENTRO · Zona Industrial ⇄ Centro" ou "→ CENTRO · 3 trayectos" ──
+
+export interface TopoP2 {
+  /** "→ CENTRO", em amarelo */
+  destino: string;
+  /** "· Zona Industrial ⇄ Centro" (o nome do trayecto, na ordem dele) ou "· 3 trayectos" */
+  resto: string;
+}
+
+/** null sem alvos (a P2 volta à P1). Com 2 ou 3, todos vão para a mesma ponta ([Ver los N…]). */
+export function topoP2(alvos: AlvoBusca[]): TopoP2 | null {
+  const primeiro = alvos[0];
+  if (!primeiro) return null;
+  const tr = trayectoDoAlvo(primeiro);
+  return {
+    destino: trayectos.destino(primeiro.ponta_destino),
+    resto:
+      alvos.length === 1
+        ? tx.topoUm(tr.ponta_a, tr.ponta_b)
+        : tx.topoVarios(alvos.length),
+  };
 }
