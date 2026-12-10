@@ -1,12 +1,15 @@
-// CH1 · ¿Por dónde vas a rodar? (spec CH1; D-090, D-092, D-094).
-// PROVISÓRIA DO R12 (PY-347): só o mínimo para sair a rodar com um trayecto do
-// `meus_trayectos`. A trilha Chofer refaz esta tela no PY-351 (cartões, CH1a/CH1b, faixas).
-// Sem trayecto: [Agregar mi trayecto] → CH1a (/trayecto-nuevo).
+// CH1 · ¿Por dónde vas a rodar? (spec CH1; D-090, D-092, D-094; PY-351).
+// "Tus trayectos": 1 a 3 cartões com a etiqueta amarela e o "Pasa por"; o último usado
+// vem marcado (com [Compartir este trayecto]); toque longo → "¿Dejar este trayecto?".
+// Depois o sentido, os puestos, o carro e [Salir a rodar]. Sem trayecto: "Todavía no
+// tienes trayecto." [Agregar mi trayecto] → CH1a (/trayecto-nuevo). Volta da CH1a/CH1b
+// com o novo marcado e "Listo. Ya puedes rodar con este letrero." (2 s).
 // Link do trayecto (PY-348, arq §9.9): consome o `link_pendente`; já é dele → marcado aqui;
 // senão → CH1b com ele e [Es este].
-// Até aprovar a verificação (D-080), [Salir a rodar] fica desligado e o toque explica por quê.
-import { router, useIsFocused, type Href } from "expo-router";
-import { useEffect, useState } from "react";
+// Até aprovar a verificação (D-080), agregar e [Salir a rodar] ficam travados e o toque
+// explica por quê.
+import { router, useFocusEffect, useIsFocused, type Href } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -21,9 +24,13 @@ import type { MeuTrayecto, Sentido } from "@/api/tipos";
 import { buscarTrayectoPublico } from "@/api/trayectoPublico";
 import { pontasDoSentido } from "@/api/trayectos";
 import { BotaoAcao, useSemSinal } from "@/componentes/BotaoAcao";
+import { BotaoCompartirTrayecto } from "@/componentes/BotaoCompartirTrayecto";
 import { BotaoTravado } from "@/componentes/cadastro/BotaoTravado";
 import { DialogoNaoAprovado } from "@/componentes/cadastro/DialogoNaoAprovado";
+import { CartaoTrayecto } from "@/componentes/chofer/EtiquetaTrayecto";
+import { consumirTrayectoNovo } from "@/componentes/chofer/fluxoTrayecto";
 import { limitarLivres, linhaCarro } from "@/componentes/chofer/letreiro";
+import { MAX_TRAYECTOS, visiveis } from "@/componentes/chofer/trayectosChofer";
 import { Dialogo } from "@/componentes/Dialogo";
 import { Faixa } from "@/componentes/Faixa";
 import { Icone } from "@/componentes/Icone";
@@ -34,7 +41,8 @@ import { iniciarRodar } from "@/servicos/rodar";
 import { t } from "@/textos/es";
 
 const tx = t.chofer.ch1;
-const MAX_TRAYECTOS = 3;
+/** "Listo. Ya puedes rodar con este letrero." fica 2 s (spec CH1a) */
+const LISTO_MS = 2_000;
 
 export default function CH1() {
   const estado = useEstado().data;
@@ -48,15 +56,17 @@ function Letrero({
   estado: NonNullable<ReturnType<typeof useEstado>["data"]>;
 }) {
   const meus = useMeusTrayectos();
-  const lista = meus.data ?? [];
+  // o oculto pelo fundador some sem aviso (spec CH1); a lista vem do último usado ao mais antigo
+  const lista = visiveis(meus.data ?? []);
   const total = estado.carro?.puestos ?? 0;
-  // o último usado vem marcado (a lista já chega do mais recente para o mais antigo)
   const [escolhido, setEscolhido] = useState<string | null>(null);
   const [sentido, setSentido] = useState<Sentido | null>(null);
   const [livres, setLivres] = useState(total);
   const [dejando, setDejando] = useState<MeuTrayecto | null>(null);
   const [erroGeral, setErroGeral] = useState<string | null>(null);
   const [naoAprovado, setNaoAprovado] = useState(false);
+  const [listo, setListo] = useState(false);
+  const relogioListo = useRef<ReturnType<typeof setTimeout> | null>(null);
   const semSinal = useSemSinal();
   const liberada = contaLiberada(estado.verificacao);
   const perdimosSenal =
@@ -68,6 +78,26 @@ function Letrero({
     (trayecto && (escolhido === null || escolhido === trayecto.id)
       ? trayecto.ultimo_sentido
       : null);
+
+  // Voltou da CH1a/CH1b com um trayecto novo: marcado, sem sentido ainda, e "Listo…"
+  useFocusEffect(
+    useCallback(() => {
+      const id = consumirTrayectoNovo();
+      if (!id) return;
+      setEscolhido(id);
+      setSentido(null);
+      setErroGeral(null);
+      setListo(true);
+      if (relogioListo.current) clearTimeout(relogioListo.current);
+      relogioListo.current = setTimeout(() => setListo(false), LISTO_MS);
+    }, []),
+  );
+  useEffect(
+    () => () => {
+      if (relogioListo.current) clearTimeout(relogioListo.current);
+    },
+    [],
+  );
 
   const focada = useIsFocused();
   const carregou = meus.isSuccess;
@@ -133,7 +163,7 @@ function Letrero({
       );
       return;
     }
-    if (escolhido === x.id) {
+    if (trayecto?.id === x.id) {
       setEscolhido(null);
       setSentido(null);
     }
@@ -211,49 +241,51 @@ function Letrero({
 
         {semTrayecto ? (
           <View style={s.vazio} testID="ch1-primeira-vez">
+            <View style={s.placaVazia} accessibilityElementsHidden>
+              <Text style={s.placaVaziaTexto}>⇄</Text>
+            </View>
             <Text style={s.vazioTexto}>{tx.primeraVez}</Text>
             <BotaoAcao
               testID="ch1-agregar-mi"
               titulo={tx.agregarMi}
               variante="chofer"
               escuro
+              desligado={semSinal}
               local
               onPress={agregar}
             />
           </View>
-        ) : (
+        ) : meus.data ? (
           <>
-            <Text style={s.pergunta}>{tx.tusTrayectos}</Text>
+            <Text style={s.secao}>{tx.tusTrayectos}</Text>
             <View style={s.cartoes} testID="ch1-trayectos">
               {lista.map((x) => {
                 const on = trayecto?.id === x.id;
                 return (
-                  <Pressable
+                  <CartaoTrayecto
                     key={x.id}
                     testID={`ch1-trayecto-${x.id}`}
-                    accessibilityRole="radio"
-                    accessibilityState={{ selected: on }}
-                    onPress={() => marcar(x)}
-                    onLongPress={() => setDejando(x)}
-                    delayLongPress={450}
-                    style={[s.cartao, on && s.cartaoOn]}
+                    trayecto={x}
+                    marcado={on}
+                    desligado={semSinal}
+                    aoTocar={() => marcar(x)}
+                    aoSegurar={() => setDejando(x)}
                   >
-                    <View style={s.etiqueta}>
-                      <Text style={s.etiquetaTexto} numberOfLines={2}>
-                        {t.trayectos.etiqueta(x.ponta_a, x.ponta_b)}
-                      </Text>
-                    </View>
-                    {x.pasa_por ? (
-                      <Text style={s.pasaPor} numberOfLines={1}>
-                        {t.trayectos.pasaPor(x.pasa_por)}
-                      </Text>
-                    ) : null}
-                  </Pressable>
+                    {on && (
+                      <BotaoCompartirTrayecto
+                        trayecto={x}
+                        escuro
+                        testID="ch1-compartir"
+                      />
+                    )}
+                  </CartaoTrayecto>
                 );
               })}
             </View>
             {lista.length >= MAX_TRAYECTOS ? (
-              <Text style={s.apoio}>{tx.hastaTres}</Text>
+              <Text style={s.hastaTres} testID="ch1-hasta-tres">
+                {tx.hastaTres}
+              </Text>
             ) : meus.isSuccess ? (
               <Pressable
                 testID="ch1-agregar-otro"
@@ -261,10 +293,14 @@ function Letrero({
                 onPress={agregar}
                 disabled={semSinal}
                 hitSlop={8}
+                style={({ pressed }) => [
+                  s.agregar,
+                  semSinal && { opacity: 0.45 },
+                  pressed && { opacity: 0.7 },
+                ]}
               >
-                <Text style={[s.link, semSinal && { opacity: 0.45 }]}>
-                  {tx.agregarOtro}
-                </Text>
+                <Icone nome="plus" cor={cor.amarelo} tamanho={22} />
+                <Text style={s.link}>{tx.agregarOtro}</Text>
               </Pressable>
             ) : null}
 
@@ -288,7 +324,7 @@ function Letrero({
                         style={[s.segItem, on && s.segOn]}
                       >
                         <Text
-                          numberOfLines={1}
+                          numberOfLines={2}
                           style={[s.segTexto, on && { color: cor.preto }]}
                         >
                           {`→ ${nome}`}
@@ -299,46 +335,46 @@ function Letrero({
                 </View>
               </>
             )}
-          </>
-        )}
 
-        <View style={s.libres}>
-          <Text style={s.libresRotulo}>{tx.livres}</Text>
-          <View style={s.stepper}>
-            <Pressable
-              testID="ch1-menos"
-              accessibilityRole="button"
-              accessibilityLabel={tx.menos}
-              disabled={livres <= 0}
-              onPress={() => setLivres((n) => limitarLivres(n - 1, total))}
-              style={({ pressed }) => [
-                s.stepBtn,
-                livres <= 0 && s.stepOff,
-                pressed && { opacity: 0.7 },
-              ]}
-            >
-              <Icone nome="minus" cor={cor.branco} tamanho={28} />
-            </Pressable>
-            <Text style={s.stepVal} testID="ch1-livres">
-              {livres}
-            </Text>
-            <Pressable
-              testID="ch1-mais"
-              accessibilityRole="button"
-              accessibilityLabel={tx.mais}
-              disabled={livres >= total}
-              onPress={() => setLivres((n) => limitarLivres(n + 1, total))}
-              style={({ pressed }) => [
-                s.stepBtn,
-                livres >= total && s.stepOff,
-                pressed && { opacity: 0.7 },
-              ]}
-            >
-              <Icone nome="plus" cor={cor.branco} tamanho={28} />
-            </Pressable>
-          </View>
-        </View>
-        {livres === 0 && <Text style={s.apoio}>{tx.zeroLivres}</Text>}
+            <View style={s.libres}>
+              <Text style={s.libresRotulo}>{tx.livres}</Text>
+              <View style={s.stepper}>
+                <Pressable
+                  testID="ch1-menos"
+                  accessibilityRole="button"
+                  accessibilityLabel={tx.menos}
+                  disabled={livres <= 0}
+                  onPress={() => setLivres((n) => limitarLivres(n - 1, total))}
+                  style={({ pressed }) => [
+                    s.stepBtn,
+                    livres <= 0 && s.stepOff,
+                    pressed && { opacity: 0.7 },
+                  ]}
+                >
+                  <Icone nome="minus" cor={cor.branco} tamanho={28} />
+                </Pressable>
+                <Text style={s.stepVal} testID="ch1-livres">
+                  {livres}
+                </Text>
+                <Pressable
+                  testID="ch1-mais"
+                  accessibilityRole="button"
+                  accessibilityLabel={tx.mais}
+                  disabled={livres >= total}
+                  onPress={() => setLivres((n) => limitarLivres(n + 1, total))}
+                  style={({ pressed }) => [
+                    s.stepBtn,
+                    livres >= total && s.stepOff,
+                    pressed && { opacity: 0.7 },
+                  ]}
+                >
+                  <Icone nome="plus" cor={cor.branco} tamanho={28} />
+                </Pressable>
+              </View>
+            </View>
+            {livres === 0 && <Text style={s.apoio}>{tx.zeroLivres}</Text>}
+          </>
+        ) : null}
 
         {estado.carro && (
           <View style={s.carro}>
@@ -358,6 +394,12 @@ function Letrero({
       </ScrollView>
 
       <View style={s.acao}>
+        {listo && (
+          <View style={s.listo} accessibilityRole="alert" testID="ch1-listo">
+            <Icone nome="check" cor={cor.preto} tamanho={22} traco={3} />
+            <Text style={s.listoTexto}>{tx.listo}</Text>
+          </View>
+        )}
         {erroGeral && !semSinal && (
           <Text style={s.erroGeral} accessibilityRole="alert">
             {erroGeral}
@@ -404,6 +446,7 @@ function Letrero({
           botoes={[
             {
               titulo: tx.dejar.si,
+              variante: "chofer",
               onPress: () => dejando && dejar(dejando),
             },
             {
@@ -451,36 +494,49 @@ const s = StyleSheet.create({
   vazio: {
     marginTop: 26,
     padding: 20,
-    gap: 16,
-    borderRadius: 22,
+    gap: 18,
+    borderRadius: 24,
     backgroundColor: cor.noite2,
   },
-  vazioTexto: { fontSize: 20, fontWeight: "700", color: cor.branco },
-  cartoes: { gap: 10 },
-  cartao: {
-    padding: 12,
-    gap: 6,
+  placaVazia: {
+    height: 92,
     borderRadius: 18,
-    borderWidth: 2,
-    borderColor: "transparent",
-    backgroundColor: cor.noite2,
+    borderWidth: 2.5,
+    borderStyle: "dashed",
+    borderColor: "rgba(255,203,5,0.55)",
+    alignItems: "center",
+    justifyContent: "center",
   },
-  cartaoOn: { borderColor: cor.amarelo },
-  etiqueta: {
+  placaVaziaTexto: { fontSize: 34, fontWeight: "700", color: cor.amarelo },
+  vazioTexto: {
+    fontSize: 24,
+    lineHeight: 29,
+    fontWeight: "700",
+    letterSpacing: -0.5,
+    color: cor.branco,
+  },
+  secao: {
+    marginTop: 26,
+    marginBottom: 10,
+    fontSize: 17,
+    fontWeight: "600",
+    color: cor.noiteTexto2,
+  },
+  cartoes: { gap: 10 },
+  agregar: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
     alignSelf: "flex-start",
-    maxWidth: "100%",
-    backgroundColor: cor.amarelo,
-    borderRadius: 8,
-    paddingHorizontal: 10,
+    marginTop: 14,
     paddingVertical: 4,
   },
-  etiquetaTexto: { fontSize: 20, fontWeight: "900", color: cor.preto },
-  pasaPor: { fontSize: 14, color: cor.noiteTexto2 },
-  link: {
+  link: { fontSize: 17, fontWeight: "700", color: cor.amarelo },
+  hastaTres: {
     marginTop: 14,
-    fontSize: 17,
-    fontWeight: "700",
-    color: cor.amarelo,
+    fontSize: 16,
+    fontWeight: "600",
+    color: cor.noiteTexto2,
   },
   pergunta: {
     marginTop: 26,
@@ -498,14 +554,20 @@ const s = StyleSheet.create({
   },
   segItem: {
     flex: 1,
-    height: 56,
+    minHeight: 56,
     borderRadius: 17,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 8,
+    paddingVertical: 6,
   },
   segOn: { backgroundColor: cor.amarelo },
-  segTexto: { fontSize: 17, fontWeight: "700", color: cor.branco },
+  segTexto: {
+    fontSize: 17,
+    fontWeight: "700",
+    textAlign: "center",
+    color: cor.branco,
+  },
   libres: {
     flexDirection: "row",
     alignItems: "center",
@@ -558,6 +620,17 @@ const s = StyleSheet.create({
   },
   mudarTexto: { fontSize: 16, fontWeight: "700", color: cor.branco },
   acao: { paddingHorizontal: espaco.margem, paddingBottom: 12, paddingTop: 8 },
+  listo: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    marginBottom: 10,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 18,
+    backgroundColor: cor.faixaAviso,
+  },
+  listoTexto: { flex: 1, fontSize: 16, fontWeight: "700", color: cor.preto },
   erroGeral: {
     marginBottom: 10,
     fontSize: 15,
