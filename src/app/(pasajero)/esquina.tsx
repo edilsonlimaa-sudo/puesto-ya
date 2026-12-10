@@ -2,9 +2,6 @@
 // D-088: sem rua com nome no mapa, pede "¿En qué calle estás?" (obrigatório) e manda a rua
 // escrita como nome da esquina.
 // O pino é fixo no centro do mapa: quem se move é o mapa. A esquina da busca é o centro.
-// R12 (PY-347, PY-353): recebe da P1 os `alvos` (1 a 3 pares trayecto + sentido) e cria a
-// busca com eles. Topo (D-094): "→ CENTRO" em amarelo + "· Zona Industrial ⇄ Centro" (1 alvo)
-// ou "· 3 trayectos" (2 ou 3, todos para a mesma ponta) + [Cambiar] (volta à P1).
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
   router,
@@ -29,8 +26,7 @@ import { ErroSemSinal, ErroServidor } from "@/api/resposta";
 import { BotaoAcao } from "@/componentes/BotaoAcao";
 import { Faixa } from "@/componentes/Faixa";
 import { Icone } from "@/componentes/Icone";
-import { alvosDoParam } from "@/api/trayectos";
-import type { Posicao } from "@/componentes/pasajero/p1";
+import { limparTexto, type Posicao } from "@/componentes/pasajero/p1";
 import {
   avisoGps,
   CENTRO_PAIS,
@@ -43,7 +39,6 @@ import {
   MAX_RUA,
   MAX_REFERENCIA,
   nomeEsquina,
-  topoP2,
   type EsquinaServidor,
   type FalhaBusca,
 } from "@/componentes/pasajero/p2";
@@ -79,9 +74,8 @@ async function buscarEsquina(p: Posicao): Promise<EsquinaServidor> {
 type Falha = FalhaBusca | "semSinal";
 
 export default function P2() {
-  const params = useLocalSearchParams<{ alvos?: string }>();
-  const [alvos] = useState(() => alvosDoParam(params.alvos));
-  const topo = topoP2(alvos);
+  const params = useLocalSearchParams<{ ponta?: string }>();
+  const ponta = limparTexto(params.ponta ?? "");
   const focada = useIsFocused();
   const insets = useSafeAreaInsets();
 
@@ -165,14 +159,14 @@ export default function P2() {
   }
 
   async function esperarAqui() {
-    if (!pino || alvos.length === 0) return;
+    if (!pino || !ponta) return;
     setFalha(null);
     const ref = limparReferencia(referencia);
     const { rpc } = await import("@/api/rpc");
     let r;
     try {
       r = await rpc.criarBusca({
-        alvos,
+        ponta,
         lat: pino.lat,
         lng: pino.lng,
         esquinaNome: nomeServidor,
@@ -217,11 +211,10 @@ export default function P2() {
     router.push("/carros" as Href);
   }
 
-  // Sem alvo (aberta à mão ou parâmetro velho): volta à P1.
-  const semAlvo = alvos.length === 0;
+  // Sem ponta (aberta à mão): volta à P1.
   useEffect(() => {
-    if (semAlvo) router.replace("/destino" as Href);
-  }, [semAlvo]);
+    if (!ponta) router.replace("/destino" as Href);
+  }, [ponta]);
 
   const alturaMapa = Math.max(
     0,
@@ -287,12 +280,9 @@ export default function P2() {
       <View style={[s.topo, { top: insets.top + 6 }]}>
         <View style={s.letrero}>
           <Text style={s.letreroTexto} numberOfLines={1}>
-            {topo?.destino ?? ""}
+            {ponta.toUpperCase()}
           </Text>
         </View>
-        <Text style={s.topoResto} numberOfLines={2} testID="p2-topo">
-          {topo?.resto ?? ""}
-        </Text>
         <Pressable
           testID="p2-cambiar"
           accessibilityRole="button"
@@ -421,7 +411,7 @@ export default function P2() {
               noPais ||
               movendo ||
               bloqueado ||
-              alvos.length === 0 ||
+              !ponta ||
               (pedeRua && !ruaEscrita)
             }
             estilo={s.acao}
@@ -480,24 +470,16 @@ const s = StyleSheet.create({
     borderRadius: 9,
     borderWidth: 1.5,
     borderColor: "#9C7C00", // --amarelo-linha do kit
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
     paddingVertical: 5,
   },
   letreroTexto: {
-    fontSize: 19,
+    fontSize: 22,
     fontWeight: "900",
     letterSpacing: -0.4,
     color: cor.preto,
   },
-  topoResto: {
-    flex: 1,
-    marginLeft: 8,
-    fontSize: 14,
-    lineHeight: 18,
-    fontWeight: "600",
-    color: cor.cinza700,
-  },
-  cambiar: { paddingVertical: 12, paddingLeft: 8, paddingRight: 6 },
+  cambiar: { paddingVertical: 12, paddingHorizontal: 10 },
   cambiarTexto: { fontSize: 17, fontWeight: "700", color: cor.azul },
   folhaCaixa: { position: "absolute", left: 0, right: 0, bottom: 0 },
   folha: {

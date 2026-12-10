@@ -3,34 +3,23 @@
 export const chofer = {
   dejarDeRodar: "Dejar de rodar", // R6: nunca "Parar"
 
-  // CH1 · ¿Por dónde vas a rodar? (spec CH1; D-090, D-092, D-094)
-  // A etiqueta "ZONA INDUSTRIAL ⇄ CENTRO" e o "Pasa por …" estão em t.trayectos.
+  // CH1 · ¿Qué dice tu letrero? (spec CH1)
   ch1: {
-    titulo: "¿Por dónde vas a rodar?",
-    tusTrayectos: "Tus trayectos",
-    agregarOtro: "Agregar otro trayecto",
-    hastaTres: "Puedes tener hasta 3.",
-    primeraVez: "Todavía no tienes trayecto.",
-    agregarMi: "Agregar mi trayecto",
-    // verificação en revisión (D-080): criar e entrar exigem conta aprovada
-    enRevision:
-      "Podrás agregar tu trayecto y salir a rodar cuando aprobemos tus datos.",
-    // toque longo num cartão (também C6 "Mis trayectos")
-    dejar: {
-      titulo: "¿Dejar este trayecto?",
-      texto: "Puedes volver a elegirlo cuando quieras.",
-      si: "Sí, dejar",
-      cancelar: "Cancelar",
-    },
-    // volta da CH1a/CH1b com o trayecto novo marcado (2 s)
-    listo: "Listo. Ya puedes rodar con este letrero.",
+    titulo: "¿Qué dice tu letrero?",
+    pontaA: "Una punta (ej.: Zona Industrial)",
+    pontaB: "La otra punta (ej.: Centro)",
     sentido: "¿Hacia dónde vas ahora?",
+    // botões do sentido enquanto a ponta está vazia (começo dos campos acima)
+    sentidoVazio: { a: "Una punta", b: "La otra punta" },
     livres: "Puestos libres",
     menos: "Un puesto libre menos",
     mais: "Un puesto libre más",
     cambiar: "Cambiar",
     salir: "Salir a rodar",
     saliendo: "Saliendo…",
+    iguais: "Escribe dos puntas distintas.",
+    bloqueado: "Ese letrero no se puede usar. Escríbelo como está en tu carro.",
+    longa: "Muy largo. Escríbelo corto, como en el letrero.",
     zeroLivres: "Con 0 puestos libres no te llegan pedidos.",
     perdimosSenal:
       "Dejamos de mostrarte porque perdimos tu señal por mucho rato.",
@@ -38,48 +27,6 @@ export const chofer = {
     // PROVISÓRIO: aguarda o fundador (permissão dada e GPS sem leitura; a spec não tem frase)
     semPosicao:
       "No pudimos leer tu ubicación. Revisa que el GPS esté prendido.",
-  },
-
-  // CH1a · Tu trayecto (spec CH1a): sem sugestões; os parecidos aparecem na CH1b
-  ch1a: {
-    titulo: "Tu trayecto",
-    apoio: "Escríbelo como está en tu letrero.",
-    pontaA: "Una punta (ej.: Zona Industrial)",
-    pontaB: "La otra punta (ej.: Centro)",
-    pasaPor: "Pasa por (opcional) · ej.: Av. Bolívar, Hospital",
-    seguir: "Seguir",
-    buscando: "Buscando…",
-    iguais: "Escribe dos puntas distintas.",
-    longa: "Muy largo. Escríbelo corto, como en el letrero.",
-    pasaPorLongo: "Muy largo. Escribe uno o dos lugares.",
-    bloqueado:
-      "Ese texto no se puede usar. Escribe solo los lugares, como en tu letrero: sin teléfonos, precios ni nombres de línea.",
-    emMovimento: "Con el carro parado puedes agregar tu trayecto.",
-    semLocalizacao: "Activa tu ubicación para agregar tu trayecto.",
-    activarUbicacion: "Activar ubicación",
-    semSinal: "Sin señal. Intenta otra vez.",
-    limiteTrayectos:
-      "Puedes tener hasta 3 trayectos. Deja uno para agregar otro.",
-    limiteDia: "Ya agregaste un trayecto hoy. Mañana puedes agregar otro.",
-    limiteDiaApoio: "Si es uno que ya existe, puedes elegirlo.",
-    volver: "Volver",
-  },
-
-  // CH1b · ¿Es uno de estos? (spec CH1b): verbos só "Es este" e "No, el mío es otro"
-  ch1b: {
-    titulo: "¿Es uno de estos?",
-    apoio:
-      "Si tu letrero dice lo mismo, rueda con ellos: los pasajeros te ven junto con los otros carros.",
-    /** `n_choferes_30d`; com 0 a linha não aparece (null) */
-    carrosMes: (n: number) =>
-      n <= 0 ? null : n === 1 ? "1 carro este mes" : `${n} carros este mes`,
-    esEste: "Es este",
-    noOtro: "No, el mío es otro",
-    yaExiste: "Ya existe este trayecto.",
-    yaEsTuyo: "Ya es tuyo",
-    limite: "Puedes tener hasta 3 trayectos. Deja uno para agregar otro.",
-    semSinal: "Sin señal. Intenta otra vez.",
-    volver: "Volver",
   },
 
   // CH3 · Rodando (spec CH3)
@@ -150,19 +97,11 @@ export const chofer = {
       `Se cerró el apartado de ${nome ?? "tu pasajero"}.`,
     seMontoPregunta: (nome: string | null) =>
       `¿Se montó ${nome ?? "tu pasajero"}?`,
-    // tocar na etiqueta, parado: trocar de trayecto (spec CH3; D-094). Sem editar o texto.
-    cambiarTrayecto: {
-      titulo: "¿Con qué letrero sigues?",
-      sentido: "¿Hacia dónde vas ahora?",
-      rodar: "Rodar con este letrero",
-      volver: "Volver",
-      conApartado: (nome: string | null) =>
-        `Todavía te espera ${nome ?? "tu pasajero"}. Termina ese puesto antes de cambiar de trayecto.`,
-      soloUno:
-        "Solo tienes este trayecto. Para agregar otro, toca Dejar de rodar.",
-      parado: "Con el carro parado puedes cambiar de trayecto.",
-      entendido: "Entendido",
-    },
+    // tocar na etiqueta edita o letreiro, só parado (spec CH3; D-028)
+    cambiarLetrero: "Cambiar el letrero",
+    letreroParado: "Con el carro parado puedes cambiar el letrero.",
+    // PROVISÓRIO: aguarda o fundador (a spec não dá o texto do botão de salvar na CH3)
+    guardarLetrero: "Guardar",
   },
 
   // CH2 · ¿Pasas por aquí? dentro do app (spec CH2)

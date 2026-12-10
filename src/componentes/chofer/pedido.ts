@@ -9,7 +9,7 @@ export const TRAVA_TOQUE_MS = 800;
 /**
  * Folga do servidor depois da barra (`pedido_folga_s`, D-096): prazo = recibo + 60 + 5 s.
  * A barra em si sai do `expira_em` (recibo → expira − folga), então acompanha o
- * `pedido_resposta_s` do trayecto sem o app saber o valor.
+ * `pedido_resposta_s` da ponta sem o app saber o valor.
  */
 export const FOLGA_MS = 5_000;
 /** Mensagens da CH2 depois da resposta ("Listo…", "Cancelaron el pedido.") */

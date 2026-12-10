@@ -37,9 +37,9 @@ SELECT is(pg_temp.esquina(9.7482, -63.1850) ->> 'tipo', 'sem_nome',
   'rua a ~200 m já não conta → a P2 pede a rua');
 -- D-088: o nome escrito por ela passa pelo filtro, como a referência
 SELECT is(testes.chamar('00000000-0000-0000-0000-0000000081a1',
-  format('SELECT public.criar_busca(%L, 9.75, -63.18, %L, null)', testes.alvos('Centro'), 'Calle de puta'))
+  $$ SELECT public.criar_busca('Centro', 9.75, -63.18, 'Calle de puta', null) $$)
   #>> '{erro}' || '/' || (testes.chamar('00000000-0000-0000-0000-0000000081a1',
-  format('SELECT public.criar_busca(%L, 9.75, -63.18, %L, null)', testes.alvos('Centro'), 'Calle de puta')) ->> 'campo'),
+  $$ SELECT public.criar_busca('Centro', 9.75, -63.18, 'Calle de puta', null) $$) ->> 'campo'),
   'texto_bloqueado/esquina', 'rua escrita com palavrão → texto_bloqueado no campo esquina');
 SELECT is(testes.chamar('00000000-0000-0000-0000-0000000081a1', 'SELECT public.esquina_mais_proxima(null, -63.18)') ->> 'campo', 'posicao', 'sem posição → invalido/posicao');
 

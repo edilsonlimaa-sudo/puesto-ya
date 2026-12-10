@@ -69,17 +69,17 @@ function pedido(tel = "+584140000011") {
       v_lat float8 := 9.7457; v_lng float8 := -63.1832;   -- esquina de teste
       v_d0 float8 := 600; sul constant float8 := 110600.0;
       ag timestamptz := interno.agora();
-      v_ses uuid; v_alvos jsonb; v_b uuid; r jsonb;
+      v_ses uuid; v_ponta text; v_b uuid; r jsonb;
       pt extensions.geography;
     begin
       select id into v_ses from public.sessoes_rodar where chofer_id = v_ch and estado = 'rodando';
       if v_ses is null then
-        -- trayecto de teste Centro ⇄ Tipuro (entra na lista dele sem passar pelo limite)
-        perform testes.rodar(v_ch, 'Centro', 'Tipuro', 'b', 3, v_lat - 0.02, v_lng);
+        r := testes.chamar(v_ch, format('select public.sair_a_rodar(''Centro'', ''Tipuro'', ''b'', 3, %s, %s)',
+                                        v_lat - 0.02, v_lng));
+        if not (r ->> 'ok')::boolean then raise exception 'sair_a_rodar: %', r; end if;
         select id into v_ses from public.sessoes_rodar where chofer_id = v_ch and estado = 'rodando';
       end if;
-      -- a busca tem como alvo o trayecto e o sentido em que ele roda
-      select jsonb_build_array(jsonb_build_object('trayecto_id', trayecto_id, 'sentido', sentido)) into v_alvos
+      select case sentido when 'a' then ponta_a else ponta_b end into v_ponta
         from public.sessoes_rodar where id = v_ses;
       -- chofer vindo do sul a 600 m da esquina, em movimento (entra em interno.candidatos)
       pt := extensions.st_setsrid(extensions.st_makepoint(v_lng, v_lat - v_d0 / sul), 4326)::extensions.geography;
@@ -96,7 +96,7 @@ function pedido(tel = "+584140000011") {
       update public.sessoes_rodar set ultimo_ping_em = ag - interval '5 seconds' where id = v_ses;
 
       r := testes.chamar(v_pa, format('select public.criar_busca(%L, %s, %s, %L, %L)',
-                         v_alvos, v_lat, v_lng, 'Av. Orinoco con Av. Juncal', 'Frente a la farmacia'));
+                         v_ponta, v_lat, v_lng, 'Av. Orinoco con Av. Juncal', 'Frente a la farmacia'));
       if not (r ->> 'ok')::boolean then raise exception 'criar_busca: %', r; end if;
       v_b := (r ->> 'busca_id')::uuid;
       r := testes.chamar(v_pa, format('select public.apartar(%L, %L, 1)', v_b, v_ch));

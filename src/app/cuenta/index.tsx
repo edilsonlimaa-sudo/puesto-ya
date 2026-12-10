@@ -42,19 +42,14 @@ import { Icone, type NomeIcone } from "@/componentes/Icone";
 import { cor, espaco } from "@/componentes/tema";
 import { formatarPlaca, telefoneLocal } from "@/estado/conta";
 import { useLocal } from "@/estado/store";
-import { apagarLinkPendente } from "@/local/linkPendente";
-import { apagarSeguidos, CHAVE_SEGUIDOS } from "@/local/trayectosSeguidos";
 import { enviarEventos, registrarEvento } from "@/servicos/eventos";
 import { versaoAtiva } from "@/servicos/versaoAtiva";
 import { abrirWeb } from "@/servicos/web";
 import { t } from "@/textos/es";
 
-/** Sem sessão: a GuardaRota leva à C1. Os seguidos saem do celular (spec C6, D-093). */
+/** Sem sessão: a GuardaRota leva à C1. */
 function limparLocal() {
   useLocal.getState().definirPedidoCodigo(null);
-  void apagarSeguidos();
-  void apagarLinkPendente();
-  queryClient.removeQueries({ queryKey: CHAVE_SEGUIDOS });
   queryClient.removeQueries({ queryKey: CHAVES.estado });
   queryClient.removeQueries({ queryKey: ["viagens"] });
 }
@@ -228,23 +223,6 @@ export default function C6() {
         </View>
 
         <View style={s.menu}>
-          {chofer ? (
-            <Item
-              testID="c6-mis-trayectos"
-              icone="volante"
-              titulo={t.c6.misTrayectos.titulo}
-              seta
-              onPress={() => router.push("/cuenta/mis-trayectos" as Href)}
-            />
-          ) : (
-            <Item
-              testID="c6-trayectos-que-sigo"
-              icone="bandeira"
-              titulo={t.c6.trayectosQueSigo.titulo}
-              seta
-              onPress={() => router.push("/cuenta/trayectos-que-sigo" as Href)}
-            />
-          )}
           <Item
             testID="c6-reportar"
             icone="bandeira"

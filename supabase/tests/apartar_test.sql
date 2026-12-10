@@ -44,7 +44,7 @@ SELECT is(pg_temp.apartar('a2', (SELECT b2 FROM bs), 'c3', 2) ->> 'erro', 'indis
 
 -- ── a1 com pedido aberto ───────────────────────────────────────────────────
 SELECT is(pg_temp.apartar('a1', (SELECT b1 FROM bs), 'c3') ->> 'erro', 'estado_mudou', 'com pedido aberto não aparta outro');
-SELECT is(testes.chamar(pg_temp.u('a1'), format('SELECT public.criar_busca(%L, 9.75, -63.18)', testes.alvos())) ->> 'erro',
+SELECT is(testes.chamar(pg_temp.u('a1'), $$ SELECT public.criar_busca('Tipuro', 9.75, -63.18) $$) ->> 'erro',
   'estado_mudou', 'com pedido aberto não troca a busca');
 SELECT is(pg_temp.apartar('a2', (SELECT b1 FROM bs), 'c3') ->> 'erro', 'estado_mudou', 'busca de outra pessoa');
 

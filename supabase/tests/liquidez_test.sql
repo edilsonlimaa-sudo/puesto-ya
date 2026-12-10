@@ -19,9 +19,8 @@ CREATE TEMP TABLE cel AS SELECT extensions.st_geohash(geo::extensions.geometry, 
   FROM public.posicoes_chofer WHERE chofer_id = pg_temp.u('c1');
 
 SELECT interno.foto_liquidez();
-SELECT is((SELECT ARRAY[carros_rodando::text, carros_por_trayecto::text] FROM public.liquidez WHERE celula = (SELECT c FROM cel)),
-  ARRAY['3', jsonb_build_object(testes.trayecto() || '_a', 1, testes.trayecto() || '_b', 2)::text],
-  'célula com 3 carros vivos: 2 indo para Tipuro e 1 para Centro, pela chave do trayecto canônico');
+SELECT is((SELECT ARRAY[carros_rodando::text, carros_por_ponta::text] FROM public.liquidez WHERE celula = (SELECT c FROM cel)),
+  ARRAY['3', '{"centro": 1, "tipuro": 2}'], 'célula com 3 carros vivos: 2 para Tipuro e 1 para Centro');
 SELECT is((SELECT count(*) FROM public.liquidez), 2::bigint, 'duas células com carro');
 SELECT ok((SELECT bool_and(extract(minute from foto_em)::int % 5 = 0 AND extract(second from foto_em) = 0) FROM public.liquidez),
   'foto_em truncado a 5 min');

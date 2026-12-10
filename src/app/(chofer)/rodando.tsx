@@ -2,8 +2,6 @@
 // ch3-se-monto-maria.png; D-048, D-051, D-053, D-060, D-076, D-089). Mapa na metade de cima
 // com o carro e o pino de quem apartou; o resto rola embaixo. Com alguém esperando entra o
 // cartão "Te espera María" com ⋮ e [Llegué] (D-089); o A10 dentro do app.
-// Tocar na etiqueta (ou no ⇄ ao lado), parado, troca de trayecto por outro da lista dele
-// (D-094; PY-352): andando, a troca fica desligada.
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import {
@@ -17,14 +15,8 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import {
-  CHAVES,
-  queryClient,
-  useConfig,
-  useEstado,
-  useMeusTrayectos,
-} from "@/api/consultas";
-import type { ApartadoChofer, PedidoChofer, Sentido } from "@/api/tipos";
+import { useEstado } from "@/api/consultas";
+import type { ApartadoChofer, PedidoChofer } from "@/api/tipos";
 import { BotaoAcao, useSemSinal } from "@/componentes/BotaoAcao";
 import { Faixa } from "@/componentes/Faixa";
 import { Icone } from "@/componentes/Icone";
@@ -32,14 +24,8 @@ import {
   CartaoApartado,
   CartaoCompacto,
 } from "@/componentes/chofer/CartaoApartado";
+import { EditarLetreiro } from "@/componentes/chofer/EditarLetreiro";
 import { FolhaChofer } from "@/componentes/chofer/FolhaChofer";
-import { FolhaTrocarTrayecto } from "@/componentes/chofer/FolhaTrocarTrayecto";
-import {
-  emMovimento,
-  outrosTrayectos,
-  toqueEtiqueta,
-} from "@/componentes/chofer/trayectosChofer";
-import { useVelocidadeKmh } from "@/componentes/chofer/useVelocidade";
 import { MapaCH3 } from "@/componentes/chofer/MapaCH3";
 import {
   a9Pendente,
@@ -75,13 +61,13 @@ import {
   enviarAssentos,
   marcarLleno,
   marcarPedidoPerdido,
+  mostrarFaixaCH3,
   pararRodar,
   responderSigues,
   type ResultadoAcao,
   tocarApartado,
   tocarAssento,
   trocarSentido,
-  trocarTrayecto,
   useRespondidos,
   useApartadoPendente,
   useAssentoPendente,
@@ -96,9 +82,6 @@ import { t } from "@/textos/es";
 import { avisos } from "@/textos/es/avisos";
 
 const tx = t.chofer.ch3;
-const tt = t.chofer.ch3.cambiarTrayecto;
-/** "Con el carro parado puedes cambiar de trayecto." some sozinho */
-const AVISO_PARADO_MS = 4_000;
 
 export default function CH3() {
   const estado = useEstado().data;
@@ -134,6 +117,8 @@ export default function CH3() {
   const [pergunta, setPergunta] = useState<"sentido" | "dejar" | null>(null);
   /** ⋮ [No voy a poder pasar]: "¿Le avisamos a María…?" */
   const [naoVou, setNaoVou] = useState<ApartadoChofer | null>(null);
+  /** toque na etiqueta: troca o letreiro (só parado; o servidor confere) */
+  const [letreiro, setLetreiro] = useState(false);
   const faixa = useFaixaCH3((s) => s.texto);
   const semLocalizacao = useLocalizacaoPerdida((s) => s.perdida);
   // A10 "¿Se montó María?" e A9 "¿Sigues rodando?": avisos válidos não respondidos aqui
@@ -143,25 +128,6 @@ export default function CH3() {
   const [agora, setAgora] = useState(() => Date.now());
   const { dejar: dejarParam } = useLocalSearchParams<{ dejar?: string }>();
   const { height: alturaTela } = useWindowDimensions();
-  // troca de trayecto (spec CH3; D-094)
-  const meus = useMeusTrayectos();
-  const vel = useVelocidadeKmh(sessao?.estado === "rodando");
-  const paradoKmh = useConfig().data?.parametros.velocidade_parado_kmh;
-  const andando = emMovimento(vel, paradoKmh);
-  const [trocando, setTrocando] = useState(false);
-  /** "Solo tienes este trayecto…" / "Todavía te espera María…" com [Entendido] */
-  const [recusaTroca, setRecusaTroca] = useState<string | null>(null);
-  const [avisoParado, setAvisoParado] = useState(false);
-  useEffect(() => {
-    if (!avisoParado) return;
-    const id = setTimeout(() => setAvisoParado(false), AVISO_PARADO_MS);
-    return () => clearTimeout(id);
-  }, [avisoParado]);
-  // andou com a folha aberta: fecha e explica (ajuste durante o render)
-  if (andando === true && trocando) {
-    setTrocando(false);
-    setAvisoParado(true);
-  }
 
   // Ir para o fundo manda os toques pendentes na hora (o timer para em segundo plano).
   useEffect(() => {
@@ -273,47 +239,6 @@ export default function CH3() {
     else if (r.tipo === "erro") setErro(t.geral.erroServidor);
   };
 
-  const outros = outrosTrayectos(meus.data ?? [], sessao.trayecto_id);
-  const tocarEtiqueta = () => {
-    const d = toqueEtiqueta({
-      andando,
-      apartados: apartados.filter((a) => a.estado !== "fechado"),
-      nTrayectos: outros.length + 1,
-    });
-    if (d.tipo === "andando") return setAvisoParado(true);
-    setAvisoParado(false);
-    if (d.tipo === "comApartado") return setRecusaTroca(tt.conApartado(d.nome));
-    if (d.tipo === "soUm") return setRecusaTroca(tt.soloUno);
-    setTrocando(true);
-  };
-  /** [Rodar con este letrero]: null = trocou (a folha fecha); senão a frase da folha */
-  const rodarCom = async (id: string, sn: Sentido): Promise<string | null> => {
-    const r = await trocarTrayecto(id, sn);
-    if (r.tipo === "ok") {
-      setTrocando(false);
-      void queryClient.invalidateQueries({ queryKey: CHAVES.meusTrayectos });
-      return null;
-    }
-    if (r.tipo === "semSinal") return t.geral.semSinal;
-    if (r.tipo !== "recusa") return t.geral.erroServidor;
-    const f = r.falha;
-    if (f.tipo === "em_movimento") {
-      setTrocando(false);
-      setAvisoParado(true);
-      return null;
-    }
-    if (f.tipo === "tem_apartados") {
-      setTrocando(false);
-      setRecusaTroca(tt.conApartado(quemEspera));
-      return null;
-    }
-    if (f.tipo === "indisponivel") {
-      void queryClient.invalidateQueries({ queryKey: CHAVES.meusTrayectos });
-      return t.trayectos.yaNoEsta;
-    }
-    return t.geral.erroServidor;
-  };
-
   const textoFalha = (f: "semSinal" | "erro" | null) =>
     f === "semSinal"
       ? t.geral.semSinal
@@ -329,41 +254,12 @@ export default function CH3() {
       >
         <MapaCH3 apartados={lista} estilo={StyleSheet.absoluteFill} />
         <View style={s.etiquetaSobre}>
-          <View style={s.etiquetaLinha}>
-            <View style={s.etiquetaEncolhe}>
-              <EtiquetaRodando
-                compacta
-                sessao={sessao}
-                aoTocar={tocarEtiqueta}
-                dica={tt.titulo}
-              />
-            </View>
-            {/* ⇄: a mesma troca, mais fácil de achar; andando fica apagado */}
-            <Pressable
-              testID="ch3-trocar-trayecto"
-              accessibilityRole="button"
-              accessibilityLabel={tt.titulo}
-              accessibilityState={{ disabled: andando === true }}
-              onPress={tocarEtiqueta}
-              hitSlop={6}
-              style={({ pressed }) => [
-                s.trocarTrayecto,
-                andando === true && s.trocarDesligado,
-                pressed && { opacity: 0.8 },
-              ]}
-            >
-              <Text style={s.trocarTexto}>⇄</Text>
-            </Pressable>
-          </View>
-          {avisoParado && (
-            <View
-              style={s.avisoParado}
-              accessibilityRole="alert"
-              testID="ch3-aviso-parado"
-            >
-              <Text style={s.avisoParadoTexto}>{tt.parado}</Text>
-            </View>
-          )}
+          <EtiquetaRodando
+            compacta
+            sessao={sessao}
+            dica={tx.cambiarLetrero}
+            aoTocar={() => setLetreiro(true)}
+          />
         </View>
       </View>
       <ScrollView contentContainerStyle={s.conteudo}>
@@ -470,6 +366,15 @@ export default function CH3() {
         estilo={s.dejar}
         onPress={() => dejar(false)}
       />
+      {letreiro && (
+        <EditarLetreiro
+          sessao={sessao}
+          aoFechar={(r) => {
+            setLetreiro(false);
+            if (r?.tipo === "emMovimento") mostrarFaixaCH3(tx.letreroParado);
+          }}
+        />
+      )}
       <FolhaChofer
         visivel={pergunta === "sentido"}
         titulo={tx.cambiarComApartado(quemEspera)}
@@ -576,25 +481,6 @@ export default function CH3() {
         // sem resposta, nada acontece (spec §6.3): Voltar só não responde
         onFechar={() => {}}
       />
-      <FolhaTrocarTrayecto
-        visivel={trocando}
-        trayectos={outros}
-        aoTrocar={rodarCom}
-        onFechar={() => setTrocando(false)}
-      />
-      <FolhaChofer
-        visivel={recusaTroca !== null}
-        titulo={recusaTroca ?? ""}
-        botoes={[
-          {
-            titulo: tt.entendido,
-            principal: true,
-            testID: "ch3-troca-entendido",
-            onPress: () => setRecusaTroca(null),
-          },
-        ]}
-        onFechar={() => setRecusaTroca(null)}
-      />
       {naTela && (
         <PedidoCH2
           key={naTela.id}
@@ -660,39 +546,7 @@ const s = StyleSheet.create({
     left: espaco.s4,
     right: espaco.s4,
     alignItems: "flex-start",
-    gap: 8,
   },
-  etiquetaLinha: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    maxWidth: "100%",
-  },
-  etiquetaEncolhe: { flexShrink: 1 },
-  trocarTrayecto: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    backgroundColor: cor.noite,
-    borderWidth: 2,
-    borderColor: cor.amarelo,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  trocarDesligado: { opacity: 0.4, borderColor: cor.noiteLinha },
-  trocarTexto: {
-    fontSize: 22,
-    lineHeight: 26,
-    fontWeight: "800",
-    color: cor.amarelo,
-  },
-  avisoParado: {
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    borderRadius: 14,
-    backgroundColor: cor.faixaAviso,
-  },
-  avisoParadoTexto: { fontSize: 16, fontWeight: "700", color: cor.preto },
   conteudo: {
     padding: espaco.margem,
     paddingTop: espaco.s4,

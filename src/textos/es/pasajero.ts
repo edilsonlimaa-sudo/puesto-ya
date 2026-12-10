@@ -3,61 +3,31 @@
 export const pasajero = {
   pago: "Le pagas al chofer como siempre.", // R4: o único texto sobre dinheiro
 
-  // P1 · ¿Cuál te sirve? (spec P1; D-050, D-090, D-091, D-093, D-094, D-095)
-  // A passageira nunca digita destino: o campo só filtra o que está rodando (D-091).
-  // "→ CENTRO", "3 carros", "Sin carros ahora" e a etiqueta estão em t.trayectos.
+  // P1 · ¿Para dónde vas? (spec P1; D-050)
   p1: {
-    titulo: "¿Cuál te sirve?",
-    subtitulo: "Trayectos con carros cerca de ti ahora.",
-    placeholder: "Filtra: Centro, UDO, Hospital…",
+    titulo: "¿Para dónde vas?",
+    placeholder: "Escribe lo que dice el letrero",
     conta: "Mi cuenta",
-    tusTrayectos: "Tus trayectos",
-    rodandoCerca: "Rodando cerca",
-    /** "desde Zona Industrial · pasa por Av. Bolívar" (sem "Pasa por": só "desde …") */
-    desde: (origem: string, pasaPor: string | null) =>
-      pasaPor ? `desde ${origem} · pasa por ${pasaPor}` : `desde ${origem}`,
-    /** "Lo de siempre": a esquina guardada embaixo */
+    loDeSiempre: "¿Lo de siempre?",
     enEsquina: (esquina: string) => `en ${esquina}`,
     quitar: "Quitar",
     volver: "Volver",
-    /** com o filtro, 2 ou 3 trayectos para a mesma ponta (D-094 item 4) */
-    verLosN: (n: number, destino: string) =>
-      `Ver los ${n} trayectos que van a ${destino}`,
-    filtroVazio: (texto: string) =>
-      `Ningún carro cerca dice «${texto}». Pregunta en la parada cuál letrero te sirve.`,
-    limparFiltro: "Borrar",
+    rodandoAhora: "Rodando ahora",
+    carros: (n: number) => (n === 1 ? "1 carro" : `${n} carros`),
     rodape: "¿No sabes cuál letrero te sirve? Pregunta en la parada.",
     vazia:
       "Ahora no hay carros de Puesto Ya cerca de ti. Todavía somos pocos: si ves un por puesto, móntate como siempre.",
     semLocalizacao:
-      "Activa tu ubicación para ver los trayectos con carros cerca de ti.",
+      "Activa tu ubicación para ver qué letreros están rodando cerca.",
     activarUbicacion: "Activar ubicación",
+    semSugestao: "Nadie ha usado ese letrero hace poco. Puedes buscarlo igual.",
+    buscar: (texto: string) => `Buscar "${texto}"`,
     reintentar: "Reintentar",
-    seguir: "Seguir",
-  },
-
-  // Folha Seguir (spec P1; D-093, D-094, D-095): na v1 seguir é só favorito local,
-  // sem aviso, sem permissão de notificação e sem interruptor.
-  seguir: {
-    /** o link não leva sentido: a folha pergunta antes do [Seguir] */
-    haciaDonde: "¿Hacia dónde vas?",
-    apoio:
-      "Lo ponemos arriba en «Tus trayectos» para que lo encuentres rápido.",
-    seguir: "Seguir",
-    listo: "Listo. Lo verás arriba en «Tus trayectos».",
-    yaSigues: "Ya sigues este trayecto.",
-    dejarDeSeguir: "Dejar de seguir",
-    limite: "Ya sigues 5 trayectos. Deja de seguir uno para seguir este.",
-    verMisTrayectos: "Ver mis trayectos",
-    // o link "Compartir este trayecto" está em t.trayectos.compartirEste
   },
 
   // P2 · ¿En qué esquina esperas? (spec P2; D-051, D-058)
   p2: {
     cambiar: "Cambiar",
-    // topo (D-094): "→ CENTRO" em amarelo + "· Zona Industrial ⇄ Centro" ou "· 3 trayectos"
-    topoUm: (pontaA: string, pontaB: string) => `· ${pontaA} ⇄ ${pontaB}`,
-    topoVarios: (n: number) => `· ${n} trayectos`,
     pergunta: "¿En qué esquina esperas?",
     apoio: "Mueve el mapa hasta donde pasa el carro.",
     esperoAqui: "Espero aquí",

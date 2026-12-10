@@ -45,7 +45,7 @@ describe("CH2", () => {
     expect(venceu(ped, t0 + 65_000)).toBe(true);
   });
 
-  it("a barra tira a duração do expira_em (sobrescrita por trayecto)", () => {
+  it("a barra tira a duração do expira_em (sobrescrita por ponta)", () => {
     const curto = { ...ped, expira_em: "2026-12-06T12:00:25.000Z" }; // 20 + 5 s
     expect(fracaoBarra(curto, t0 + 10_000)).toBeCloseTo(0.5);
     expect(fracaoBarra(curto, t0 + 20_000)).toBe(0);

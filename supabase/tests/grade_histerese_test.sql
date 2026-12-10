@@ -18,7 +18,8 @@ SELECT ok((SELECT max(abs((interno.grade_com_folga(9.74025 + x, -63.2025, 9.7402
 
 -- ── o gatilho em posicoes_chofer ─────────────────────────────────────────────
 SELECT testes.usuario('00000000-0000-0000-0361-0000000000c1', 'chofer');
-SELECT testes.rodar('00000000-0000-0000-0361-0000000000c1');
+SELECT testes.chamar('00000000-0000-0000-0361-0000000000c1',
+  $$ SELECT public.sair_a_rodar('Centro', 'Tipuro', 'b', 2, 9.75, -63.18) $$);
 CREATE FUNCTION pg_temp.ir(lat float8) RETURNS jsonb LANGUAGE sql AS $$
   INSERT INTO public.posicoes_chofer (sessao_id, chofer_id, geo, atualizado_em)
   SELECT s.id, s.chofer_id,

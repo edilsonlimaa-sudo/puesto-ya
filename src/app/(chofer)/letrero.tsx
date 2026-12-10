@@ -1,48 +1,63 @@
-// CH1 · ¿Por dónde vas a rodar? (spec CH1; D-090, D-092, D-094; PY-351).
-// "Tus trayectos": 1 a 3 cartões com a etiqueta amarela e o "Pasa por"; o último usado
-// vem marcado (com [Compartir este trayecto]); toque longo → "¿Dejar este trayecto?".
-// Depois o sentido, os puestos, o carro e [Salir a rodar]. Sem trayecto: "Todavía no
-// tienes trayecto." [Agregar mi trayecto] → CH1a (/trayecto-nuevo). Volta da CH1a/CH1b
-// com o novo marcado e "Listo. Ya puedes rodar con este letrero." (2 s).
-// Link do trayecto (PY-348, arq §9.9): consome o `link_pendente`; já é dele → marcado aqui;
-// senão → CH1b com ele e [Es este].
-// Até aprovar a verificação (D-080), agregar e [Salir a rodar] ficam travados e o toque
-// explica por quê.
-import { router, useFocusEffect, useIsFocused, type Href } from "expo-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+// CH1 · ¿Qué dice tu letrero? (spec CH1; tela ch1-letrero.png; D-026, D-028).
+// Pontas em texto livre com autocompletar, sentido, puestos libres, carro + [Cambiar]
+// e [Salir a rodar]. O servidor confere tudo de novo; a tela mostra a recusa no campo.
+// Até aprovar a verificação (D-080), [Salir a rodar] fica desligado e o toque explica por quê.
+import { useQuery } from "@tanstack/react-query";
+import { router } from "expo-router";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import {
-  CHAVES,
-  queryClient,
-  useEstado,
-  useMeusTrayectos,
-} from "@/api/consultas";
-import { ErroSemSinal, falhaTrayecto } from "@/api/resposta";
-import type { MeuTrayecto, Sentido } from "@/api/tipos";
-import { buscarTrayectoPublico } from "@/api/trayectoPublico";
-import { pontasDoSentido } from "@/api/trayectos";
+import { CHAVES, queryClient, useEstado } from "@/api/consultas";
 import { BotaoAcao, useSemSinal } from "@/componentes/BotaoAcao";
-import { BotaoCompartirTrayecto } from "@/componentes/BotaoCompartirTrayecto";
 import { BotaoTravado } from "@/componentes/cadastro/BotaoTravado";
 import { DialogoNaoAprovado } from "@/componentes/cadastro/DialogoNaoAprovado";
-import { CartaoTrayecto } from "@/componentes/chofer/EtiquetaTrayecto";
-import { consumirTrayectoNovo } from "@/componentes/chofer/fluxoTrayecto";
-import { limitarLivres, linhaCarro } from "@/componentes/chofer/letreiro";
-import { MAX_TRAYECTOS, visiveis } from "@/componentes/chofer/trayectosChofer";
-import { Dialogo } from "@/componentes/Dialogo";
+import {
+  type Campo,
+  errosLocais,
+  type ErroPonta,
+  falhaDoServidor,
+  type Letreiro,
+  letreiroInicial,
+  limitarLivres,
+  linhaCarro,
+  podeSair,
+  sugestoesVisiveis,
+} from "@/componentes/chofer/letreiro";
+import { PlacaLetreiro } from "@/componentes/chofer/PlacaLetreiro";
 import { Faixa } from "@/componentes/Faixa";
 import { Icone } from "@/componentes/Icone";
 import { cor, espaco } from "@/componentes/tema";
+import { useLocal } from "@/estado/store";
 import { contaLiberada } from "@/estado/verificacao";
-import { apagarLinkPendente, lerLinkPendente } from "@/local/linkPendente";
+import { lerPosicaoAtual } from "@/servicos/localizacao";
+import { lerLocalizacao } from "@/servicos/permissoes";
 import { iniciarRodar } from "@/servicos/rodar";
 import { t } from "@/textos/es";
 
 const tx = t.chofer.ch1;
-/** "Listo. Ya puedes rodar con este letrero." fica 2 s (spec CH1a) */
-const LISTO_MS = 2_000;
+const FRASE_ERRO: Record<ErroPonta, string> = {
+  iguais: tx.iguais,
+  longa: tx.longa,
+  bloqueado: tx.bloqueado,
+};
+
+/** Posição para o autocompletar (14 dias, 20 km): só se já há permissão ou simulação. */
+async function posicaoParaSugestoes() {
+  const perm = await lerLocalizacao();
+  const temPermissao = perm === "precisa" || perm === "aproximada";
+  if (!temPermissao && !useLocal.getState().simulacao) return null;
+  return lerPosicaoAtual();
+}
+
+function useAtrasado<T>(valor: T, ms: number): T {
+  const [v, setV] = useState(valor);
+  useEffect(() => {
+    const id = setTimeout(() => setV(valor), ms);
+    return () => clearTimeout(id);
+  }, [valor, ms]);
+  return v;
+}
 
 export default function CH1() {
   const estado = useEstado().data;
@@ -55,157 +70,132 @@ function Letrero({
 }: {
   estado: NonNullable<ReturnType<typeof useEstado>["data"]>;
 }) {
-  const meus = useMeusTrayectos();
-  // o oculto pelo fundador some sem aviso (spec CH1); a lista vem do último usado ao mais antigo
-  const lista = visiveis(meus.data ?? []);
-  const total = estado.carro?.puestos ?? 0;
-  const [escolhido, setEscolhido] = useState<string | null>(null);
-  const [sentido, setSentido] = useState<Sentido | null>(null);
-  const [livres, setLivres] = useState(total);
-  const [dejando, setDejando] = useState<MeuTrayecto | null>(null);
+  const [l, setL] = useState<Letreiro>(() => letreiroInicial(estado));
+  const [editando, setEditando] = useState<Campo | null>(null);
+  const [erroServidor, setErroServidor] = useState<{
+    campo: Campo;
+    erro: ErroPonta;
+  } | null>(null);
   const [erroGeral, setErroGeral] = useState<string | null>(null);
-  const [naoAprovado, setNaoAprovado] = useState(false);
-  const [listo, setListo] = useState(false);
-  const relogioListo = useRef<ReturnType<typeof setTimeout> | null>(null);
   const semSinal = useSemSinal();
+  const [naoAprovado, setNaoAprovado] = useState(false);
   const liberada = contaLiberada(estado.verificacao);
+  const saida = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const total = estado.carro?.puestos ?? 0;
   const perdimosSenal =
     estado.sessao?.estado === "fora" && estado.sessao.motivo_fim === "sem_ping";
 
-  const trayecto = lista.find((x) => x.id === escolhido) ?? lista[0] ?? null;
-  const sentidoAtual =
-    sentido ??
-    (trayecto && (escolhido === null || escolhido === trayecto.id)
-      ? trayecto.ultimo_sentido
-      : null);
+  // ── autocompletar ────────────────────────────────────────────────────────
+  // Trocar a simulação no selo LOCAL lê de novo.
+  const linhaSimulada = useLocal((x) => x.simulacao?.linha ?? null);
+  const posicao = useQuery({
+    queryKey: ["ch1-posicao", linhaSimulada],
+    queryFn: posicaoParaSugestoes,
+    staleTime: 5 * 60_000,
+  });
+  const textoAtivo =
+    editando === "a" ? l.pontaA : editando === "b" ? l.pontaB : "";
+  const textoBusca = useAtrasado(textoAtivo.trim(), 250);
+  // Sem posição o servidor sugere assim mesmo, só não ordena por perto.
+  const pos = posicao.data ?? null;
+  const sugestoes = useQuery({
+    queryKey: ["ch1-sugestoes", textoBusca, pos?.lat, pos?.lng],
+    enabled: editando !== null && !posicao.isPending && !semSinal,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const { rpc } = await import("@/api/rpc");
+      const r = await rpc.sugerirPontas({
+        texto: textoBusca,
+        lat: pos?.lat,
+        lng: pos?.lng,
+      });
+      return r.ok ? r.pontas : [];
+    },
+  });
+  const visiveis =
+    editando !== null
+      ? sugestoesVisiveis(sugestoes.data ?? [], textoAtivo)
+      : [];
 
-  // Voltou da CH1a/CH1b com um trayecto novo: marcado, sem sentido ainda, e "Listo…"
-  useFocusEffect(
-    useCallback(() => {
-      const id = consumirTrayectoNovo();
-      if (!id) return;
-      setEscolhido(id);
-      setSentido(null);
-      setErroGeral(null);
-      setListo(true);
-      if (relogioListo.current) clearTimeout(relogioListo.current);
-      relogioListo.current = setTimeout(() => setListo(false), LISTO_MS);
-    }, []),
-  );
+  // ── erros ────────────────────────────────────────────────────────────────
+  const erros = useMemo(() => {
+    const e = errosLocais(l);
+    if (erroServidor && !e[erroServidor.campo])
+      e[erroServidor.campo] = erroServidor.erro;
+    return e;
+  }, [l, erroServidor]);
+  const fraseErro = erros.a
+    ? FRASE_ERRO[erros.a]
+    : erros.b
+      ? FRASE_ERRO[erros.b]
+      : null;
+
+  function mudar(campo: Campo, texto: string) {
+    setL((x) =>
+      campo === "a" ? { ...x, pontaA: texto } : { ...x, pontaB: texto },
+    );
+    if (erroServidor?.campo === campo) setErroServidor(null);
+    setErroGeral(null);
+  }
+
+  function editar(campo: Campo) {
+    if (saida.current) clearTimeout(saida.current);
+    setEditando(campo);
+  }
+
+  // Atrasa um pouco: o toque numa sugestão chega depois do blur do campo (web).
+  function sair(campo: Campo) {
+    if (saida.current) clearTimeout(saida.current);
+    saida.current = setTimeout(
+      () => setEditando((e) => (e === campo ? null : e)),
+      250,
+    );
+  }
+
+  function escolher(sugestao: string) {
+    if (!editando) return;
+    mudar(editando, sugestao);
+    setEditando(null);
+  }
+
   useEffect(
     () => () => {
-      if (relogioListo.current) clearTimeout(relogioListo.current);
+      if (saida.current) clearTimeout(saida.current);
     },
     [],
   );
 
-  const focada = useIsFocused();
-  const carregou = meus.isSuccess;
-  useEffect(() => {
-    if (!focada || !carregou) return;
-    let viva = true;
-    void (async () => {
-      const id = await lerLinkPendente();
-      if (!id) return;
-      try {
-        const r = await buscarTrayectoPublico(id);
-        await apagarLinkPendente();
-        if (!viva) return;
-        if (r.tipo !== "ok") return setErroGeral(t.trayectos.yaNoEsta);
-        const x = r.trayecto;
-        const meusAgora =
-          queryClient.getQueryData<MeuTrayecto[]>(CHAVES.meusTrayectos) ?? [];
-        if (meusAgora.some((m) => m.id === x.id)) return setEscolhido(x.id);
-        router.push({
-          pathname: "/trayecto-parecidos",
-          params: {
-            link: "1",
-            lista: JSON.stringify([{ ...x, n_choferes_30d: 0, meu: false }]),
-          },
-        } as Href);
-      } catch {
-        // sem sinal: fica pendente para a próxima vez
-      }
-    })();
-    return () => {
-      viva = false;
-    };
-  }, [focada, carregou]);
-
-  function marcar(x: MeuTrayecto) {
-    setEscolhido(x.id);
-    setSentido(x.ultimo_sentido);
-    setErroGeral(null);
-  }
-
-  function agregar() {
-    if (!liberada) return setNaoAprovado(true);
-    router.push("/trayecto-nuevo" as Href);
-  }
-
-  async function dejar(x: MeuTrayecto) {
-    setDejando(null);
-    const { rpc } = await import("@/api/rpc");
-    try {
-      const r = await rpc.sairTrayecto(x.id);
-      if (!r.ok) {
-        const f = falhaTrayecto(r);
-        setErroGeral(
-          f.tipo === "rodando"
-            ? t.c6.misTrayectos.rodando
-            : t.geral.erroServidor,
-        );
-        return;
-      }
-    } catch (e) {
-      setErroGeral(
-        e instanceof ErroSemSinal ? t.geral.semSinal : t.geral.erroServidor,
-      );
-      return;
-    }
-    if (trayecto?.id === x.id) {
-      setEscolhido(null);
-      setSentido(null);
-    }
-    await queryClient.invalidateQueries({ queryKey: CHAVES.meusTrayectos });
-  }
-
   // ── [Salir a rodar] ──────────────────────────────────────────────────────
   async function salir() {
-    if (!trayecto || !sentidoAtual) return;
     setErroGeral(null);
-    const r = await iniciarRodar({
-      trayectoId: trayecto.id,
-      sentido: sentidoAtual,
-      livres,
-    });
+    setEditando(null);
+    const r = await iniciarRodar(l);
     if (r.tipo === "c5") router.push("/prepara");
     else if (r.tipo === "semSinal") setErroGeral(tx.semSinal);
     else if (r.tipo === "semPosicao") setErroGeral(tx.semPosicao);
     else if (r.tipo === "erro") setErroGeral(t.geral.erroServidor);
-    else if (r.tipo === "recusa") {
-      const f = falhaTrayecto(r.resposta);
-      if (f.tipo === "nao_aprovado") {
-        // O app achava que estava liberada: o servidor manda (R7).
-        void queryClient.invalidateQueries({ queryKey: CHAVES.estado });
-        setNaoAprovado(true);
-      } else if (f.tipo === "indisponivel") {
-        // oculto pelo fundador ou lista velha: relê
-        void queryClient.invalidateQueries({ queryKey: CHAVES.meusTrayectos });
-        setEscolhido(null);
-        setSentido(null);
-      } else setErroGeral(t.geral.erroServidor);
-    } else {
-      void queryClient.invalidateQueries({ queryKey: CHAVES.meusTrayectos });
+    else if (r.tipo === "recusa" && r.resposta.erro === "nao_aprovado") {
+      // O app achava que estava liberada: o servidor manda (R7).
+      void queryClient.invalidateQueries({ queryKey: CHAVES.estado });
+      setNaoAprovado(true);
+    } else if (r.tipo === "recusa") {
+      const f = falhaDoServidor(r.resposta);
+      if (f.tipo === "ponta") setErroServidor({ campo: f.campo, erro: f.erro });
+      else setErroGeral(t.geral.erroServidor);
     }
     // ok: a sessão entrou no estado e a guarda leva à CH3
   }
 
-  const semTrayecto = meus.isSuccess && lista.length === 0;
+  const nomeSentido = (sentido: "a" | "b") =>
+    (sentido === "a" ? l.pontaA : l.pontaB).trim() || tx.sentidoVazio[sentido];
 
   return (
     <SafeAreaView style={s.tela} edges={["top", "bottom"]}>
-      <ScrollView contentContainerStyle={s.conteudo}>
+      <ScrollView
+        contentContainerStyle={s.conteudo}
+        keyboardShouldPersistTaps="handled"
+      >
         <View style={s.cabeca}>
           <Text style={s.titulo} accessibilityRole="header">
             {tx.titulo}
@@ -231,150 +221,110 @@ function Letrero({
           />
         )}
 
-        {meus.isError && (
-          <Text style={s.apoio}>
-            {meus.error instanceof ErroSemSinal
-              ? tx.semSinal
-              : t.geral.erroServidor}
+        <PlacaLetreiro
+          pontaA={l.pontaA}
+          pontaB={l.pontaB}
+          placeholderA={tx.pontaA}
+          placeholderB={tx.pontaB}
+          editando={editando}
+          aoEditar={editar}
+          aoMudar={mudar}
+          aoSair={sair}
+        />
+
+        {visiveis.length > 0 && (
+          <View style={s.sugestoes} testID="ch1-sugestoes">
+            {visiveis.map((p) => (
+              <Pressable
+                key={p}
+                accessibilityRole="button"
+                onPress={() => escolher(p)}
+                style={({ pressed }) => [s.chip, pressed && { opacity: 0.7 }]}
+              >
+                <Text style={s.chipTexto}>{p}</Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
+
+        {fraseErro && (
+          <Text style={s.erro} testID="ch1-erro" accessibilityRole="alert">
+            {fraseErro}
           </Text>
         )}
 
-        {semTrayecto ? (
-          <View style={s.vazio} testID="ch1-primeira-vez">
-            <View style={s.placaVazia} accessibilityElementsHidden>
-              <Text style={s.placaVaziaTexto}>⇄</Text>
-            </View>
-            <Text style={s.vazioTexto}>{tx.primeraVez}</Text>
-            <BotaoAcao
-              testID="ch1-agregar-mi"
-              titulo={tx.agregarMi}
-              variante="chofer"
-              escuro
-              desligado={semSinal}
-              local
-              onPress={agregar}
-            />
-          </View>
-        ) : meus.data ? (
-          <>
-            <Text style={s.secao}>{tx.tusTrayectos}</Text>
-            <View style={s.cartoes} testID="ch1-trayectos">
-              {lista.map((x) => {
-                const on = trayecto?.id === x.id;
-                return (
-                  <CartaoTrayecto
-                    key={x.id}
-                    testID={`ch1-trayecto-${x.id}`}
-                    trayecto={x}
-                    marcado={on}
-                    desligado={semSinal}
-                    aoTocar={() => marcar(x)}
-                    aoSegurar={() => setDejando(x)}
-                  >
-                    {on && (
-                      <BotaoCompartirTrayecto
-                        trayecto={x}
-                        escuro
-                        testID="ch1-compartir"
-                      />
-                    )}
-                  </CartaoTrayecto>
-                );
-              })}
-            </View>
-            {lista.length >= MAX_TRAYECTOS ? (
-              <Text style={s.hastaTres} testID="ch1-hasta-tres">
-                {tx.hastaTres}
-              </Text>
-            ) : meus.isSuccess ? (
+        <Text style={s.pergunta}>{tx.sentido}</Text>
+        <View style={s.seg} accessibilityRole="radiogroup">
+          {(["a", "b"] as const).map((sentido) => {
+            const on = l.sentido === sentido;
+            const nome = nomeSentido(sentido);
+            return (
               <Pressable
-                testID="ch1-agregar-otro"
-                accessibilityRole="link"
-                onPress={agregar}
-                disabled={semSinal}
-                hitSlop={8}
-                style={({ pressed }) => [
-                  s.agregar,
-                  semSinal && { opacity: 0.45 },
-                  pressed && { opacity: 0.7 },
-                ]}
+                key={sentido}
+                testID={`ch1-sentido-${sentido}`}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: on }}
+                onPress={() => setL((x) => ({ ...x, sentido }))}
+                style={[s.segItem, on && s.segOn]}
               >
-                <Icone nome="plus" cor={cor.amarelo} tamanho={22} />
-                <Text style={s.link}>{tx.agregarOtro}</Text>
-              </Pressable>
-            ) : null}
-
-            {trayecto && (
-              <>
-                <Text style={s.pergunta}>{tx.sentido}</Text>
-                <View style={s.seg} accessibilityRole="radiogroup">
-                  {(["a", "b"] as const).map((sn) => {
-                    const on = sentidoAtual === sn;
-                    const nome = pontasDoSentido(trayecto, sn).destino;
-                    return (
-                      <Pressable
-                        key={sn}
-                        testID={`ch1-sentido-${sn}`}
-                        accessibilityRole="radio"
-                        accessibilityState={{ selected: on }}
-                        onPress={() => {
-                          setEscolhido(trayecto.id);
-                          setSentido(sn);
-                        }}
-                        style={[s.segItem, on && s.segOn]}
-                      >
-                        <Text
-                          numberOfLines={2}
-                          style={[s.segTexto, on && { color: cor.preto }]}
-                        >
-                          {`→ ${nome}`}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              </>
-            )}
-
-            <View style={s.libres}>
-              <Text style={s.libresRotulo}>{tx.livres}</Text>
-              <View style={s.stepper}>
-                <Pressable
-                  testID="ch1-menos"
-                  accessibilityRole="button"
-                  accessibilityLabel={tx.menos}
-                  disabled={livres <= 0}
-                  onPress={() => setLivres((n) => limitarLivres(n - 1, total))}
-                  style={({ pressed }) => [
-                    s.stepBtn,
-                    livres <= 0 && s.stepOff,
-                    pressed && { opacity: 0.7 },
-                  ]}
+                <Text
+                  numberOfLines={1}
+                  style={[s.segTexto, on && { color: cor.preto }]}
                 >
-                  <Icone nome="minus" cor={cor.branco} tamanho={28} />
-                </Pressable>
-                <Text style={s.stepVal} testID="ch1-livres">
-                  {livres}
+                  {on ? `→ ${nome}` : nome}
                 </Text>
-                <Pressable
-                  testID="ch1-mais"
-                  accessibilityRole="button"
-                  accessibilityLabel={tx.mais}
-                  disabled={livres >= total}
-                  onPress={() => setLivres((n) => limitarLivres(n + 1, total))}
-                  style={({ pressed }) => [
-                    s.stepBtn,
-                    livres >= total && s.stepOff,
-                    pressed && { opacity: 0.7 },
-                  ]}
-                >
-                  <Icone nome="plus" cor={cor.branco} tamanho={28} />
-                </Pressable>
-              </View>
-            </View>
-            {livres === 0 && <Text style={s.apoio}>{tx.zeroLivres}</Text>}
-          </>
-        ) : null}
+              </Pressable>
+            );
+          })}
+        </View>
+
+        <View style={s.libres}>
+          <Text style={s.libresRotulo}>{tx.livres}</Text>
+          <View style={s.stepper}>
+            <Pressable
+              testID="ch1-menos"
+              accessibilityRole="button"
+              accessibilityLabel={tx.menos}
+              disabled={l.livres <= 0}
+              onPress={() =>
+                setL((x) => ({
+                  ...x,
+                  livres: limitarLivres(x.livres - 1, total),
+                }))
+              }
+              style={({ pressed }) => [
+                s.stepBtn,
+                l.livres <= 0 && s.stepOff,
+                pressed && { opacity: 0.7 },
+              ]}
+            >
+              <Icone nome="minus" cor={cor.branco} tamanho={28} />
+            </Pressable>
+            <Text style={s.stepVal} testID="ch1-livres">
+              {l.livres}
+            </Text>
+            <Pressable
+              testID="ch1-mais"
+              accessibilityRole="button"
+              accessibilityLabel={tx.mais}
+              disabled={l.livres >= total}
+              onPress={() =>
+                setL((x) => ({
+                  ...x,
+                  livres: limitarLivres(x.livres + 1, total),
+                }))
+              }
+              style={({ pressed }) => [
+                s.stepBtn,
+                l.livres >= total && s.stepOff,
+                pressed && { opacity: 0.7 },
+              ]}
+            >
+              <Icone nome="plus" cor={cor.branco} tamanho={28} />
+            </Pressable>
+          </View>
+        </View>
+        {l.livres === 0 && <Text style={s.apoio}>{tx.zeroLivres}</Text>}
 
         {estado.carro && (
           <View style={s.carro}>
@@ -394,25 +344,19 @@ function Letrero({
       </ScrollView>
 
       <View style={s.acao}>
-        {listo && (
-          <View style={s.listo} accessibilityRole="alert" testID="ch1-listo">
-            <Icone nome="check" cor={cor.preto} tamanho={22} traco={3} />
-            <Text style={s.listoTexto}>{tx.listo}</Text>
-          </View>
-        )}
         {erroGeral && !semSinal && (
           <Text style={s.erroGeral} accessibilityRole="alert">
             {erroGeral}
           </Text>
         )}
-        {semTrayecto ? null : liberada ? (
+        {liberada ? (
           <BotaoAcao
             testID="ch1-salir"
             titulo={tx.salir}
             tituloOcupado={tx.saliendo}
             variante="chofer"
             escuro
-            desligado={!trayecto || !sentidoAtual}
+            desligado={!podeSair(l, erros)}
             avisoSemSinal={tx.semSinal}
             onPress={salir}
           />
@@ -437,24 +381,6 @@ function Letrero({
           verificacao={estado.verificacao}
           acao="rodar"
           onFechar={() => setNaoAprovado(false)}
-        />
-        <Dialogo
-          visivel={dejando !== null}
-          titulo={tx.dejar.titulo}
-          texto={tx.dejar.texto}
-          onFechar={() => setDejando(null)}
-          botoes={[
-            {
-              titulo: tx.dejar.si,
-              variante: "chofer",
-              onPress: () => dejando && dejar(dejando),
-            },
-            {
-              titulo: tx.dejar.cancelar,
-              onPress: () => setDejando(null),
-              local: true,
-            },
-          ]}
         />
       </View>
     </SafeAreaView>
@@ -491,52 +417,26 @@ const s = StyleSheet.create({
     justifyContent: "center",
   },
   faixa: { marginTop: 18 },
-  vazio: {
-    marginTop: 26,
-    padding: 20,
-    gap: 18,
-    borderRadius: 24,
-    backgroundColor: cor.noite2,
+  sugestoes: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    marginTop: 14,
   },
-  placaVazia: {
-    height: 92,
-    borderRadius: 18,
-    borderWidth: 2.5,
-    borderStyle: "dashed",
-    borderColor: "rgba(255,203,5,0.55)",
-    alignItems: "center",
+  chip: {
+    height: 40,
+    paddingHorizontal: 16,
+    borderRadius: 999,
+    backgroundColor: cor.noite3,
     justifyContent: "center",
   },
-  placaVaziaTexto: { fontSize: 34, fontWeight: "700", color: cor.amarelo },
-  vazioTexto: {
-    fontSize: 24,
-    lineHeight: 29,
-    fontWeight: "700",
-    letterSpacing: -0.5,
-    color: cor.branco,
-  },
-  secao: {
-    marginTop: 26,
-    marginBottom: 10,
-    fontSize: 17,
-    fontWeight: "600",
-    color: cor.noiteTexto2,
-  },
-  cartoes: { gap: 10 },
-  agregar: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    alignSelf: "flex-start",
-    marginTop: 14,
-    paddingVertical: 4,
-  },
-  link: { fontSize: 17, fontWeight: "700", color: cor.amarelo },
-  hastaTres: {
-    marginTop: 14,
+  chipTexto: { fontSize: 16, fontWeight: "600", color: cor.branco },
+  erro: {
+    marginTop: 12,
     fontSize: 16,
+    lineHeight: 21,
     fontWeight: "600",
-    color: cor.noiteTexto2,
+    color: "#FF8A8F",
   },
   pergunta: {
     marginTop: 26,
@@ -554,20 +454,14 @@ const s = StyleSheet.create({
   },
   segItem: {
     flex: 1,
-    minHeight: 56,
+    height: 56,
     borderRadius: 17,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 8,
-    paddingVertical: 6,
   },
   segOn: { backgroundColor: cor.amarelo },
-  segTexto: {
-    fontSize: 17,
-    fontWeight: "700",
-    textAlign: "center",
-    color: cor.branco,
-  },
+  segTexto: { fontSize: 17, fontWeight: "700", color: cor.branco },
   libres: {
     flexDirection: "row",
     alignItems: "center",
@@ -620,17 +514,6 @@ const s = StyleSheet.create({
   },
   mudarTexto: { fontSize: 16, fontWeight: "700", color: cor.branco },
   acao: { paddingHorizontal: espaco.margem, paddingBottom: 12, paddingTop: 8 },
-  listo: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    marginBottom: 10,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderRadius: 18,
-    backgroundColor: cor.faixaAviso,
-  },
-  listoTexto: { flex: 1, fontSize: 16, fontWeight: "700", color: cor.preto },
   erroGeral: {
     marginBottom: 10,
     fontSize: 15,

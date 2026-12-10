@@ -163,6 +163,31 @@ export type Database = {
           },
         ];
       };
+      apelidos_ponta: {
+        Row: {
+          id: number;
+          principal: string;
+          principal_norm: string | null;
+          variante: string;
+          variante_norm: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          id?: never;
+          principal: string;
+          principal_norm?: never;
+          variante: string;
+          variante_norm?: never;
+        };
+        Update: {
+          id?: never;
+          principal?: string;
+          principal_norm?: never;
+          variante?: string;
+          variante_norm?: never;
+        };
+        Relationships: [];
+      };
       avaliacoes: {
         Row: {
           apartado_id: string;
@@ -212,7 +237,6 @@ export type Database = {
       };
       buscas: {
         Row: {
-          alvos: string[] | null;
           arredondada: boolean;
           criada_em: string;
           encerrada_em: string | null;
@@ -222,12 +246,13 @@ export type Database = {
           esquina_nome: string | null;
           id: string;
           passageiro_id: string | null;
+          ponta: string;
+          ponta_norm: string;
           referencia: string | null;
           ultima_consulta_em: string | null;
         };
         ComputedFields: never;
         Insert: {
-          alvos?: string[] | null;
           arredondada?: boolean;
           criada_em?: string;
           encerrada_em?: string | null;
@@ -237,11 +262,12 @@ export type Database = {
           esquina_nome?: string | null;
           id?: string;
           passageiro_id?: string | null;
+          ponta: string;
+          ponta_norm: string;
           referencia?: string | null;
           ultima_consulta_em?: string | null;
         };
         Update: {
-          alvos?: string[] | null;
           arredondada?: boolean;
           criada_em?: string;
           encerrada_em?: string | null;
@@ -251,6 +277,8 @@ export type Database = {
           esquina_nome?: string | null;
           id?: string;
           passageiro_id?: string | null;
+          ponta?: string;
+          ponta_norm?: string;
           referencia?: string | null;
           ultima_consulta_em?: string | null;
         };
@@ -505,20 +533,20 @@ export type Database = {
       };
       liquidez: {
         Row: {
-          carros_por_trayecto: NonNullable<Json>;
+          carros_por_ponta: NonNullable<Json>;
           carros_rodando: number;
           celula: string;
           foto_em: string;
         };
         ComputedFields: never;
         Insert: {
-          carros_por_trayecto: NonNullable<Json>;
+          carros_por_ponta: NonNullable<Json>;
           carros_rodando: number;
           celula: string;
           foto_em: string;
         };
         Update: {
-          carros_por_trayecto?: NonNullable<Json>;
+          carros_por_ponta?: NonNullable<Json>;
           carros_rodando?: number;
           celula?: string;
           foto_em?: string;
@@ -578,37 +606,30 @@ export type Database = {
         };
         Relationships: [];
       };
-      parametros_trayecto: {
+      parametros_ponta: {
         Row: {
           chave: string;
-          trayecto_id: string;
+          ponta_norm: string;
           valor: number;
         };
         ComputedFields: never;
         Insert: {
           chave: string;
-          trayecto_id: string;
+          ponta_norm: string;
           valor: number;
         };
         Update: {
           chave?: string;
-          trayecto_id?: string;
+          ponta_norm?: string;
           valor?: number;
         };
         Relationships: [
           {
-            foreignKeyName: "parametros_trayecto_chave_fkey";
+            foreignKeyName: "parametros_ponta_chave_fkey";
             columns: ["chave"];
             isOneToOne: false;
             referencedRelation: "parametros";
             referencedColumns: ["chave"];
-          },
-          {
-            foreignKeyName: "parametros_trayecto_trayecto_id_fkey";
-            columns: ["trayecto_id"];
-            isOneToOne: false;
-            referencedRelation: "trayectos";
-            referencedColumns: ["id"];
           },
         ];
       };
@@ -902,6 +923,7 @@ export type Database = {
           estado: string;
           gps_simulado: boolean;
           id: string;
+          inicio_aprox: unknown;
           iniciou_em: string;
           livres: number;
           motivo_fim: string | null;
@@ -918,7 +940,6 @@ export type Database = {
           sigues_parada_avisado: boolean;
           silencios_seguidos: number;
           terminou_em: string | null;
-          trayecto_id: string;
           ultimo_pedido_em: string | null;
           ultimo_ping_em: string | null;
         };
@@ -931,6 +952,7 @@ export type Database = {
           estado?: string;
           gps_simulado?: boolean;
           id?: string;
+          inicio_aprox?: unknown;
           iniciou_em?: string;
           livres: number;
           motivo_fim?: string | null;
@@ -947,7 +969,6 @@ export type Database = {
           sigues_parada_avisado?: boolean;
           silencios_seguidos?: number;
           terminou_em?: string | null;
-          trayecto_id: string;
           ultimo_pedido_em?: string | null;
           ultimo_ping_em?: string | null;
         };
@@ -959,6 +980,7 @@ export type Database = {
           estado?: string;
           gps_simulado?: boolean;
           id?: string;
+          inicio_aprox?: unknown;
           iniciou_em?: string;
           livres?: number;
           motivo_fim?: string | null;
@@ -975,7 +997,6 @@ export type Database = {
           sigues_parada_avisado?: boolean;
           silencios_seguidos?: number;
           terminou_em?: string | null;
-          trayecto_id?: string;
           ultimo_pedido_em?: string | null;
           ultimo_ping_em?: string | null;
         };
@@ -987,134 +1008,23 @@ export type Database = {
             referencedRelation: "usuarios";
             referencedColumns: ["id"];
           },
-          {
-            foreignKeyName: "sessoes_rodar_trayecto_id_fkey";
-            columns: ["trayecto_id"];
-            isOneToOne: false;
-            referencedRelation: "trayectos";
-            referencedColumns: ["id"];
-          },
         ];
       };
       textos_bloqueados: {
         Row: {
-          so_trayecto: boolean;
           texto: string;
           texto_norm: string | null;
         };
         ComputedFields: never;
         Insert: {
-          so_trayecto?: boolean;
           texto: string;
           texto_norm?: never;
         };
         Update: {
-          so_trayecto?: boolean;
           texto?: string;
           texto_norm?: never;
         };
         Relationships: [];
-      };
-      trayecto_choferes: {
-        Row: {
-          chofer_id: string;
-          trayecto_id: string;
-          ultima_vez: string;
-        };
-        ComputedFields: never;
-        Insert: {
-          chofer_id: string;
-          trayecto_id: string;
-          ultima_vez: string;
-        };
-        Update: {
-          chofer_id?: string;
-          trayecto_id?: string;
-          ultima_vez?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "trayecto_choferes_chofer_id_fkey";
-            columns: ["chofer_id"];
-            isOneToOne: false;
-            referencedRelation: "usuarios";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "trayecto_choferes_trayecto_id_fkey";
-            columns: ["trayecto_id"];
-            isOneToOne: false;
-            referencedRelation: "trayectos";
-            referencedColumns: ["id"];
-          },
-        ];
-      };
-      trayectos: {
-        Row: {
-          criado_em: string;
-          criado_por: string | null;
-          id: string;
-          invertido: boolean;
-          oculto: boolean;
-          pasa_por: string | null;
-          pasa_por_norm: string | null;
-          ponta_a: string;
-          ponta_a_norm: string | null;
-          ponta_b: string;
-          ponta_b_norm: string | null;
-          ultimo_uso: string;
-          unido_a: string | null;
-          zona_aprox: unknown;
-        };
-        ComputedFields: never;
-        Insert: {
-          criado_em?: string;
-          criado_por?: string | null;
-          id?: string;
-          invertido?: boolean;
-          oculto?: boolean;
-          pasa_por?: string | null;
-          pasa_por_norm?: never;
-          ponta_a: string;
-          ponta_a_norm?: never;
-          ponta_b: string;
-          ponta_b_norm?: never;
-          ultimo_uso?: string;
-          unido_a?: string | null;
-          zona_aprox: unknown;
-        };
-        Update: {
-          criado_em?: string;
-          criado_por?: string | null;
-          id?: string;
-          invertido?: boolean;
-          oculto?: boolean;
-          pasa_por?: string | null;
-          pasa_por_norm?: never;
-          ponta_a?: string;
-          ponta_a_norm?: never;
-          ponta_b?: string;
-          ponta_b_norm?: never;
-          ultimo_uso?: string;
-          unido_a?: string | null;
-          zona_aprox?: unknown;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "trayectos_criado_por_fkey";
-            columns: ["criado_por"];
-            isOneToOne: false;
-            referencedRelation: "usuarios";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "trayectos_unido_a_fkey";
-            columns: ["unido_a"];
-            isOneToOne: false;
-            referencedRelation: "trayectos";
-            referencedColumns: ["id"];
-          },
-        ];
       };
       usuarios: {
         Row: {
@@ -1267,21 +1177,11 @@ export type Database = {
       config_app: { Args: Record<PropertyKey, never>; Returns: Json };
       criar_busca: {
         Args: {
-          p_alvos: Json;
           p_esquina_nome?: string;
           p_lat: number;
           p_lng: number;
+          p_ponta: string;
           p_referencia?: string;
-        };
-        Returns: Json;
-      };
-      criar_trayecto: {
-        Args: {
-          p_lat: number;
-          p_lng: number;
-          p_pasa_por: string;
-          p_ponta_a: string;
-          p_ponta_b: string;
         };
         Returns: Json;
       };
@@ -1298,7 +1198,6 @@ export type Database = {
         Args: { p_confirmado?: boolean; p_motivo_sigues?: string };
         Returns: Json;
       };
-      entrar_trayecto: { Args: { p_id: string }; Returns: Json };
       enviar_verificacao: { Args: { p_verificacao: string }; Returns: Json };
       esquina_mais_proxima: {
         Args: { p_lat: number; p_lng: number };
@@ -1323,7 +1222,6 @@ export type Database = {
         };
         Returns: Json;
       };
-      meus_trayectos: { Args: Record<PropertyKey, never>; Returns: Json };
       otp_consumir: { Args: { p_telefone: string }; Returns: Json };
       otp_liberar: {
         Args: { p_canal?: string; p_instalacao_id: string; p_telefone: string };
@@ -1373,12 +1271,12 @@ export type Database = {
           p_lat: number;
           p_livres: number;
           p_lng: number;
+          p_ponta_a: string;
+          p_ponta_b: string;
           p_sentido: string;
-          p_trayecto_id: string;
         };
         Returns: Json;
       };
-      sair_trayecto: { Args: { p_id: string }; Returns: Json };
       salvar_carro: {
         Args: {
           p_cor: string;
@@ -1404,14 +1302,8 @@ export type Database = {
         Args: { p_aceito?: boolean; p_nome: string; p_papel?: string };
         Returns: Json;
       };
-      trayecto_publico: { Args: { p_id: string }; Returns: Json };
-      trayectos_parecidos: {
-        Args: {
-          p_lat: number;
-          p_lng: number;
-          p_ponta_a: string;
-          p_ponta_b: string;
-        };
+      sugerir_pontas: {
+        Args: { p_lat?: number; p_lng?: number; p_texto: string };
         Returns: Json;
       };
       vienen_hacia_ti: {

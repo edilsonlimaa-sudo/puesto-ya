@@ -16,7 +16,7 @@ SELECT testes.chamar('00000000-0000-0000-0083-0000000000a1', $$ SELECT public.sa
 SELECT testes.chamar('00000000-0000-0000-0083-0000000000a2', $$ SELECT public.salvar_perfil('Ana', 'passageiro', true) $$);
 
 CREATE TEMP TABLE b AS SELECT (testes.chamar('00000000-0000-0000-0083-0000000000a1',
-  format('SELECT public.criar_busca(%L, 9.75, -63.18, null, null)', testes.alvos())) ->> 'busca_id')::uuid AS id;
+  $$ SELECT public.criar_busca('Tipuro', 9.75, -63.18, null, null) $$) ->> 'busca_id')::uuid AS id;
 
 CREATE FUNCTION pg_temp.uid(n int) RETURNS uuid LANGUAGE sql AS $$
   SELECT format('00000000-0000-0000-0083-%s', lpad(n::text, 12, '0'))::uuid $$;
@@ -38,7 +38,8 @@ BEGIN
   VALUES (v, '58414998' || lpad(n::text, 4, '0'), 'authenticated', 'authenticated');
   PERFORM testes.chamar(v, $q$ SELECT public.salvar_perfil('Chofer', 'chofer', true) $q$);
   PERFORM testes.chamar(v, $q$ SELECT public.salvar_carro('Aveo', 'blanco', 'AB123CD', 4, true) $q$);
-  PERFORM testes.rodar(v, 'Centro', 'Tipuro', CASE destino WHEN 'Tipuro' THEN 'b' ELSE 'a' END, livres, 9.74);
+  PERFORM testes.chamar(v, format('SELECT public.sair_a_rodar(''Centro'', ''Tipuro'', %L, %s, 9.74, -63.18)',
+                                  CASE destino WHEN 'Tipuro' THEN 'b' ELSE 'a' END, livres));
   INSERT INTO public.posicoes_chofer (sessao_id, chofer_id, geo, precisao_m, atualizado_em, parado_desde,
                                       m1_geo, m1_em, m2_geo, m2_em, m3_geo, m3_em)
   SELECT s.id, v, pg_temp.sul(d0), 10, ag - make_interval(secs => ping_s),
@@ -131,8 +132,8 @@ UPDATE public.direcao_exibida SET bruta_desde = bruta_desde - interval '31 secon
 SELECT is(pg_temp.dir(8), 'vem', 'vindo há mais de 30 s: a tela troca para vem');
 
 -- No há < 30 min, em outra busca: a mesma passageira não vê esse chofer
-INSERT INTO public.buscas (id, passageiro_id, esquina, encerrada_em, encerrada_motivo)
-VALUES ('00000000-0000-0000-0083-00000000b0b0', '00000000-0000-0000-0083-0000000000a1',
+INSERT INTO public.buscas (id, passageiro_id, ponta, ponta_norm, esquina, encerrada_em, encerrada_motivo)
+VALUES ('00000000-0000-0000-0083-00000000b0b0', '00000000-0000-0000-0083-0000000000a1', 'Tipuro', 'tipuro',
         pg_temp.sul(0), now(), 'substituida');
 INSERT INTO public.pedidos (busca_id, passageiro_id, chofer_id, sessao_id, cuantos, distancia_m, origem, estado,
                             expira_em, respondido_em)

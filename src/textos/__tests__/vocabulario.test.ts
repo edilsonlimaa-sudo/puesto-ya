@@ -10,18 +10,6 @@ const ALVOS = ["src/textos", "web", "loja"]; // os que ainda não existem são p
 
 const PROIBIDAS: [RegExp, string][] = [
   [/\brutas?\b/i, "R1: o app não conhece rotas"],
-  // D-092 (R12): "trayecto" e "letrero". "Recorrido" só na frase de privacidade
-  // "no guardamos (tu) recorrido(s)": o GPS do chofer não fica guardado.
-  [
-    /(?<!no guardamos (?:tus? )?)\brecorridos?\b/i,
-    'D-092: "trayecto", nunca "recorrido"',
-  ],
-  // A da arq §12.2 com \b não pega "Únete" (o \b do JS não vê letra acentuada):
-  // a borda aqui é "nenhuma letra" (\p{L}).
-  [
-    /(?<!\p{L})(unir(se|te|me)|[úu]nete|miembros?|af[ií]lia(rse|te))(?!\p{L})/iu,
-    "D-092: trayecto não é grupo (sem unirse, miembro, afiliarse)",
-  ],
   [/\bconductor(es)?\b/i, 'R5: usar "chofer"'],
   [/\bflota\b/i, "R5"],
   [/\bafiliados?\b/i, "R5"],
@@ -81,29 +69,6 @@ describe("vocabulário proibido", () => {
   it("pega uma palavra proibida", () => {
     expect(PROIBIDAS.some(([re]) => re.test("Elige tus rutas"))).toBe(true);
     expect(PROIBIDAS.some(([re]) => re.test("Llega en 2 minutos"))).toBe(true);
-  });
-
-  it.each([
-    "Elige tu recorrido",
-    "Recorridos cerca",
-    "Únete a este trayecto",
-    "Unirse al trayecto",
-    "Ya eres miembro",
-    "3 miembros",
-    "Afíliate",
-    "afiliarse",
-    "Tu ruta",
-  ])("R12 barra %p", (frase) => {
-    expect(PROIBIDAS.some(([re]) => re.test(frase))).toBe(true);
-  });
-
-  it.each([
-    "No guardamos tu recorrido.",
-    "Solo la última posición; no guardamos recorridos",
-    "Reunir datos",
-    "Comunitario",
-  ])("R12 deixa passar %p", (frase) => {
-    expect(PROIBIDAS.some(([re]) => re.test(frase))).toBe(false);
   });
 
   it("deixa passar a tolerância de 1 minuto (R2, D-021)", () => {
