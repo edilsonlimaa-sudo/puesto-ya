@@ -5,7 +5,36 @@ export const chofer = {
 
   // CH1 · ¿Qué dice tu letrero? (spec CH1)
   ch1: {
-    titulo: "¿Qué dice tu letrero?",
+    // D-103: início no molde da P1 — a lista de rutas perto, a busca filtra
+    titulo: "¿Qué ruta vas a rodar?",
+    busca: "Busca tu ruta",
+    rutasCerca: "Rutas cerca",
+    rodando: (n: number) =>
+      n === 0
+        ? "Nadie rodando ahora"
+        : n === 1
+          ? "1 chofer rodando"
+          : `${n} choferes rodando`,
+    rutaAcessivel: (a: string, b: string, rodando: string) =>
+      `Ruta ${a} y ${b}, ${rodando}`,
+    carregando: "Buscando rutas…",
+    vazia: "Todavía no hay rutas cerca de ti.",
+    vaziaApoio: "Agrega la tuya y sal a rodar.",
+    semResultado: (texto: string) => `Ninguna ruta dice «${texto}».`,
+    outras: "Estas son las rutas cerca:",
+    erroLista: "No pudimos cargar las rutas.",
+    semSinalLista: "Sin señal. Las rutas vuelven cuando haya.",
+    reintentar: "Reintentar",
+    agregarLink: "¿No está tu ruta? Agrégala",
+    agregar: "Agregar mi ruta",
+    tuRuta: "Tu ruta",
+    cambiarRuta: "Cambiar",
+    // cadastro (sem destaque): duas pontas, como no letreiro
+    novaTitulo: "Agrega tu ruta",
+    novaApoio: "Escribe las dos puntas, como en el letrero de tu carro.",
+    novaBotao: "Agregar ruta",
+    agregando: "Agregando…",
+    limite: "Ya agregaste muchas rutas hoy. Intenta mañana.",
     pontaA: "Una punta (ej.: Zona Industrial)",
     pontaB: "La otra punta (ej.: Centro)",
     sentido: "¿Hacia dónde vas ahora?",

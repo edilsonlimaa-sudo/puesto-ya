@@ -1,4 +1,5 @@
 // Teste de vocabulário (arq §9.7, §12.2; spec R1, R2, R5, R6, R10).
+// D-103: "ruta" deixou de ser proibida (o app agora tem rutas cadastradas).
 // Varre os textos do app, as frases da voz, a web pública e a ficha da loja.
 // Comentários de código não contam: só o que pode chegar a uma tela.
 import { readdirSync, readFileSync, statSync } from "fs";
@@ -9,7 +10,6 @@ const RAIZ = join(__dirname, "..", "..", "..");
 const ALVOS = ["src/textos", "web", "loja"]; // os que ainda não existem são pulados
 
 const PROIBIDAS: [RegExp, string][] = [
-  [/\brutas?\b/i, "R1: o app não conhece rotas"],
   [/\bconductor(es)?\b/i, 'R5: usar "chofer"'],
   [/\bflota\b/i, "R5"],
   [/\bafiliados?\b/i, "R5"],
@@ -67,7 +67,7 @@ describe("vocabulário proibido", () => {
   });
 
   it("pega uma palavra proibida", () => {
-    expect(PROIBIDAS.some(([re]) => re.test("Elige tus rutas"))).toBe(true);
+    expect(PROIBIDAS.some(([re]) => re.test("Nuestra flota"))).toBe(true);
     expect(PROIBIDAS.some(([re]) => re.test("Llega en 2 minutos"))).toBe(true);
   });
 

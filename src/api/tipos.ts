@@ -407,6 +407,14 @@ export interface EventoCliente {
 
 // ── Passageiro ───────────────────────────────────────────────────────────────
 /** D-101 · lista da P1: um letreiro no sentido em que os carros vão agora. */
+/** D-103: uma ruta (par de pontas, sem traçado); `rodando` = outros choferes rodando nela agora. */
+export interface Ruta {
+  id: string;
+  ponta_a: string;
+  ponta_b: string;
+  rodando: number;
+}
+
 export interface LetreiroRodando {
   origem: string;
   destino: string;

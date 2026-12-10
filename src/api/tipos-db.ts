@@ -926,6 +926,48 @@ export type Database = {
         };
         Relationships: [];
       };
+      rutas: {
+        Row: {
+          canon_1: string;
+          canon_2: string;
+          criada_em: string;
+          criada_por: string | null;
+          id: string;
+          local_aprox: unknown;
+          ponta_a: string;
+          ponta_b: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          canon_1: string;
+          canon_2: string;
+          criada_em?: string;
+          criada_por?: string | null;
+          id?: string;
+          local_aprox?: unknown;
+          ponta_a: string;
+          ponta_b: string;
+        };
+        Update: {
+          canon_1?: string;
+          canon_2?: string;
+          criada_em?: string;
+          criada_por?: string | null;
+          id?: string;
+          local_aprox?: unknown;
+          ponta_a?: string;
+          ponta_b?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "rutas_criada_por_fkey";
+            columns: ["criada_por"];
+            isOneToOne: false;
+            referencedRelation: "usuarios";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       sessoes_rodar: {
         Row: {
           apartados_n: number;
@@ -1198,6 +1240,15 @@ export type Database = {
         };
         Returns: Json;
       };
+      criar_ruta: {
+        Args: {
+          p_lat?: number;
+          p_lng?: number;
+          p_ponta_a: string;
+          p_ponta_b: string;
+        };
+        Returns: Json;
+      };
       dar_outro_intento: { Args: { p_usuario: string }; Returns: Json };
       decidir_verificacao: {
         Args: {
@@ -1283,6 +1334,7 @@ export type Database = {
         Returns: Json;
       };
       rodando_ahora: { Args: { p_lat: number; p_lng: number }; Returns: Json };
+      rutas_cerca: { Args: { p_lat?: number; p_lng?: number }; Returns: Json };
       sair_a_rodar: {
         Args: {
           p_lat: number;

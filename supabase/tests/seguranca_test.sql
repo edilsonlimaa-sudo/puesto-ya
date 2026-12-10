@@ -28,6 +28,9 @@ INSERT INTO permitidas (funcao, papel) VALUES
   ('public.sugerir_pontas', 'authenticated'),
   ('public.rodando_ahora', 'authenticated'),
   ('public.letreiros_rodando', 'authenticated'),
+  -- D-103
+  ('public.rutas_cerca', 'authenticated'),
+  ('public.criar_ruta', 'authenticated'),
   -- PY-081, PY-082
   ('public.esquina_mais_proxima', 'authenticated'),
   ('public.criar_busca', 'authenticated'),
