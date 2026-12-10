@@ -1,6 +1,6 @@
 -- PY-042 · Ajudantes do servidor e do pgTAP (arq §4.1, §4.8, §12.1)
 BEGIN;
-SELECT plan(24);
+SELECT plan(26);
 
 -- Contas próprias do teste (o trigger cria a linha em usuarios)
 INSERT INTO auth.users (id, phone, aud, role) VALUES
@@ -41,16 +41,25 @@ SELECT is(interno.erro('limite') ->> 'erro', 'limite', 'erro(limite) → {ok:fal
 SELECT throws_ok($$ SELECT interno.erro('inventado') $$, 'P0001', NULL, 'código fora da lista da §4.1 → exceção');
 
 -- ── param ───────────────────────────────────────────────────────────────────
-INSERT INTO public.parametros_ponta (ponta_norm, chave, valor) VALUES ('centro', 'lista_raio_min_m', 200);
-SELECT is(interno.param('lista_raio_min_m'), 150::numeric, 'param sem ponta → valor global');
-SELECT is(interno.param('lista_raio_min_m', 'centro'), 200::numeric, 'param com ponta sobrescrita → valor da ponta');
-SELECT is(interno.param('lista_raio_min_m', 'la cruz'), 150::numeric, 'param com outra ponta → valor global');
+CREATE TEMP TABLE tr AS SELECT testes.trayecto('Centro', 'Tipuro') AS b, testes.trayecto('La Cruz', 'Centro') AS c;
+INSERT INTO public.trayectos (ponta_a, ponta_b, zona_aprox, unido_a, invertido)
+SELECT 'Tipuro', 'El Centro', extensions.st_setsrid(extensions.st_makepoint(-63.18, 9.75), 4326), b, true FROM tr;
+ALTER TABLE tr ADD COLUMN a uuid;
+UPDATE tr SET a = (SELECT id FROM public.trayectos WHERE unido_a = tr.b AND ponta_b = 'El Centro');
+INSERT INTO public.parametros_trayecto (trayecto_id, chave, valor) SELECT b, 'lista_raio_min_m', 200 FROM tr;
+SELECT is(interno.param('lista_raio_min_m'), 150::numeric, 'param sem trayecto → valor global');
+SELECT is(interno.param('lista_raio_min_m', (SELECT b FROM tr)), 200::numeric, 'param com trayecto sobrescrito → valor do trayecto');
+SELECT is(interno.param('lista_raio_min_m', (SELECT c FROM tr)), 150::numeric, 'param com outro trayecto → valor global');
+SELECT is(interno.param('lista_raio_min_m', (SELECT a FROM tr)), 200::numeric, 'param de um trayecto unido → valor do canônico');
 SELECT throws_ok($$ SELECT interno.param('nao_existe') $$, 'P0001', 'parâmetro inexistente: nao_existe', 'parâmetro inexistente → exceção');
 
--- ── ponta_canonica ──────────────────────────────────────────────────────────
-INSERT INTO public.apelidos_ponta (variante, principal) VALUES ('Zona Ind.', 'Zona Industrial');
-SELECT is(interno.ponta_canonica('  ZONA   ind. '), 'zona industrial', 'apelido → nome principal normalizado');
-SELECT is(interno.ponta_canonica('Centró'), 'centro', 'sem apelido → só normalizado');
+-- ── trayecto_canonico (D-090) ───────────────────────────────────────────────
+SELECT is(interno.trayecto_canonico((SELECT b FROM tr), 'a'), (SELECT b FROM tr)::text || '_a', 'canônico → o próprio par');
+SELECT is(interno.trayecto_canonico((SELECT a FROM tr), 'a'), (SELECT b FROM tr)::text || '_b',
+  'unido e invertido → o destino, com o sentido desfeito');
+UPDATE public.trayectos SET invertido = false WHERE id = (SELECT a FROM tr);
+SELECT is(interno.trayecto_canonico((SELECT a FROM tr), 'a'), (SELECT b FROM tr)::text || '_a',
+  'unido sem inverter → o destino, mesmo sentido');
 
 -- ── texto_bloqueado ─────────────────────────────────────────────────────────
 SELECT ok(interno.texto_bloqueado('¡PUTA!'), 'palavrão com pontuação e maiúscula é bloqueado');

@@ -59,15 +59,10 @@ function apartadoDoChofer(ch) {
   return { id, lat: Number(lat), lng: Number(lng) };
 }
 
-/**
- * O alvo da busca aberta (trayecto e sentido) e a esquina. A busca ainda guarda só a ponta
- * de destino: usa o trayecto de teste "Centro ⇄ <ponta>" (ou "Tipuro ⇄ Centro"), indo
- * para ela.
- */
+/** O 1º alvo da busca aberta (trayecto canônico e sentido, '<uuid>_<a|b>') e a esquina. */
 function alvoDaBusca(pa) {
   const b =
-    sql(`select testes.trayecto(case when interno.normalizar(b.ponta) = 'centro' then 'Tipuro' else 'Centro' end,
-                                 btrim(b.ponta))::text || '_b',
+    sql(`select b.alvos[1],
                  extensions.st_y(b.esquina::extensions.geometry), extensions.st_x(b.esquina::extensions.geometry)
             from public.buscas b where b.passageiro_id = ${lit(pa)} and b.encerrada_em is null
            order by b.criada_em desc limit 1`);

@@ -16,7 +16,7 @@ SELECT testes.chamar('00000000-0000-0000-0083-0000000000a1', $$ SELECT public.sa
 SELECT testes.chamar('00000000-0000-0000-0083-0000000000a2', $$ SELECT public.salvar_perfil('Ana', 'passageiro', true) $$);
 
 CREATE TEMP TABLE b AS SELECT (testes.chamar('00000000-0000-0000-0083-0000000000a1',
-  $$ SELECT public.criar_busca('Tipuro', 9.75, -63.18, null, null) $$) ->> 'busca_id')::uuid AS id;
+  format('SELECT public.criar_busca(%L, 9.75, -63.18, null, null)', testes.alvos())) ->> 'busca_id')::uuid AS id;
 
 CREATE FUNCTION pg_temp.uid(n int) RETURNS uuid LANGUAGE sql AS $$
   SELECT format('00000000-0000-0000-0083-%s', lpad(n::text, 12, '0'))::uuid $$;
@@ -131,8 +131,8 @@ UPDATE public.direcao_exibida SET bruta_desde = bruta_desde - interval '31 secon
 SELECT is(pg_temp.dir(8), 'vem', 'vindo há mais de 30 s: a tela troca para vem');
 
 -- No há < 30 min, em outra busca: a mesma passageira não vê esse chofer
-INSERT INTO public.buscas (id, passageiro_id, ponta, ponta_norm, esquina, encerrada_em, encerrada_motivo)
-VALUES ('00000000-0000-0000-0083-00000000b0b0', '00000000-0000-0000-0083-0000000000a1', 'Tipuro', 'tipuro',
+INSERT INTO public.buscas (id, passageiro_id, esquina, encerrada_em, encerrada_motivo)
+VALUES ('00000000-0000-0000-0083-00000000b0b0', '00000000-0000-0000-0083-0000000000a1',
         pg_temp.sul(0), now(), 'substituida');
 INSERT INTO public.pedidos (busca_id, passageiro_id, chofer_id, sessao_id, cuantos, distancia_m, origem, estado,
                             expira_em, respondido_em)
