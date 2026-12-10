@@ -1,97 +1,306 @@
-// D-086: o mapa da P5 enquadra Tú, o carro e (embarque) ela na área livre da tela.
-import { chaveEnquadramento } from "../mapaLogica";
-import { enquadrarPontos, projetar, ZOOM_MIN } from "../mapaTiles";
+// D-097 (Rodada 13): o diretor de câmera. Enquadra os desenhos (não só os pontos)
+// na área livre, com o Tú parado como âncora, e só mexe a câmera quando há o que
+// contar: ponto saindo (urgente), meio nível a ganhar em 2 leituras (suave), marco.
+import type { MarcadorMapa } from "../mapa";
+import {
+  chaveQuadro,
+  decidirMovimento,
+  enquadrarCaixas,
+  extensaoMarcador,
+  foraDoQuadro,
+  itensDoQuadro,
+  MEMORIA_INICIAL,
+  RITMO_PASSAGEIRA_MS,
+  type EntradaDecisao,
+  type ItemQuadro,
+  type Vista,
+} from "../mapaCamera";
+import { paraMundo, projetar, ZOOM_MIN } from "../mapaTiles";
 
 const ESQUINA = { lat: 9.7457, lng: -63.1832 };
 const CARRO = { lat: 9.7418, lng: -63.1845 }; // ~450 m ao sul
 const TELA = { largura: 390, altura: 844 };
-const MARGEM = { topo: 100, base: 300, esquerda: 48, direita: 64 };
+const MARGEM = { topo: 100, base: 300, esquerda: 0, direita: 0 };
 
-function naTela(
-  p: { lat: number; lng: number },
-  a: { centro: typeof ESQUINA; zoom: number },
-) {
-  return projetar(p, a.centro, a.zoom, TELA.largura, TELA.altura);
+const TU: MarcadorMapa = {
+  id: "tu",
+  coord: ESQUINA,
+  tipo: "voce",
+  rotulo: "Tú",
+};
+const CARRO_M: MarcadorMapa = {
+  id: "c1",
+  coord: CARRO,
+  tipo: "carro",
+  rotulo: "600 m",
+};
+
+function item(m: MarcadorMapa): ItemQuadro {
+  return { coord: m.coord, ext: extensaoMarcador(m) };
 }
 
-describe("enquadrarPontos", () => {
-  it("os dois pontos ficam dentro da área livre, encostando numa das bordas", () => {
-    const a = enquadrarPontos(
-      [ESQUINA, CARRO],
-      TELA.largura,
-      TELA.altura,
-      MARGEM,
-      18,
-    )!;
-    for (const p of [ESQUINA, CARRO].map((c) => naTela(c, a))) {
-      expect(p.x).toBeGreaterThanOrEqual(MARGEM.esquerda - 0.01);
-      expect(p.x).toBeLessThanOrEqual(TELA.largura - MARGEM.direita + 0.01);
-      expect(p.y).toBeGreaterThanOrEqual(MARGEM.topo - 0.01);
-      expect(p.y).toBeLessThanOrEqual(TELA.altura - MARGEM.base + 0.01);
-    }
-    // a distância é quase toda vertical: ocupa a altura livre inteira
-    const [e, c] = [ESQUINA, CARRO].map((x) => naTela(x, a));
-    expect(Math.abs(c.y - e.y)).toBeCloseTo(
-      TELA.altura - MARGEM.topo - MARGEM.base,
-      0,
-    );
-  });
+/** Desenho inteiro dentro da área livre? */
+function dentro(it: ItemQuadro, v: Vista, margem = MARGEM) {
+  const p = projetar(it.coord, v.centro, v.zoom, TELA.largura, TELA.altura);
+  return (
+    p.x - it.ext.esq >= margem.esquerda - 1 &&
+    p.x + it.ext.dir <= TELA.largura - margem.direita + 1 &&
+    p.y - it.ext.cima >= margem.topo - 1 &&
+    p.y + it.ext.baixo <= TELA.altura - margem.base + 1
+  );
+}
 
-  it("folha mais alta (aberta): menos espaço, zoom menor", () => {
-    const resumida = enquadrarPontos([ESQUINA, CARRO], 390, 844, MARGEM, 18)!;
-    const aberta = enquadrarPontos(
-      [ESQUINA, CARRO],
-      390,
-      844,
-      { ...MARGEM, base: 560 },
-      18,
-    )!;
-    expect(aberta.zoom).toBeLessThan(resumida.zoom);
+describe("extensaoMarcador", () => {
+  it("o pino Tú sobe 44 px e o rótulo fica à esquerda; o do carro, à direita", () => {
+    const tu = extensaoMarcador(TU);
+    expect(tu.cima).toBeGreaterThanOrEqual(44);
+    expect(tu.esq).toBeGreaterThan(tu.dir);
+    const c = extensaoMarcador(CARRO_M);
+    expect(c.dir).toBeGreaterThan(c.esq);
   });
-
-  it("pontos colados param no zoom máximo, no meio da área livre", () => {
-    const a = enquadrarPontos([ESQUINA, ESQUINA], 390, 844, MARGEM, 18)!;
-    expect(a.zoom).toBe(18);
-    const p = naTela(ESQUINA, a);
-    expect(p.x).toBeCloseTo(
-      MARGEM.esquerda + (390 - MARGEM.esquerda - MARGEM.direita) / 2,
-      3,
-    );
-    expect(p.y).toBeCloseTo(
-      MARGEM.topo + (844 - MARGEM.topo - MARGEM.base) / 2,
-      3,
-    );
-  });
-
-  it("muito longe não passa do zoom mínimo; sem pontos ou sem tela, nada", () => {
-    const longe = { lat: 10.5, lng: -66.9 };
-    expect(enquadrarPontos([ESQUINA, longe], 390, 844, MARGEM, 18)!.zoom).toBe(
-      ZOOM_MIN,
-    );
-    expect(enquadrarPontos([], 390, 844, MARGEM, 18)).toBeNull();
-    expect(enquadrarPontos([ESQUINA], 0, 0, MARGEM, 18)).toBeNull();
+  it("rótulo mais longo ocupa mais", () => {
+    const curto = extensaoMarcador(CARRO_M);
+    const longo = extensaoMarcador({
+      ...CARRO_M,
+      rotulo: "ZONA INDUSTRIAL → CENTRO",
+    });
+    expect(longo.dir).toBeGreaterThan(curto.dir + 100);
   });
 });
 
-describe("chaveEnquadramento", () => {
-  const e = { pontos: [ESQUINA, CARRO], margem: MARGEM, zoomMax: 18 };
-  it("ruído de centímetros e frações de px não mudam a chave", () => {
-    const quase = {
-      ...e,
-      pontos: [ESQUINA, { lat: CARRO.lat + 0.000001, lng: CARRO.lng }],
-      margem: { ...MARGEM, base: MARGEM.base + 0.3 },
-    };
-    expect(chaveEnquadramento(quase)).toBe(chaveEnquadramento(e));
+describe("enquadrarCaixas", () => {
+  it("sem âncora: os desenhos inteiros cabem na área livre", () => {
+    const its = [item(TU), item(CARRO_M)];
+    const v = enquadrarCaixas(its, null, TELA, MARGEM, 18)!;
+    for (const it of its) expect(dentro(it, v)).toBe(true);
   });
-  it("o carro andar ou a folha mudar de altura muda a chave; null é vazio", () => {
-    const andou = {
-      ...e,
-      pontos: [ESQUINA, { lat: CARRO.lat + 0.0002, lng: CARRO.lng }],
-    };
-    expect(chaveEnquadramento(andou)).not.toBe(chaveEnquadramento(e));
+
+  it("com âncora: o Tú fica no meio da área livre e o carro cabe", () => {
+    const tu = item(TU);
+    const v = enquadrarCaixas([item(CARRO_M)], tu, TELA, MARGEM, 18)!;
+    expect(dentro(item(CARRO_M), v)).toBe(true);
+    expect(dentro(tu, v)).toBe(true);
+    const p = projetar(ESQUINA, v.centro, v.zoom, TELA.largura, TELA.altura);
+    // o desenho do Tú centrado: o ponto (a ponta do pino) fica um pouco abaixo do meio
+    const meioY = MARGEM.topo + (TELA.altura - MARGEM.topo - MARGEM.base) / 2;
+    expect(Math.abs(p.y - meioY)).toBeLessThan(30);
+  });
+
+  it("a âncora custa zoom, mas pouco (no máximo ~1 nível)", () => {
+    const livre = enquadrarCaixas(
+      [item(TU), item(CARRO_M)],
+      null,
+      TELA,
+      MARGEM,
+      19,
+    )!;
+    const ancorado = enquadrarCaixas(
+      [item(CARRO_M)],
+      item(TU),
+      TELA,
+      MARGEM,
+      19,
+    )!;
+    expect(ancorado.zoom).toBeLessThanOrEqual(livre.zoom);
+    expect(livre.zoom - ancorado.zoom).toBeLessThanOrEqual(1.25);
+  });
+
+  it("zoom em passos de 0,25, entre o mínimo e o máximo", () => {
+    const v = enquadrarCaixas([item(CARRO_M)], item(TU), TELA, MARGEM, 18)!;
+    expect((v.zoom * 4) % 1).toBe(0);
+    const colado = enquadrarCaixas(
+      [item({ ...CARRO_M, coord: ESQUINA })],
+      item(TU),
+      TELA,
+      MARGEM,
+      18,
+    )!;
+    expect(colado.zoom).toBe(18);
+    const longe = { ...CARRO_M, coord: { lat: 10.5, lng: -66.9 } };
     expect(
-      chaveEnquadramento({ ...e, margem: { ...MARGEM, base: 560 } }),
-    ).not.toBe(chaveEnquadramento(e));
-    expect(chaveEnquadramento(null)).toBe("");
+      enquadrarCaixas([item(longe)], item(TU), TELA, MARGEM, 18)!.zoom,
+    ).toBe(ZOOM_MIN);
+    expect(
+      enquadrarCaixas([item(longe)], item(TU), TELA, MARGEM, 18, 13)!.zoom,
+    ).toBe(13);
+  });
+
+  it("folha mais alta: menos espaço, zoom menor; sem itens ou sem tela, nada", () => {
+    const a = enquadrarCaixas([item(CARRO_M)], item(TU), TELA, MARGEM, 18)!;
+    const b = enquadrarCaixas(
+      [item(CARRO_M)],
+      item(TU),
+      TELA,
+      { ...MARGEM, base: 560 },
+      18,
+    )!;
+    expect(b.zoom).toBeLessThan(a.zoom);
+    expect(enquadrarCaixas([], null, TELA, MARGEM, 18)).toBeNull();
+    expect(
+      enquadrarCaixas([item(TU)], null, { largura: 0, altura: 0 }, MARGEM, 18),
+    ).toBeNull();
+  });
+});
+
+describe("decidirMovimento", () => {
+  const its = [item(TU), item(CARRO_M)];
+  const alvo = enquadrarCaixas([item(CARRO_M)], item(TU), TELA, MARGEM, 18)!;
+  const base: EntradaDecisao = {
+    atual: alvo,
+    alvo,
+    itens: its,
+    tela: TELA,
+    margem: MARGEM,
+    agora: 100_000,
+    memoria: { ...MEMORIA_INICIAL, marco: "" },
+    ritmoMs: RITMO_PASSAGEIRA_MS,
+    marco: "",
+    forcarCorte: false,
+    soAfastar: false,
+  };
+
+  it("primeiro quadro e volta ao app: corte seco, sem animar", () => {
+    expect(decidirMovimento({ ...base, atual: null }).acao).toBe("corte");
+    const d = decidirMovimento({ ...base, forcarCorte: true });
+    expect(d.acao).toBe("corte");
+    expect(d.duracao).toBe(0);
+  });
+
+  it("tremor de poucos metros, tudo dentro: nada se mexe", () => {
+    const tremeu = {
+      ...CARRO_M,
+      coord: { lat: CARRO.lat + 0.0001, lng: CARRO.lng },
+    };
+    const d = decidirMovimento({ ...base, itens: [item(TU), item(tremeu)] });
+    expect(d.acao).toBe("nada");
+  });
+
+  it("ponto saindo da área livre: afasta na hora (urgente, 500 ms)", () => {
+    const fugiu = {
+      ...CARRO_M,
+      coord: { lat: CARRO.lat - 0.01, lng: CARRO.lng },
+    };
+    const novoAlvo = enquadrarCaixas(
+      [item(fugiu)],
+      item(TU),
+      TELA,
+      MARGEM,
+      18,
+    )!;
+    const d = decidirMovimento({
+      ...base,
+      alvo: novoAlvo,
+      itens: [item(TU), item(fugiu)],
+    });
+    expect(d.acao).toBe("urgente");
+    expect(d.duracao).toBe(500);
+    expect(d.vista!.zoom).toBeLessThan(alvo.zoom);
+  });
+
+  it("aproximar só com meio nível a ganhar em 2 leituras e fora do ritmo", () => {
+    const longe = { ...alvo, zoom: alvo.zoom - 1 };
+    // 0,25 de ganho: nada
+    const pouco = decidirMovimento({
+      ...base,
+      atual: { ...alvo, zoom: alvo.zoom - 0.25 },
+    });
+    expect(pouco.acao).toBe("nada");
+    // 1ª leitura com ganho: espera
+    const l1 = decidirMovimento({ ...base, atual: longe });
+    expect(l1.acao).toBe("nada");
+    expect(l1.memoria.aproximar).toBe(1);
+    // 2ª leitura, já passou o ritmo: aproxima devagar
+    const l2 = decidirMovimento({ ...base, atual: longe, memoria: l1.memoria });
+    expect(l2.acao).toBe("suave");
+    expect(l2.duracao).toBe(1_200);
+    // 2ª leitura, mas mexeu há 3 s: ainda não
+    const cedo = decidirMovimento({
+      ...base,
+      atual: longe,
+      memoria: { ...l1.memoria, ultimoEm: base.agora - 3_000 },
+    });
+    expect(cedo.acao).toBe("nada");
+  });
+
+  it("mudança de estado (marco): volta a enquadrar já, mesmo dentro do ritmo", () => {
+    const d = decidirMovimento({
+      ...base,
+      marco: "perto",
+      memoria: { ...base.memoria, ultimoEm: base.agora - 1_000 },
+    });
+    expect(d.acao).toBe("marco");
+    expect(d.memoria.marco).toBe("perto");
+  });
+
+  it("CH2 (só afasta): nunca aproxima, mas afasta se o carro sair", () => {
+    const longe = { ...alvo, zoom: alvo.zoom - 1 };
+    const m1 = decidirMovimento({ ...base, atual: longe, soAfastar: true });
+    const m2 = decidirMovimento({
+      ...base,
+      atual: longe,
+      soAfastar: true,
+      memoria: m1.memoria,
+    });
+    expect(m2.acao).toBe("nada");
+    const fugiu = {
+      ...CARRO_M,
+      coord: { lat: CARRO.lat - 0.01, lng: CARRO.lng },
+    };
+    const novoAlvo = enquadrarCaixas(
+      [item(fugiu)],
+      item(TU),
+      TELA,
+      MARGEM,
+      18,
+    )!;
+    const d = decidirMovimento({
+      ...base,
+      soAfastar: true,
+      alvo: { ...novoAlvo, zoom: novoAlvo.zoom },
+      itens: [item(TU), item(fugiu)],
+    });
+    expect(d.acao).toBe("urgente");
+    expect(d.vista!.zoom).toBeLessThanOrEqual(alvo.zoom);
+  });
+});
+
+describe("foraDoQuadro, itensDoQuadro e chaveQuadro", () => {
+  it("o rótulo cortado na borda conta como fora", () => {
+    const v = enquadrarCaixas([item(CARRO_M)], item(TU), TELA, MARGEM, 18)!;
+    // o carro empurrado até a borda direita: o ponto cabe, o rótulo não
+    const c = paraMundo(v.centro, v.zoom);
+    const p = paraMundo(CARRO, v.zoom);
+    const deslocado = { ...v, centro: v.centro };
+    expect(foraDoQuadro([item(CARRO_M)], deslocado, TELA, MARGEM)).toBe(false);
+    const naBorda = {
+      ...v,
+      centro: {
+        lat: v.centro.lat,
+        lng:
+          v.centro.lng -
+          ((TELA.largura / 2 - 20 - (p.x - c.x)) / (256 * 2 ** v.zoom)) * 360,
+      },
+    };
+    expect(foraDoQuadro([item(CARRO_M)], naBorda, TELA, MARGEM)).toBe(true);
+  });
+
+  it("separa a âncora e ignora ids sem marcador", () => {
+    const r = itensDoQuadro([TU, CARRO_M], ["tu", "c1", "minha"], "tu");
+    expect(r.ancora?.coord).toEqual(ESQUINA);
+    expect(r.itens).toHaveLength(1);
+  });
+
+  it("chave: ruído de centímetros não muda; o carro andar muda", () => {
+    const a = chaveQuadro([item(CARRO_M)], item(TU), TELA, MARGEM, "");
+    const quase = {
+      ...CARRO_M,
+      coord: { lat: CARRO.lat + 0.000001, lng: CARRO.lng },
+    };
+    expect(chaveQuadro([item(quase)], item(TU), TELA, MARGEM, "")).toBe(a);
+    const andou = {
+      ...CARRO_M,
+      coord: { lat: CARRO.lat + 0.0002, lng: CARRO.lng },
+    };
+    expect(chaveQuadro([item(andou)], item(TU), TELA, MARGEM, "")).not.toBe(a);
   });
 });

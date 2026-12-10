@@ -149,7 +149,7 @@ export function PedidoCH2({
           testID="ch2-mapa"
         >
           <Mapa
-            centro={mapa.enquadrar.pontos[1]}
+            centro={mapa.marcadores[1].coord}
             zoom={16}
             marcadores={mapa.marcadores}
             enquadrar={mapa.enquadrar}

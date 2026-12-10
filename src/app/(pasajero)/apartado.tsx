@@ -64,7 +64,6 @@ import {
   deslocamentoFolha,
   folhaAberta,
   folhaDepoisDoArrasto,
-  pontosDoMapa,
 } from "@/componentes/pasajero/p5";
 import { cor, espaco, raio } from "@/componentes/tema";
 import { agoraServidor } from "@/estado/relogio";
@@ -531,7 +530,9 @@ export default function P5() {
   const enquadrar =
     seguindo && esquina
       ? {
-          pontos: pontosDoMapa(esquina, coordCarro, embarque.posicao),
+          // D-097: o Tú fica parado no meio da área livre; o carro e ela cabem por zoom
+          ids: ["tu", ap.id, "minha"],
+          ancora: "tu",
           margem: {
             topo: insets.top + 84,
             base: alturaFolha + 40,

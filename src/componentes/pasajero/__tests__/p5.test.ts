@@ -27,7 +27,6 @@ import {
   deslocamentoFolha,
   folhaAberta,
   folhaDepoisDoArrasto,
-  pontosDoMapa,
 } from "../p5";
 
 const ap = (over: Partial<ApartadoPassageiro> = {}): ApartadoPassageiro => ({
@@ -462,12 +461,5 @@ describe("folha e mapa da P5 (D-086)", () => {
     expect(deslocamentoFolha(false, 200)).toBe(24);
     expect(deslocamentoFolha(false, -400)).toBe(-24);
     expect(deslocamentoFolha(true, -40)).toBe(-10);
-  });
-  it("o mapa enquadra só o que existe: Tú, o carro e a bolinha dela", () => {
-    const e = { lat: 1, lng: 2 };
-    const c = { lat: 3, lng: 4 };
-    expect(pontosDoMapa(e, c, null)).toEqual([e, c]);
-    expect(pontosDoMapa(e, null, null)).toEqual([e]);
-    expect(pontosDoMapa(e, c, { id: "x", ...e } as never)).toEqual([e, c, e]);
   });
 });

@@ -281,19 +281,6 @@ export function folhaAberta(escolha: boolean, naoSeAcercou: boolean): boolean {
   return escolha || naoSeAcercou;
 }
 
-type Ponto = { lat: number; lng: number };
-
-/** O que o mapa enquadra: o pino "Tú", o carro e, no embarque, a bolinha dela. */
-export function pontosDoMapa(
-  esquina: Ponto | null,
-  carro: Ponto | null,
-  minha: Ponto | null,
-): Ponto[] {
-  return [esquina, carro, minha]
-    .filter((p): p is Ponto => p !== null)
-    .map((p) => ({ lat: p.lat, lng: p.lng }));
-}
-
 // ── apartado_cache (arq §9.6) ────────────────────────────────────────────────
 /** Um apartado vive no máximo ~33 min (30 + tolerância + 2, D-075). */
 export const CACHE_VALIDO_MS = 40 * 60_000;

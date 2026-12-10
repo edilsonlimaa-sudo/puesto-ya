@@ -1,6 +1,7 @@
 // Regras puras da CH2 dentro do app (spec CH2; D-028, D-052, D-053).
 import type { EstadoAtual, PedidoChofer } from "@/api/tipos";
 import type { Enquadramento, Margem, MarcadorMapa } from "@/servicos/mapa";
+import { RITMO_CHOFER_MS } from "@/servicos/mapaCamera";
 import { confianca } from "@/textos/es/confianca";
 
 /** Toques ignorados logo que a CH2 abre: os botões caem onde estavam os assentos. */
@@ -116,6 +117,13 @@ export function mapaDoPedido(
       { id: "carro", coord: carro, tipo: "carro" },
       { id: "esquina", coord: esquina, tipo: "voce", rotulo: rotuloPino },
     ],
-    enquadrar: { pontos: [carro, esquina], margem, zoomMax: ZOOM_MAX_CH2 },
+    // D-097: decide em segundos; o mapa não aproxima durante o pedido, só afasta
+    enquadrar: {
+      ids: ["carro", "esquina"],
+      margem,
+      zoomMax: ZOOM_MAX_CH2,
+      soAfastar: true,
+      ritmoMs: RITMO_CHOFER_MS,
+    },
   };
 }

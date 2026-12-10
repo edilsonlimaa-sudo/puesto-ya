@@ -12,12 +12,26 @@ import type { Coordenada, Margem } from "./mapaTiles";
 
 export type { Coordenada, Margem } from "./mapaTiles";
 
+/** O que a tela precisa ver no mapa (D-097). Quem decide quando e como a câmera se
+ *  mexe é o diretor de câmera (mapaCamera.ts), igual em todas as telas. */
 export interface Enquadramento {
-  pontos: Coordenada[];
-  /** faixas cobertas (folha embaixo, faixa do topo), em px */
+  /** ids dos marcadores que precisam caber inteiros (desenho e rótulo); sem
+   *  `ids`, todos os marcadores */
+  ids?: string[];
+  /** marcador que fica parado no meio da área livre (o Tú na P3 e na P5) */
+  ancora?: string;
+  /** faixas cobertas (folha embaixo, faixa do topo, botões), em px, medidas */
   margem: Margem;
   /** o zoom não passa disto quando os pontos estão colados */
   zoomMax: number;
+  /** nem afasta além disto (P3: 13) */
+  zoomMin?: number;
+  /** mudou → a câmera volta a enquadrar já (mudança de estado da tela) */
+  marco?: string;
+  /** no máximo 1 movimento não urgente a cada (passageira 8 s, chofer 10 s) */
+  ritmoMs?: number;
+  /** CH2: durante o pedido só afasta, nunca aproxima */
+  soAfastar?: boolean;
 }
 
 export interface MarcadorMapa {
@@ -45,8 +59,9 @@ export interface PropsMapa {
   /** os tiles não carregaram (P2: "No pudimos cargar el mapa…" + Reintentar,
    *  que remonta o Mapa com outra `key`) */
   aoFalhar?: () => void;
-  /** P5 (D-086): a câmera desliza para mostrar todos os pontos na área livre e
-   *  segue quando eles ou as margens mudam. `null` = não mexe (o dedo assumiu). */
+  /** D-086/D-097: a câmera mostra os marcadores pedidos na área livre e segue
+   *  quando eles ou as margens mudam. `null` = não mexe (o dedo assumiu); voltar a
+   *  passar um enquadramento faz a câmera deslizar de volta. */
   enquadrar?: Enquadramento | null;
   style?: StyleProp<ViewStyle>;
 }

@@ -1,4 +1,5 @@
 import type { PedidoChofer } from "@/api/tipos";
+import { RITMO_CHOFER_MS } from "@/servicos/mapaCamera";
 
 import {
   contadorPassageira,
@@ -131,9 +132,11 @@ describe("mapa da CH2 (D-087)", () => {
       },
     ]);
     expect(m?.enquadrar).toEqual({
-      pontos: [carro, { lat: 9.7457, lng: -63.1832 }],
+      ids: ["carro", "esquina"],
       margem,
       zoomMax: ZOOM_MAX_CH2,
+      soAfastar: true,
+      ritmoMs: RITMO_CHOFER_MS,
     });
   });
   it("sem posição do carro ou sem esquina, só texto", () => {

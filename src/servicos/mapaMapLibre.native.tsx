@@ -3,6 +3,8 @@
 // require preguiçoso, então o Expo Go nunca avalia o módulo nativo. Na web o
 // bundler pega mapaMapLibre.tsx (que não importa o MapLibre).
 // Cache: só o automático do MapLibre; nada é baixado de propósito (D-058).
+// Câmera: quem decide é o diretor de câmera (D-097, useDiretorCamera); aqui só se
+// aplica o movimento. O mapa nunca é recriado para mudar o zoom.
 import {
   Camera,
   Map as MapLibreMap,
@@ -10,7 +12,7 @@ import {
   type CameraRef,
   type ViewStateChangeEvent,
 } from "@maplibre/maplibre-react-native";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import {
   StyleSheet,
   View,
@@ -21,6 +23,7 @@ import {
 import { cor } from "@/componentes/tema";
 
 import type { PropsMapa } from "./mapa";
+import type { Vista } from "./mapaCamera";
 import {
   deLngLat,
   ESTILO_OPENFREEMAP,
@@ -28,13 +31,14 @@ import {
   ordenarMarcadores,
   paraLngLat,
 } from "./mapaLogica";
-import {
-  enquadrarPontos,
-  ZOOM_MAX,
-  ZOOM_MIN,
-  type Coordenada,
-} from "./mapaTiles";
+import { ZOOM_MAX, ZOOM_MIN } from "./mapaTiles";
 import { AtribuicaoOsm, MarcadorVisual } from "./mapaVisuais";
+import { useDiretorCamera } from "./useDiretorCamera";
+
+/** Ir para outro lugar pedido pela tela (P2: chegou o GPS, voltou à esquina). */
+const DURACAO_IR_PARA = 600;
+/** Do país para a rua (5+ níveis): mais tempo, para não parecer um salto. */
+const DURACAO_IR_LONGE = 1_200;
 
 export function MapaMapLibre({
   centro,
@@ -48,51 +52,45 @@ export function MapaMapLibre({
 }: PropsMapa) {
   const camera = useRef<CameraRef>(null);
   const [tamanho, setTamanho] = useState({ largura: 0, altura: 0 });
-  // Onde o mapa está agora (atualizado a cada parada). Se a tela devolver esse
-  // mesmo centro em `centro`, a câmera não se mexe.
-  const atual = useRef<Coordenada>(centro);
+  // Onde o mapa está, ou para onde a câmera já está indo. Atualizado a cada parada.
+  const vista = useRef<Vista>({ centro, zoom });
+  const jaEnquadrou = useRef(false);
   const dedo = useRef(false);
   const avisouFalha = useRef(false);
 
-  // A tela manda o mapa para outro lugar (ex.: voltar ao GPS) mudando `centro`.
-  useEffect(() => {
-    const alvo = { lat: centro.lat, lng: centro.lng };
-    if (mesmoCentro(alvo, atual.current)) return;
-    atual.current = alvo;
-    camera.current?.easeTo({ center: paraLngLat(alvo), duration: 400 });
-  }, [centro.lat, centro.lng]);
-
-  // P5 (D-086): desliza a câmera até todos os pontos caberem na área livre. A
-  // primeira vez (logo depois do layout) vai direto, sem animação.
-  // O alvo é calculado no render (conta pura); o efeito só roda quando os números mudam.
-  const alvo = enquadrar
-    ? enquadrarPontos(
-        enquadrar.pontos,
-        tamanho.largura,
-        tamanho.altura,
-        enquadrar.margem,
-        enquadrar.zoomMax,
-      )
-    : null;
-  const jaEnquadrou = useRef(false);
-  const alvoLat = alvo?.centro.lat;
-  const alvoLng = alvo?.centro.lng;
-  const alvoZoom = alvo?.zoom;
-  useEffect(() => {
-    if (
-      alvoLat === undefined ||
-      alvoLng === undefined ||
-      alvoZoom === undefined
-    )
-      return;
-    atual.current = { lat: alvoLat, lng: alvoLng };
+  const irPara = (v: Vista, duracao: number) => {
+    vista.current = v;
     camera.current?.easeTo({
-      center: paraLngLat(atual.current),
-      zoom: alvoZoom,
-      duration: jaEnquadrou.current ? 700 : 0,
+      center: paraLngLat(v.centro),
+      zoom: v.zoom,
+      duration: duracao,
+      easing: duracao > 0 ? "ease" : undefined,
     });
-    jaEnquadrou.current = true;
-  }, [alvoLat, alvoLng, alvoZoom]);
+  };
+
+  // A tela manda o mapa para outro lugar (ex.: voltar ao GPS) mudando `centro`/`zoom`.
+  const aoMudarCentro = useEffectEvent(() => {
+    const alvo = { centro: { lat: centro.lat, lng: centro.lng }, zoom };
+    const v = vista.current;
+    if (mesmoCentro(alvo.centro, v.centro) && alvo.zoom === v.zoom) return;
+    const longe = Math.abs(alvo.zoom - v.zoom) >= 3;
+    irPara(alvo, longe ? DURACAO_IR_LONGE : DURACAO_IR_PARA);
+  });
+  useEffect(() => {
+    aoMudarCentro();
+  }, [centro.lat, centro.lng, zoom]);
+
+  // D-086/D-097: enquadramento pedido pela tela, com o diretor de câmera.
+  useDiretorCamera({
+    enquadrar,
+    marcadores,
+    tela: tamanho,
+    vistaAtual: () => (jaEnquadrou.current ? vista.current : null),
+    mover: ({ vista: v, duracao }) => {
+      jaEnquadrou.current = true;
+      irPara(v, duracao);
+    },
+  });
 
   const aoComecar = (e: NativeSyntheticEvent<ViewStateChangeEvent>) => {
     if (!e.nativeEvent.userInteraction) return;
@@ -101,11 +99,14 @@ export function MapaMapLibre({
   };
 
   const aoParar = (e: NativeSyntheticEvent<ViewStateChangeEvent>) => {
-    atual.current = deLngLat(e.nativeEvent.center);
+    vista.current = {
+      centro: deLngLat(e.nativeEvent.center),
+      zoom: e.nativeEvent.zoom,
+    };
     // só avisa a tela quando foi o dedo (inclui o deslize que continua sozinho)
     if (!dedo.current && !e.nativeEvent.userInteraction) return;
     dedo.current = false;
-    aoMoverFim?.(atual.current);
+    aoMoverFim?.(vista.current.centro);
   };
 
   const aoErro = () => {
