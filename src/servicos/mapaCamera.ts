@@ -40,6 +40,14 @@ export interface ItemQuadro {
 
 /** Zoom sempre em passos de 0,25 (nunca fracionário solto). */
 export const PASSO_ZOOM = 0.25;
+
+/**
+ * A conta do diretor é em blocos de 256 px (mapaTiles, o mapa de reserva). O
+ * MapLibre usa blocos de 512 px: o zoom z dele mostra o chão do zoom z+1 da conta.
+ * Sem converter, no celular tudo ficava 2× mais longe do centro do que a conta
+ * previa (o Tú parava atrás do cabeçalho e os carros atrás da folha).
+ */
+export const DESLOCAMENTO_ZOOM_MAPLIBRE = 1;
 /** Aproximar só quando o zoom ideal passa o atual por isto. */
 export const GANHO_APROXIMAR = 0.5;
 /** ... em tantas leituras seguidas. */

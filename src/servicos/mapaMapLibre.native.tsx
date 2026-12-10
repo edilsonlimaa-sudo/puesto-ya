@@ -24,7 +24,7 @@ import { cor } from "@/componentes/tema";
 
 import { carregarEstilo, type EstiloMapa } from "./estiloMapa";
 import type { PropsMapa } from "./mapa";
-import type { Vista } from "./mapaCamera";
+import { DESLOCAMENTO_ZOOM_MAPLIBRE, type Vista } from "./mapaCamera";
 import {
   chaveMarcador,
   deLngLat,
@@ -105,6 +105,8 @@ export function MapaMapLibre({
       jaEnquadrou.current = true;
       irPara(v, duracao);
     },
+    // blocos de 512 px: a conta (256 px) anda 1 nível à frente do MapLibre
+    deslocamentoZoom: DESLOCAMENTO_ZOOM_MAPLIBRE,
   });
 
   const aoComecar = (e: NativeSyntheticEvent<ViewStateChangeEvent>) => {

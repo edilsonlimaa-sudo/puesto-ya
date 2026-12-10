@@ -5,6 +5,7 @@ import type { MarcadorMapa } from "../mapa";
 import {
   chaveQuadro,
   decidirMovimento,
+  DESLOCAMENTO_ZOOM_MAPLIBRE,
   enquadrarCaixas,
   extensaoMarcador,
   foraDoQuadro,
@@ -324,5 +325,53 @@ describe("foraDoQuadro, itensDoQuadro e chaveQuadro", () => {
       coord: { lat: CARRO.lat + 0.0002, lng: CARRO.lng },
     };
     expect(chaveQuadro([item(andou)], item(TU), TELA, MARGEM, "")).not.toBe(a);
+  });
+});
+
+describe("escala do MapLibre (blocos de 512 px)", () => {
+  // projeção do MapLibre, escrita à parte (sem mapaTiles): mundo = 512·2^z
+  function projetarMapLibre(c: typeof ESQUINA, v: Vista) {
+    const mundo = (q: typeof ESQUINA) => {
+      const s = Math.sin((q.lat * Math.PI) / 180);
+      const k = 512 * 2 ** v.zoom;
+      return {
+        x: ((q.lng + 180) / 360) * k,
+        y: (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * k,
+      };
+    };
+    const a = mundo(c);
+    const o = mundo(v.centro);
+    return { x: a.x - o.x + TELA.largura / 2, y: a.y - o.y + TELA.altura / 2 };
+  }
+  // P3 no celular: cabeçalho até 123 px, folha de 430 px
+  const P3 = { topo: 123, base: 430, esquerda: 0, direita: 0 };
+  const meioY = P3.topo + (TELA.altura - P3.topo - P3.base) / 2;
+
+  it("convertida, a vista põe o Tú no meio da área livre e o carro fora da UI", () => {
+    const d = DESLOCAMENTO_ZOOM_MAPLIBRE;
+    const conta = enquadrarCaixas(
+      [item(CARRO_M)],
+      item(TU),
+      TELA,
+      P3,
+      16 + d,
+      12 + d,
+    )!;
+    const v = { ...conta, zoom: conta.zoom - d }; // o que vai para o MapLibre
+    expect(v.zoom).toBeLessThanOrEqual(16);
+    const tu = projetarMapLibre(ESQUINA, v);
+    expect(Math.abs(tu.y - meioY)).toBeLessThan(30);
+    const c = projetarMapLibre(CARRO, v);
+    expect(c.y).toBeGreaterThan(P3.topo);
+    expect(c.y).toBeLessThan(TELA.altura - P3.base);
+  });
+
+  it("sem converter (o erro de antes): o Tú ia parar atrás do cabeçalho", () => {
+    const v = enquadrarCaixas([item(CARRO_M)], item(TU), TELA, P3, 16, 12)!;
+    const tu = projetarMapLibre(ESQUINA, v);
+    // a cabeça do pino (44 px acima da ponta) fica embaixo do cabeçalho
+    expect(tu.y - extensaoMarcador(TU).cima).toBeLessThan(P3.topo);
+    // e o meio da área livre fica longe: ~100 px abaixo
+    expect(meioY - tu.y).toBeGreaterThan(90);
   });
 });

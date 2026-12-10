@@ -17,6 +17,7 @@ import {
   type Tela,
   type Vista,
 } from "./mapaCamera";
+import { ZOOM_MIN } from "./mapaTiles";
 
 export interface MovimentoCamera {
   vista: Vista;
@@ -30,6 +31,7 @@ export function useDiretorCamera({
   tela,
   vistaAtual,
   mover,
+  deslocamentoZoom = 0,
 }: {
   enquadrar: Enquadramento | null | undefined;
   marcadores: MarcadorMapa[];
@@ -37,6 +39,8 @@ export function useDiretorCamera({
   /** onde a câmera está ou para onde já está indo (null antes do 1º quadro) */
   vistaAtual: () => Vista | null;
   mover: (m: MovimentoCamera) => void;
+  /** zoom da conta (256 px) = zoom do mapa + isto; MapLibre: 1 (mapaCamera) */
+  deslocamentoZoom?: number;
 }): void {
   const memoria = useRef<MemoriaCamera>(MEMORIA_INICIAL);
   // `corte`: o próximo quadro nasce certo, sem animação (montou, voltou ao app);
@@ -80,14 +84,18 @@ export function useDiretorCamera({
       ancora,
       tela,
       enquadrar.margem,
-      enquadrar.zoomMax,
-      enquadrar.zoomMin,
+      enquadrar.zoomMax + deslocamentoZoom,
+      (enquadrar.zoomMin ?? ZOOM_MIN) + deslocamentoZoom,
     );
     if (!alvo) return;
     const voltouASeguir = !seguia.current;
     seguia.current = true;
     const marcoBase = enquadrar.marco ?? "";
-    const atual = vistaAtual();
+    // a conta é na escala de 256 px; o mapa pode estar noutra (MapLibre: 512 px)
+    const doMapa = vistaAtual();
+    const atual = doMapa
+      ? { ...doMapa, zoom: doMapa.zoom + deslocamentoZoom }
+      : null;
     const d = decidirMovimento({
       atual,
       alvo,
@@ -106,7 +114,12 @@ export function useDiretorCamera({
     });
     corte.current = false;
     memoria.current = d.memoria;
-    if (d.vista) mover({ vista: d.vista, duracao: d.duracao, acao: d.acao });
+    if (d.vista)
+      mover({
+        vista: { ...d.vista, zoom: d.vista.zoom - deslocamentoZoom },
+        duracao: d.duracao,
+        acao: d.acao,
+      });
   });
 
   useEffect(() => {
