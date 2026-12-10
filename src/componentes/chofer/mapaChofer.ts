@@ -6,13 +6,7 @@ import type { MarcadorMapa } from "@/servicos/mapa";
 type Coord = { lat: number; lng: number };
 
 /** Apartados que ainda esperam (os fechados saem do mapa). */
-const ABERTOS: ApartadoChofer["estado"][] = [
-  "ativo",
-  "perto",
-  "chegando",
-  "tolerancia",
-  "tolerancia_vencida",
-];
+const ABERTOS: ApartadoChofer["estado"][] = ["ativo", "perto", "chegou"];
 
 /** Sem posição nova há 10 s, "en vivo" vira "Última ubicación" (D-077). */
 export const EMBARQUE_VIVO_MS = 10_000;

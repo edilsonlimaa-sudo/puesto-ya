@@ -30,9 +30,6 @@ export const avisos = {
   a4: "Cancelaron el pedido.",
   a5: (nome: string | null) =>
     `${quem(nome, "pasajero")} canceló. Ese puesto quedó libre.`,
-  a6: (nome: string | null) =>
-    `Ya estás cerca de ${quem(nome, "pasajero")}. Ella tiene un minuto para salir a la esquina.`,
-  a7: (nome: string | null) => `¿${quem(nome, "pasajero")} no aparece?`,
   a8: (nome: string | null) =>
     `${quem(nome, "pasajero")} ya se montó. ¡Buen viaje!`,
   a9: "¿Sigues rodando?",
@@ -50,8 +47,8 @@ export const avisos = {
       : "Toca para ver la lista.",
   b4: (nome: string | null, distancia: string) =>
     `${quem(nome, "chofer")} se acerca · ${distancia}`,
-  b5: (nome: string | null) =>
-    `${quem(nome, "chofer")} está llegando. Párate en la esquina: tienes 1 minuto.`,
+  // [Llegué] do chofer (D-089): o carro e a placa no corpo, sem relógio
+  b5: (nome: string | null) => `${quem(nome, "chofer")} llegó`,
   b6: (nome: string | null) =>
     `${quem(nome, "chofer")} marcó que no estabas. Se liberó el puesto.`,
   b7: (nome: string | null) =>
@@ -62,8 +59,6 @@ export const avisos = {
     `Tu puesto con ${quem(nome, "chofer")} ya no está apartado. Busca otro carro.`,
   b10: (nome: string | null) =>
     `${quem(nome, "chofer")} no va a poder pasar. Busca otro carro.`,
-  // [Aquí estoy] do chofer (D-077): o carro e a placa no corpo
-  b11: (nome: string | null) => `${quem(nome, "chofer")} está aquí`,
   // Voz do A2 (spec CH2): sem "Av.", número de pessoas por extenso, metros falados
   voz: {
     pessoas: ["", "Una persona", "Dos personas", "Tres personas"],
@@ -76,9 +71,8 @@ export const avisos = {
     ) =>
       `¿Pasas por ${esquina}${referencia ? `, ${referencia}` : ""}? ${pessoas}, a ${distancia}.`,
   },
-  // Botões das notificações A7, A9 e A10 (spec CH3)
+  // Botões da CH3 e das notificações A9 e A10 (spec CH3)
   botoes: {
-    esperoUnPoco: "Espero un poco más",
     noEstaba: "No estaba",
     si: "Sí",
     no: "No",

@@ -1,13 +1,13 @@
-// Cartão "Te espera María" da CH3, sem mapa na v1 (spec CH3; ch3-te-espera.png,
-// ch3-no-aparece.png, ch3-menu-apartado.png; D-056, D-060).
-// O 1º (o mais perto, ou o que não aparece) é grande; a partir do 2º, uma linha só.
-// No embarque (D-077): "María en vivo" / "Última ubicación" e o [Aquí estoy] a ≤ 150 m.
-// D-087: a ≤ 150 m, [María se montó] amarelo (o mesmo do toque no assento, com Deshacer),
-// o [Aquí estoy] de contorno embaixo e, com o minuto dela correndo, a dica do "No estaba".
+// Cartão "Te espera María" da CH3 (spec CH3; ch3-te-espera.png, ch3-menu-apartado.png;
+// D-060, D-087, D-089). O 1º (o mais perto) é grande; a partir do 2º, uma linha só.
+// No embarque (D-077): "María en vivo" / "Última ubicación".
+// D-089: perto do pino (≤ llegue_max_m), [Llegué] amarelo com [María se montó] de contorno
+// embaixo (ela pode subir direto). Depois do Llegué: "Llegaste a la esquina de María",
+// [María se montó] amarelo e [No estaba] de contorno, na hora: quanto esperar é do chofer.
 // Foto dela à esquerda (D-081, PY-324): o caminho só vem com o apartado ativo; sem foto,
 // a inicial. Nunca na CH2.
 import { router } from "expo-router";
-import { type ComponentRef, useEffect, useRef, useState } from "react";
+import { type ComponentRef, useRef, useState } from "react";
 import {
   Modal,
   Pressable,
@@ -18,24 +18,22 @@ import {
 } from "react-native";
 
 import type { ApartadoChofer } from "@/api/tipos";
-import { rpc } from "@/api/rpc";
-import { BotaoAcao, useSemSinal } from "@/componentes/BotaoAcao";
+import { useConfig } from "@/api/consultas";
+import { BotaoAcao } from "@/componentes/BotaoAcao";
 import { FotoPerfil } from "@/componentes/FotoPerfil";
 import { Icone } from "@/componentes/Icone";
 import { cor } from "@/componentes/tema";
-import { repetirApartado } from "@/servicos/rodar";
+import { llegue, repetirApartado } from "@/servicos/rodar";
 import { t } from "@/textos/es";
 import { avisos } from "@/textos/es/avisos";
 import { aDistancia } from "@/textos/formato";
 
 import {
-  AVISADA_MS,
   chegou,
   fotoAtiva,
-  type ModoCartao,
-  podeAquiEstoy,
+  LLEGUE_M,
+  podeLlegar,
   podeSeMonto,
-  temDicaNoEstaba,
 } from "./regrasApartado";
 import { useEmbarqueCH3 } from "./useEmbarqueCH3";
 
@@ -43,10 +41,9 @@ const tx = t.chofer.ch3;
 
 interface Props {
   a: ApartadoChofer;
-  modo: ModoCartao;
   /** ⋮ [No voy a poder pasar]: a tela pergunta antes */
   aoNaoVouPoder: () => void;
-  /** link "No estaba" do modo `esperando` (chama o servidor) */
+  /** [No estaba] depois do [Llegué] (chama o servidor) */
   aoNoEstaba: () => Promise<unknown>;
   /** [María se montó] (D-087): a tela fecha o apartado como no toque do assento */
   aoSeMonto: () => void;
@@ -54,35 +51,19 @@ interface Props {
 
 export function CartaoApartado({
   a,
-  modo,
   aoNaoVouPoder,
   aoNoEstaba,
   aoSeMonto,
 }: Props) {
-  const perto = chegou(a);
+  const maxM = useConfig().data?.parametros.llegue_max_m ?? LLEGUE_M;
+  const naEsquina = chegou(a);
   const linha1 = tx.teEspera(a.nome, a.puestos);
-  if (modo === "naoAparece") {
-    return (
-      <View style={s.cartao} testID="ch3-no-aparece">
-        <View style={s.topo}>
-          <Foto a={a} tamanho={48} />
-          <Text style={[s.linha1, s.flex]} numberOfLines={1}>
-            {linha1}
-          </Text>
-        </View>
-        <Text style={s.naoAparece}>{avisos.a7(a.nome)}</Text>
-        <Text style={s.ondeCinza} numberOfLines={3}>
-          {[a.esquina_nome, a.referencia].filter(Boolean).join(" · ")}
-        </Text>
-      </View>
-    );
-  }
   return (
     <View style={s.cartao} testID="ch3-cartao">
       <View style={s.topo}>
         <Foto a={a} tamanho={48} />
         <Text style={[s.linha1, s.flex]} numberOfLines={1}>
-          {perto ? tx.llegaste(a.nome) : linha1}
+          {naEsquina ? tx.llegaste(a.nome) : linha1}
         </Text>
         <BotaoMenu apartadoId={a.id} aoNaoVouPoder={aoNaoVouPoder} />
       </View>
@@ -100,21 +81,24 @@ export function CartaoApartado({
         </View>
       )}
       <LinhaEmbarque a={a} />
-      {podeSeMonto(a) && (
+      {podeLlegar(a, maxM) && <BotaoLlegue a={a} />}
+      {podeSeMonto(a, maxM) && (
         <BotaoAcao
           testID="ch3-se-monto"
           titulo={tx.seMonto(a.nome)}
-          variante="chofer"
+          variante={naEsquina ? "chofer" : "contorno"}
           avisoSemSinal={null}
           estilo={s.seMonto}
           onPress={aoSeMonto}
         />
       )}
-      {podeAquiEstoy(a) && <AquiEstoy a={a} />}
-      {temDicaNoEstaba(a) && (
-        <Text style={s.dica} testID="ch3-dica-no-estaba">
-          {tx.dicaNoEstaba(a.nome)}
-        </Text>
+      {naEsquina && (
+        <BotaoAcao
+          testID="ch3-no-estaba"
+          titulo={avisos.botoes.noEstaba}
+          variante="contorno"
+          onPress={aoNoEstaba}
+        />
       )}
       <View style={s.rodape}>
         <Pressable
@@ -126,13 +110,12 @@ export function CartaoApartado({
           <Icone nome="voz" cor={cor.amarelo} tamanho={22} traco={2.4} />
           <Text style={s.repetirTexto}>{tx.repetir}</Text>
         </Pressable>
-        {!perto && a.distancia_m !== null && (
+        {!naEsquina && a.distancia_m !== null && (
           <Text style={s.distancia} testID="ch3-distancia">
             {aDistancia(a.distancia_m)}
           </Text>
         )}
       </View>
-      {modo === "esperando" && <LinkNoEstaba aoTocar={aoNoEstaba} />}
     </View>
   );
 }
@@ -159,31 +142,27 @@ function LinhaEmbarque({ a }: { a: ApartadoChofer }) {
   );
 }
 
-/** [Aquí estoy] → B11 para ela; depois, "Le avisamos a María" por 30 s. */
-function AquiEstoy({ a }: { a: ApartadoChofer }) {
-  const [avisadaEm, setAvisadaEm] = useState<number | null>(null);
-  useEffect(() => {
-    if (avisadaEm === null) return;
-    const id = setTimeout(() => setAvisadaEm(null), AVISADA_MS);
-    return () => clearTimeout(id);
-  }, [avisadaEm]);
-  if (avisadaEm !== null)
-    return (
-      <View style={s.avisada} testID="ch3-avisada">
-        <Icone nome="check" cor={cor.verde} tamanho={22} traco={2.6} />
-        <Text style={s.avisadaTexto}>{tx.avisada(a.nome)}</Text>
-      </View>
-    );
+/** [Llegué] (D-089): B5 "José llegó" para ela. `longe`: o servidor ainda vê o carro longe. */
+function BotaoLlegue({ a }: { a: ApartadoChofer }) {
+  const [longe, setLonge] = useState(false);
   return (
-    <BotaoAcao
-      testID="ch3-aqui-estoy"
-      titulo={tx.aquiEstoy}
-      variante="contorno"
-      onPress={async () => {
-        const r = await rpc.aquiEstoy(a.id);
-        if (r.ok || r.erro === "limite") setAvisadaEm(Date.now());
-      }}
-    />
+    <>
+      <BotaoAcao
+        testID="ch3-llegue"
+        titulo={tx.llegue}
+        variante="chofer"
+        estilo={s.seMonto}
+        onPress={async () => {
+          const r = await llegue(a.id);
+          setLonge(r.tipo === "longe");
+        }}
+      />
+      {longe && (
+        <Text style={s.dica} testID="ch3-llegue-longe">
+          {tx.llegueLonge(a.nome)}
+        </Text>
+      )}
+    </>
   );
 }
 
@@ -205,32 +184,6 @@ export function CartaoCompacto({
       </Text>
       <BotaoMenu apartadoId={a.id} aoNaoVouPoder={aoNaoVouPoder} />
     </View>
-  );
-}
-
-/** Link pequeno "No estaba" até o apartado vencer (D-056). Um toque por vez. */
-function LinkNoEstaba({ aoTocar }: { aoTocar: () => Promise<unknown> }) {
-  const semSinal = useSemSinal();
-  const [ocupado, setOcupado] = useState(false);
-  return (
-    <Pressable
-      testID="ch3-link-no-estaba"
-      accessibilityRole="button"
-      accessibilityState={{ disabled: semSinal || ocupado, busy: ocupado }}
-      disabled={semSinal || ocupado}
-      hitSlop={12}
-      onPress={async () => {
-        setOcupado(true);
-        try {
-          await aoTocar();
-        } finally {
-          setOcupado(false);
-        }
-      }}
-      style={[s.link, (semSinal || ocupado) && { opacity: 0.45 }]}
-    >
-      <Text style={s.linkTexto}>{avisos.botoes.noEstaba}</Text>
-    </Pressable>
   );
 }
 
@@ -342,14 +295,6 @@ const s = StyleSheet.create({
     letterSpacing: -1,
     color: cor.preto,
   },
-  naoAparece: {
-    fontSize: 34,
-    lineHeight: 38,
-    fontWeight: "700",
-    letterSpacing: -1.4,
-    color: cor.preto,
-  },
-  ondeCinza: { fontSize: 17, lineHeight: 22, color: cor.cinza500 },
   ref: {
     alignSelf: "flex-start",
     flexDirection: "row",
@@ -398,22 +343,8 @@ const s = StyleSheet.create({
   embarquePontoVelho: { backgroundColor: cor.cinza500 },
   embarqueTexto: { fontSize: 18, fontWeight: "800", color: cor.verde },
   embarqueTextoVelho: { color: cor.cinza500 },
-  avisada: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    paddingVertical: 12,
-  },
-  avisadaTexto: { fontSize: 18, fontWeight: "800", color: cor.preto },
   seMonto: { marginTop: 4 },
   dica: { fontSize: 15, lineHeight: 20, color: cor.cinza500 },
-  link: { alignSelf: "flex-end", paddingVertical: 4 },
-  linkTexto: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: cor.cinza500,
-    textDecorationLine: "underline",
-  },
   compacto: {
     flexDirection: "row",
     alignItems: "center",

@@ -96,16 +96,16 @@ describe("chofer rodando (PY-020, PY-066)", () => {
     );
   });
 
-  it("fixa: a ≤ 150 m de um apartado, [Se montó María] fecha esse apartado (D-054)", () => {
+  it("fixa: na esquina de um apartado (Llegué ou ≤ 250 m), [Se montó María] fecha esse apartado (D-054, D-089)", () => {
     const f = fixaRodando(info(), [
       dist({ apartado_id: "longe", estado: "perto", distancia_m: 300 }),
       dist({
         apartado_id: "ana",
         nome: "Ana",
-        estado: "chegando",
+        estado: "perto",
         distancia_m: 120,
       }),
-      dist({ apartado_id: "maria", estado: "chegando", distancia_m: 80 }),
+      dist({ apartado_id: "maria", estado: "chegou", distancia_m: 80 }),
     ]);
     expect(f).toMatchObject({
       categoria: "rodando_llegando",
@@ -117,7 +117,8 @@ describe("chofer rodando (PY-020, PY-066)", () => {
       "Dejar de rodar",
     ]);
     expect(
-      fixaRodando(info(), [dist({ estado: "tolerancia" })]).categoria,
+      fixaRodando(info(), [dist({ estado: "perto", distancia_m: 300 })])
+        .categoria,
     ).toBe("rodando");
   });
 

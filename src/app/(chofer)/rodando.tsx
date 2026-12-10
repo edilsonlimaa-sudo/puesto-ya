@@ -1,7 +1,7 @@
-// CH3 · Rodando (spec CH3; ch3-rodando.png, ch3-te-espera.png, ch3-no-aparece.png,
-// ch3-menu-apartado.png, ch3-se-monto-maria.png; D-044, D-048, D-051, D-053, D-056, D-060,
-// D-076). Mapa na metade de cima com o carro e o pino de quem apartou; o resto rola embaixo.
-// Com alguém esperando entra o cartão "Te espera María" com ⋮; A7 e A10 dentro do app.
+// CH3 · Rodando (spec CH3; ch3-rodando.png, ch3-te-espera.png, ch3-menu-apartado.png,
+// ch3-se-monto-maria.png; D-048, D-051, D-053, D-060, D-076, D-089). Mapa na metade de cima
+// com o carro e o pino de quem apartou; o resto rola embaixo. Com alguém esperando entra o
+// cartão "Te espera María" com ⋮ e [Llegué] (D-089); o A10 dentro do app.
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import {
@@ -35,11 +35,7 @@ import {
 import { GradeAssentos } from "@/componentes/chofer/GradeAssentos";
 import { type FimPedido, pedidoAberto } from "@/componentes/chofer/pedido";
 import { PedidoCH2 } from "@/componentes/chofer/PedidoCH2";
-import {
-  cartoes,
-  emDestaque,
-  modoCartao,
-} from "@/componentes/chofer/regrasApartado";
+import { cartoes } from "@/componentes/chofer/regrasApartado";
 import {
   comApartadoFechado,
   donosDosApartados,
@@ -63,7 +59,6 @@ import {
   desfazerAssento,
   enviarApartado,
   enviarAssentos,
-  esperarMais,
   marcarLleno,
   marcarPedidoPerdido,
   mostrarFaixaCH3,
@@ -77,13 +72,11 @@ import {
   useApartadoPendente,
   useAssentoPendente,
   useDistancias,
-  useEsperando,
   useFaixaCH3,
   useLocalizacaoPerdida,
   usePedidoPerdido,
   useVolviste,
 } from "@/servicos/rodar";
-import { esperouMais } from "@/servicos/notificacoes";
 import { useAvisos } from "@/servicos/caixaAvisos";
 import { t } from "@/textos/es";
 import { avisos } from "@/textos/es/avisos";
@@ -126,7 +119,6 @@ export default function CH3() {
   const [naoVou, setNaoVou] = useState<ApartadoChofer | null>(null);
   /** toque na etiqueta: troca o letreiro (só parado; o servidor confere) */
   const [letreiro, setLetreiro] = useState(false);
-  const esperando = useEsperando();
   const faixa = useFaixaCH3((s) => s.texto);
   const semLocalizacao = useLocalizacaoPerdida((s) => s.perdida);
   // A10 "¿Se montó María?" e A9 "¿Sigues rodando?": avisos válidos não respondidos aqui
@@ -156,15 +148,6 @@ export default function CH3() {
     return () => clearInterval(id);
   }, []);
 
-  // A7 [Espero un poco más] tocado na notificação com o app fechado: a escolha ficou gravada
-  const idsApartados = (estado?.apartados ?? []).map((a) => a.id).join(",");
-  useEffect(() => {
-    for (const id of idsApartados ? idsApartados.split(",") : [])
-      void esperouMais(id).then((sim) => {
-        if (sim) useEsperando.setState({ [id]: true });
-      });
-  }, [idsApartados]);
-
   // [Dejar de rodar] da notificação fixa abre `/rodando?dejar=1` (notificacoes.ts)
   useEffect(() => {
     if (dejarParam !== "1") return;
@@ -186,12 +169,8 @@ export default function CH3() {
     ? pendente.apartado
     : null;
   const contagem = comApartadoFechado(sessao, pend?.puestos ?? 0);
-  const lista = emDestaque(
-    cartoes(apartados, distancias, pend?.id ?? null),
-    esperando,
-  );
+  const lista = cartoes(apartados, distancias, pend?.id ?? null);
   const destaque = lista[0];
-  const modo = destaque ? modoCartao(destaque, esperando) : "normal";
   const quemEspera = destaque?.nome ?? null;
   const agoraSrv = agoraServidor(dif, agora);
   // com a CH2 na frente não se pergunta nada; o A10 vem antes do A9
@@ -295,7 +274,6 @@ export default function CH3() {
             <CartaoApartado
               key={a.id}
               a={a}
-              modo={modo}
               aoNaoVouPoder={() => setNaoVou(a)}
               aoNoEstaba={async () =>
                 mostrarErro(await acaoChofer(a.id, "nao_estava"))
@@ -310,39 +288,6 @@ export default function CH3() {
             />
           ),
         )}
-        {destaque && modo === "naoAparece" && (
-          <>
-            {/* D-087: se ela aparecer agora, o "se montó" vem primeiro */}
-            <BotaoAcao
-              testID="ch3-se-monto"
-              titulo={tx.seMonto(destaque.nome)}
-              variante="chofer"
-              onPress={() => seMontou(destaque)}
-            />
-            <View style={s.lado}>
-              <BotaoAcao
-                testID="ch3-espero"
-                titulo={avisos.botoes.esperoUnPoco}
-                variante="contornoNoite"
-                local
-                meio
-                estilo={s.metade}
-                onPress={() => esperarMais(destaque.id)}
-              />
-              <BotaoAcao
-                testID="ch3-no-estaba"
-                titulo={avisos.botoes.noEstaba}
-                variante="contornoNoite"
-                meio
-                estilo={s.metade}
-                onPress={async () =>
-                  mostrarErro(await acaoChofer(destaque.id, "nao_estava"))
-                }
-              />
-            </View>
-          </>
-        )}
-
         <View>
           <Text style={s.libres} testID="ch3-libres">
             {tx.libres(livres)}
@@ -642,8 +587,6 @@ const s = StyleSheet.create({
     color: cor.branco,
   },
   deshacerBotao: { fontSize: 16, fontWeight: "800", color: cor.amarelo },
-  lado: { flexDirection: "row", gap: 12 },
-  metade: { flex: 1 },
   dejar: { marginHorizontal: espaco.margem, marginBottom: espaco.s4 },
 });
 

@@ -8,12 +8,9 @@ import {
 import {
   cartoes,
   chegou,
-  emDestaque,
   fotoAtiva,
-  modoCartao,
-  podeAquiEstoy,
+  podeLlegar,
   podeSeMonto,
-  temDicaNoEstaba,
 } from "../regrasApartado";
 
 const ap = (
@@ -31,7 +28,6 @@ const ap = (
     resultado: null,
     resposta_vencido: null,
     distancia_m: d,
-    tolerancia_fim: null,
     seq: 1,
     ...extra,
   }) as ApartadoChofer;
@@ -55,10 +51,9 @@ describe("cartão Te espera", () => {
     ).toEqual(["b"]);
   });
 
-  it("chegou: estado chegando em diante ou ≤ 150 m", () => {
-    expect(chegou(ap("x", 151))).toBe(false);
-    expect(chegou(ap("x", 150))).toBe(true);
-    expect(chegou(ap("x", 400, { estado: "tolerancia" }))).toBe(true);
+  it("chegou: só depois do [Llegué], nunca pela distância (D-089)", () => {
+    expect(chegou(ap("x", 10, { estado: "perto" }))).toBe(false);
+    expect(chegou(ap("x", 400, { estado: "chegou" }))).toBe(true);
     expect(chegou(ap("x", null))).toBe(false);
   });
 });
@@ -92,47 +87,26 @@ describe("assentos dos apartados", () => {
   });
 });
 
-describe("modo do cartão (A7)", () => {
-  it("normal até a tolerância acabar", () => {
-    expect(modoCartao(ap("m", 100, { estado: "tolerancia" }), {})).toBe(
-      "normal",
-    );
+describe("[Llegué] (D-089)", () => {
+  it("antes do toque, a ≤ llegue_max_m (padrão 250 m)", () => {
+    expect(podeLlegar(ap("a", 250, { estado: "perto" }))).toBe(true);
+    expect(podeLlegar(ap("a", 251, { estado: "perto" }))).toBe(false);
+    expect(podeLlegar(ap("a", 120))).toBe(true);
+    expect(podeLlegar(ap("a", 300, { estado: "perto" }), 400)).toBe(true);
   });
-  it("tolerância vencida: pergunta; depois do Espero, link No estaba", () => {
-    const m = ap("m", 50, { estado: "tolerancia_vencida" });
-    expect(modoCartao(m, {})).toBe("naoAparece");
-    expect(modoCartao(m, { m: true })).toBe("esperando");
+  it("depois do Llegué ou fechado, não", () => {
+    expect(podeLlegar(ap("a", 10, { estado: "chegou" }))).toBe(false);
+    expect(podeLlegar(ap("a", 10, { estado: "fechado" }))).toBe(false);
   });
-  it("o que não aparece passa na frente do mais perto", () => {
-    const l = [ap("a", 100), ap("m", 300, { estado: "tolerancia_vencida" })];
-    expect(emDestaque(l, {}).map((a) => a.id)).toEqual(["m", "a"]);
-    expect(emDestaque(l, { m: true }).map((a) => a.id)).toEqual(["a", "m"]);
-  });
-});
-
-describe("[Aquí estoy] (D-077)", () => {
-  it("só no embarque e a ≤ 150 m", () => {
-    expect(podeAquiEstoy({ estado: "perto", distancia_m: 150 })).toBe(true);
-    expect(podeAquiEstoy({ estado: "chegando", distancia_m: 40 })).toBe(true);
-    expect(podeAquiEstoy({ estado: "tolerancia", distancia_m: 10 })).toBe(true);
-    expect(podeAquiEstoy({ estado: "perto", distancia_m: 151 })).toBe(false);
-    expect(podeAquiEstoy({ estado: "ativo", distancia_m: 100 })).toBe(false);
-    expect(
-      podeAquiEstoy({ estado: "tolerancia_vencida", distancia_m: 10 }),
-    ).toBe(false);
-    expect(podeAquiEstoy({ estado: "perto", distancia_m: null })).toBe(false);
+  it("sem distância do ping: vale o pode_llegar do servidor", () => {
+    expect(podeLlegar(ap("a", null, { pode_llegar: true }))).toBe(true);
+    expect(podeLlegar(ap("a", null))).toBe(false);
   });
 });
 
 describe("fotoAtiva (D-081, PY-324)", () => {
   it("mostra o caminho com o apartado aberto, em qualquer estado ativo", () => {
-    for (const estado of [
-      "ativo",
-      "perto",
-      "chegando",
-      "tolerancia",
-      "tolerancia_vencida",
-    ] as const)
+    for (const estado of ["ativo", "perto", "chegou"] as const)
       expect(fotoAtiva({ estado, foto: "u/v/perfil.jpg" })).toBe(
         "u/v/perfil.jpg",
       );
@@ -146,22 +120,11 @@ describe("fotoAtiva (D-081, PY-324)", () => {
   });
 });
 
-describe("[María se montó] e a dica do No estaba (D-087)", () => {
-  it("aparece a ≤ 150 m e em todo o minuto dela, até fechar", () => {
-    expect(podeSeMonto(ap("a", 400))).toBe(false);
-    expect(podeSeMonto(ap("a", 150))).toBe(true);
-    expect(podeSeMonto(ap("a", null, { estado: "chegando" }))).toBe(true);
-    expect(podeSeMonto(ap("a", 900, { estado: "tolerancia_vencida" }))).toBe(
-      true,
-    );
+describe("[María se montó] (D-087, D-089)", () => {
+  it("junto do [Llegué] e depois dele, até fechar", () => {
+    expect(podeSeMonto(ap("a", 400, { estado: "perto" }))).toBe(false);
+    expect(podeSeMonto(ap("a", 200, { estado: "perto" }))).toBe(true);
+    expect(podeSeMonto(ap("a", 900, { estado: "chegou" }))).toBe(true);
     expect(podeSeMonto(ap("a", 50, { estado: "fechado" }))).toBe(false);
-  });
-  it("a dica só com o minuto correndo", () => {
-    expect(temDicaNoEstaba(ap("a", 100, { estado: "perto" }))).toBe(false);
-    expect(temDicaNoEstaba(ap("a", 100, { estado: "chegando" }))).toBe(true);
-    expect(temDicaNoEstaba(ap("a", 100, { estado: "tolerancia" }))).toBe(true);
-    expect(
-      temDicaNoEstaba(ap("a", 100, { estado: "tolerancia_vencida" })),
-    ).toBe(false);
   });
 });

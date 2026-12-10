@@ -1,7 +1,7 @@
--- PY-172 · acao_apartado completa: fechos, faltas e papel errado (arq §4.2, §4.3; D-022, D-049, D-051, D-060)
+-- PY-172 · acao_apartado completa: fechos e papel errado (arq §4.2, §4.3; D-051; sem faltas pela D-089)
 BEGIN;
 DELETE FROM public.sessoes_rodar;
-SELECT plan(22);
+SELECT plan(21);
 
 CREATE FUNCTION pg_temp.u(x text) RETURNS uuid LANGUAGE sql AS $$
   SELECT format('00000000-0000-0000-0172-0000000000%s', x)::uuid $$;
@@ -40,45 +40,34 @@ SELECT is(pg_temp.acao('a', 1, 'cancelar', 'sem_aproximacao') #>> '{erro}', 'est
 SELECT is(testes.chamar(pg_temp.u('c2'), format('SELECT public.acao_apartado(%L, ''subiu'')', pg_temp.id(1))) ->> 'erro',
   'estado_mudou', 'chofer não mexe no apartado de outro chofer');
 
--- ── "José no llegó" (1, 2 puestos): só grava o toque; quem classifica é a view (D-060) ──
+-- ── "José no llegó" (1, 2 puestos): só resultado, para métrica (D-089) ──────────
 SELECT testes.avancar(10);
 SELECT pg_temp.ping(1, 250);
 SELECT testes.avancar(10);
-SELECT pg_temp.ping(1, 420);   -- se afastando: menor 250, atual 420
-SELECT testes.avancar(95);     -- e sem ping há 95 s
+SELECT pg_temp.ping(1, 420);
 SELECT pg_temp.acao('a', 1, 'cancelar', 'nao_chegou');
-SELECT is(ARRAY[(pg_temp.a(1)).resultado, (pg_temp.a(1)).dist_no_toque_m::text, (pg_temp.a(1)).menor_distancia_m::text,
-                (pg_temp.a(1)).ping_idade_no_toque_s::text, (pg_temp.a(1)).trocou_sentido::text],
-  ARRAY['nao_chegou', '420', '250', '95', 'false'], 'nao_chegou com distância, menor distância, idade do ping e sentido do toque');
-SELECT is((SELECT count(*) FROM public.faltas WHERE apartado_id = pg_temp.id(1)), 0::bigint, 'nao_chegou não gera falta na RPC');
+SELECT is(ARRAY[(pg_temp.a(1)).resultado, (pg_temp.a(1)).menor_distancia_m::text],
+  ARRAY['nao_chegou', '250'], 'nao_chegou com a menor distância');
 SELECT is(pg_temp.avisos(1, 'A5'), 1::bigint, 'o chofer vê só "María canceló" (A5)');
 SELECT is(pg_temp.s(1), ARRAY[3, 1, 0], 'os 2 puestos voltam a Libre');
-SELECT is((SELECT (dados ->> 'ping_idade_no_toque_s')::int FROM public.eventos
-            WHERE tipo = 'apartado_fechado' AND dados ->> 'apartado_id' = pg_temp.id(1)::text), 95,
-  'apartado_fechado leva a idade do ping no toque');
+SELECT is((SELECT dados ->> 'com_llegue' FROM public.eventos
+            WHERE tipo = 'apartado_fechado' AND dados ->> 'apartado_id' = pg_temp.id(1)::text), 'false',
+  'apartado_fechado diz se houve Llegué');
 
--- ── "No estaba": só em tolerancia_vencida; N faltas; desconsiderada sem recibo ──
-SELECT is(pg_temp.acao('c', 2, 'nao_estava') ->> 'erro', 'estado_mudou', 'No estaba antes do fim da tolerância: estado_mudou');
+-- ── "No estaba": só depois do [Llegué], na hora (D-089) ──────────────────────────
+SELECT is(pg_temp.acao('c', 2, 'nao_estava') ->> 'erro', 'estado_mudou', 'No estaba antes do Llegué: estado_mudou');
 SELECT pg_temp.ping(2, 140), pg_temp.ping(3, 140);
-SELECT testes.chamar(pg_temp.u('a3'), format('SELECT public.recibo(''chegada'', %L, ''realtime'')', pg_temp.id(3)));
-SELECT testes.avancar(31);
-SELECT interno.vencer_prazos();   -- 2 sem recibo: tolerância começa pelo cron
-SELECT testes.avancar(61);
-SELECT interno.vencer_prazos();
-SELECT is(ARRAY[(pg_temp.a(2)).estado, (pg_temp.a(3)).estado], ARRAY['tolerancia_vencida', 'tolerancia_vencida'],
-  'os dois em tolerancia_vencida');
+SELECT testes.chamar(pg_temp.u('c' || n), format('SELECT public.llegue(%L)', pg_temp.id(n))) FROM generate_series(2, 3) n;
+SELECT is(ARRAY[(pg_temp.a(2)).estado, (pg_temp.a(3)).estado], ARRAY['chegou', 'chegou'], 'os dois chegou');
 SELECT pg_temp.acao('c', 2, 'nao_estava'), pg_temp.acao('c', 3, 'nao_estava');
-SELECT is((SELECT array_agg(ARRAY[usuario_id::text, tipo, quantidade::text, desconsiderada::text] ORDER BY quantidade)
-             FROM public.faltas WHERE apartado_id IN (pg_temp.id(2), pg_temp.id(3))),
-  ARRAY[ARRAY[pg_temp.u('a2')::text, 'nao_estava', '1', 'true'], ARRAY[pg_temp.u('a3')::text, 'nao_estava', '2', 'false']],
-  'No estaba: N faltas da passageira; sem recibo, desconsiderada (D-044)');
+SELECT is(ARRAY[(pg_temp.a(2)).resultado, (pg_temp.a(3)).resultado], ARRAY['nao_estava', 'nao_estava'],
+  'No estaba logo depois do Llegué: fecha, sem esperar nada');
 SELECT is(ARRAY[pg_temp.avisos(2, 'B6'), pg_temp.avisos(3, 'B6')], ARRAY[1, 1]::bigint[], 'B6 às duas');
 SELECT is(pg_temp.s(3), ARRAY[3, 1, 0], 'No estaba devolve os puestos a Libre');
 
 -- ── "No voy a poder pasar" (D-051): B10, sem falta ─────────────────────────
 SELECT is(pg_temp.acao('c', 4, 'nao_vou_poder_passar') #>> '{apartado,resultado}', 'chofer_nao_pode', 'chofer_nao_pode');
-SELECT is(ARRAY[pg_temp.avisos(4, 'B10'), (SELECT count(*) FROM public.faltas WHERE apartado_id = pg_temp.id(4))],
-  ARRAY[1, 0]::bigint[], 'B10 à passageira, sem falta');
+SELECT is(pg_temp.avisos(4, 'B10'), 1::bigint, 'B10 à passageira');
 
 -- ── A10 respondido ─────────────────────────────────────────────────────────
 UPDATE public.apartados SET teto_em = interno.agora() - interval '1 second' WHERE id IN (pg_temp.id(5), pg_temp.id(6));

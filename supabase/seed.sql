@@ -1,11 +1,10 @@
 -- Seed do ambiente local/dev (arq §10). Em prod, estes dados entram por migração de dados (PY-133).
 -- Contas de teste, carros e esquinas de Maturín entram com o PY-301.
 
--- ── Spec §5.1 (D-021, D-028, D-036, D-048, D-056) ───────────────────────────
+-- ── Spec §5.1 (D-028, D-036, D-048) ─────────────────────────────────────────
+-- llegue_max_m e saida_apos_llegue_m entram pela migração da D-089.
 -- Sem os dois parâmetros [v1.1] da saída antecipada (D-060).
 insert into public.parametros (chave, valor, minimo, maximo, descricao) values
-  ('chegada_m',                  150, null, null, 'B5, A6 e início da tolerância (D-021). Aceita sobrescrita por ponta'),
-  ('tolerancia_s',                60, null, null, 'Tolerância depois da chegada (D-021). Aceita sobrescrita por ponta'),
   ('pedido_resposta_s',           20, null, null, 'Prazo do chofer para responder (D-028). Aceita sobrescrita por ponta'),
   ('pedido_folga_s',               3, null, null, 'Folga da resposta (D-028)'),
   ('recibo_pedido_s',              5, null, null, 'Sem recibo do celular do chofer nesse prazo, o pedido cai (D-028; 8–10 se o spike 3 medir p95 > 4 s)'),
@@ -19,8 +18,7 @@ insert into public.parametros (chave, valor, minimo, maximo, descricao) values
   ('parado_na_lista_s',           60, null, null, 'Parado depois de se aproximar continua na lista (D-036). Aceita sobrescrita por ponta'),
   ('lista_max_carros',             8, null, null, 'Cartões na lista (D-036)'),
   ('arredondar_m',                50, null, null, 'Arredondamento da distância na tela (D-036)'),
-  ('apartado_max_min',            30,    5,   30, 'Teto do apartado até a tolerância começar (D-048, D-056)'),
-  ('vencer_apos_tolerancia_min',   2, null, null, 'Vencimento depois do fim da tolerância (D-056)');
+  ('apartado_max_min',            30,    5,   30, 'Teto do apartado até o Llegué (D-048, D-075, D-089)');
 
 -- ── Spec §5.3 (D-054, D-059) ─────────────────────────────────────────────────
 -- contato_suporte e contato_alerta: valores de mentira no local; os reais entram em prod (PY-133).

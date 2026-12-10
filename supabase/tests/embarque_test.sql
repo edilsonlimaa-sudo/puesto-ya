@@ -25,8 +25,8 @@ LANGUAGE sql AS $$
 CREATE FUNCTION pg_temp.msgs() RETURNS bigint LANGUAGE sql AS $$
   SELECT count(*) FROM realtime.messages
    WHERE topic = 'usuario:' || pg_temp.u('c1') AND event = 'embarque' $$;
-CREATE FUNCTION pg_temp.aqui() RETURNS jsonb LANGUAGE sql AS $$
-  SELECT testes.chamar(pg_temp.u('c1'), format('SELECT public.aqui_estoy(%L)', (pg_temp.a()).id)) $$;
+CREATE FUNCTION pg_temp.llegue() RETURNS jsonb LANGUAGE sql AS $$
+  SELECT testes.chamar(pg_temp.u('c1'), format('SELECT public.llegue(%L)', (pg_temp.a()).id)) $$;
 
 -- pino exato
 SELECT is(round(extensions.st_y((SELECT esquina_exata FROM public.buscas WHERE id = (SELECT id FROM b))::extensions.geometry)::numeric, 5),
@@ -66,14 +66,15 @@ SELECT ok((pg_temp.pos('a1', 9.7501, -63.1801) ->> 'enviado')::boolean, 'a ≤ 1
 SELECT is(pg_temp.msgs(), 1::bigint, 'uma posição no canal do chofer');
 SELECT is(pg_temp.pos('a1', 9.7501, -63.1801) ->> 'motivo', 'rapido', 'a < 2 s da anterior: segura');
 
--- [Aquí estoy]: só a ≤ 150 m
-SELECT is(pg_temp.aqui() ->> 'erro', 'estado_mudou', 'a 290 m não tem [Aquí estoy]');
+-- [Llegué] (D-089): só a ≤ 250 m; o embarque continua depois dele
+SELECT is(pg_temp.llegue() ->> 'erro', 'longe', 'a 290 m o [Llegué] é recusado');
 SELECT testes.avancar(3);
 SELECT pg_temp.ping(100);
-SELECT ok((pg_temp.aqui() ->> 'ok')::boolean, 'a 100 m: [Aquí estoy]');
-SELECT is((SELECT count(*) FROM public.fila_push WHERE usuario_id = pg_temp.u('a1') AND tipo = 'B11'),
-  1::bigint, 'B11 para ela');
-SELECT is(pg_temp.aqui() ->> 'erro', 'limite', 'um [Aquí estoy] a cada 30 s');
+SELECT is(pg_temp.llegue() #>> '{apartado,estado}', 'chegou', 'a 100 m: [Llegué]');
+SELECT pg_temp.llegue();
+SELECT is((SELECT count(*) FROM public.fila_push WHERE usuario_id = pg_temp.u('a1') AND tipo = 'B5'),
+  1::bigint, 'B5 "José llegó" para ela, uma vez só');
+SELECT ok((pg_temp.pos('a1', 9.7501, -63.1801) ->> 'enviado')::boolean, 'depois do Llegué ela ainda compartilha');
 
 -- 5 min depois de chegar, o embarque acaba
 SELECT testes.avancar(301);

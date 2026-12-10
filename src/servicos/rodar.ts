@@ -46,7 +46,7 @@ import {
   nomeFabricante,
 } from "./permissoes";
 import { semAvenida } from "./notificacaoAviso";
-import { aoEsperarMais, marcarEsperouMais, tirarAviso } from "./notificacoes";
+import { tirarAviso } from "./notificacoes";
 import { sessaoAcabou } from "./rodandoLogica";
 import {
   aoPing,
@@ -306,12 +306,11 @@ export function useCicloRodar(sessao: SessaoEstado | null | undefined): void {
         // pedido (A2–A4) e apartados (A5–A10): a CH2 e os cartões leem o estado
         if (tipo && /^A([2-9]|10)$/.test(tipo))
           void queryClient.invalidateQueries({ queryKey: CHAVES.estado });
-        // A5, A6 e A8 também aparecem escritos na CH3 (a voz é da notificação)
+        // A5 e A8 também aparecem escritos na CH3 (a voz é da notificação)
         if (d.aviso && d.rodarEfeitos) {
           const nome =
             typeof d.aviso.dados.nome === "string" ? d.aviso.dados.nome : null;
           if (tipo === "A5") mostrarFaixaCH3(avisos.a5(nome));
-          else if (tipo === "A6") mostrarFaixaCH3(avisos.a6(nome));
           else if (tipo === "A8") mostrarFaixaCH3(avisos.a8(nome));
         }
       }),
@@ -607,9 +606,9 @@ export async function enviarApartado(): Promise<void> {
   useApartadoPendente.setState({ apartado: null, enviando: false, falha });
 }
 
-// ── CH3: ⋮, A7 e A10 (PY-177; spec CH3; D-048, D-056) ─────────────────────────
+// ── CH3: ⋮, [Llegué] e A10 (PY-177, PY-335; spec CH3; D-048, D-089) ──────────────
 
-/** Faixa de um momento na CH3 (A5, A6, A8, "Listo. Ese puesto quedó libre."). */
+/** Faixa de um momento na CH3 (A5, A8, "Listo. Ese puesto quedó libre."). */
 export const useFaixaCH3 = create<{ texto: string | null }>()(() => ({
   texto: null,
 }));
@@ -625,18 +624,25 @@ export function mostrarFaixaCH3(texto: string): void {
 }
 
 /**
- * Apartados em que o chofer tocou [Espero un poco más] (A7): o cartão volta ao normal
- * com o link "No estaba" até o apartado vencer. Nada vai ao servidor.
+ * [Llegué] (D-089): a passageira recebe "José llegó" e o cartão passa a "Llegaste…" com
+ * [María se montó] e [No estaba]. `longe`: o servidor ainda vê o carro longe do pino.
  */
-export const useEsperando = create<Record<string, true>>()(() => ({}));
-export function esperarMais(apartadoId: string): void {
-  useEsperando.setState({ [apartadoId]: true });
-  // grava como a notificação grava: tela e gaveta concordam mesmo depois de reabrir
-  void marcarEsperouMais(apartadoId);
-  void tirarAviso(apartadoId);
+export async function llegue(
+  apartadoId: string,
+): Promise<ResultadoAcao | { tipo: "longe" }> {
+  const { rpc } = await import("@/api/rpc");
+  let r;
+  try {
+    r = await rpc.llegue(apartadoId);
+  } catch (e) {
+    if (e instanceof ErroSemSinal) return { tipo: "semSinal" };
+    if (e instanceof ErroSuspenso) return { tipo: "ok" }; // o estado leva à C8
+    return { tipo: "erro" };
+  }
+  void queryClient.invalidateQueries({ queryKey: CHAVES.estado });
+  if (r.ok || r.erro === "estado_mudou") return { tipo: "ok" };
+  return r.erro === "longe" ? { tipo: "longe" } : { tipo: "erro" };
 }
-// [Espero un poco más] tocado na notificação com o app aberto
-aoEsperarMais((apartadoId) => useEsperando.setState({ [apartadoId]: true }));
 
 /** A9 e A10 já respondidos aqui, por `aviso_id` (o aviso continua na caixa até vencer). */
 export const useRespondidos = create<Record<string, true>>()(() => ({}));

@@ -16,9 +16,7 @@ export function deveAssinar(appAtivo: boolean, uid: string | null): boolean {
 const ESTADOS: readonly EstadoApartado[] = [
   "ativo",
   "perto",
-  "chegando",
-  "tolerancia",
-  "tolerancia_vencida",
+  "chegou",
   "fechado",
 ];
 

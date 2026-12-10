@@ -1,47 +1,36 @@
-// Regras puras do cartão "Te espera María" (spec CH3, sem mapa na v1; D-060).
+// Regras puras do cartão "Te espera María" (spec CH3; D-060, D-087, D-089).
 import type { ApartadoChofer } from "@/api/tipos";
 
-/** A 150 m a linha 1 vira "Llegaste a la esquina de María" e a distância some (R2). */
-export const CHEGOU_M = 150;
+/** Padrão de `llegue_max_m` (D-089) enquanto o config_app não chegou. */
+export const LLEGUE_M = 250;
 
-export function chegou(
-  a: Pick<ApartadoChofer, "estado" | "distancia_m">,
-): boolean {
-  if (
-    a.estado === "chegando" ||
-    a.estado === "tolerancia" ||
-    a.estado === "tolerancia_vencida"
-  )
-    return true;
-  return a.distancia_m !== null && a.distancia_m <= CHEGOU_M;
-}
-
-/** [Aquí estoy] (D-077): no embarque, com o carro a ≤ 150 m da esquina dela. */
-export function podeAquiEstoy(
-  a: Pick<ApartadoChofer, "estado" | "distancia_m">,
-): boolean {
-  return (
-    (a.estado === "perto" ||
-      a.estado === "chegando" ||
-      a.estado === "tolerancia") &&
-    a.distancia_m !== null &&
-    a.distancia_m <= CHEGOU_M
-  );
+/** Depois do [Llegué] (D-089): "Llegaste a la esquina de María" e a distância some. */
+export function chegou(a: Pick<ApartadoChofer, "estado">): boolean {
+  return a.estado === "chegou";
 }
 
 /**
- * [María se montó] no cartão (D-087): a ≤ 150 m ou já no minuto dela, até fechar.
- * Fecha o apartado como o toque no assento (com Deshacer).
+ * [Llegué] (D-089): antes do toque, com o carro a ≤ `llegue_max_m` do pino. Usa a
+ * distância do último ping (mais nova que o `pode_llegar` do estado); o servidor confere.
  */
-export function podeSeMonto(
-  a: Pick<ApartadoChofer, "estado" | "distancia_m">,
+export function podeLlegar(
+  a: Pick<ApartadoChofer, "estado" | "distancia_m" | "pode_llegar">,
+  maxM: number = LLEGUE_M,
 ): boolean {
-  return a.estado !== "fechado" && chegou(a);
+  if (a.estado !== "ativo" && a.estado !== "perto") return false;
+  if (a.distancia_m !== null) return a.distancia_m <= maxM;
+  return a.pode_llegar === true;
 }
 
-/** "Si María no sale, en un momento podrás marcar «No estaba»" (D-087): o minuto corre. */
-export function temDicaNoEstaba(a: Pick<ApartadoChofer, "estado">): boolean {
-  return a.estado === "chegando" || a.estado === "tolerancia";
+/**
+ * [María se montó] no cartão (D-087, D-089): junto do [Llegué] (ela pode subir direto) e
+ * depois dele. Fecha o apartado como o toque no assento (com Deshacer).
+ */
+export function podeSeMonto(
+  a: Pick<ApartadoChofer, "estado" | "distancia_m" | "pode_llegar">,
+  maxM: number = LLEGUE_M,
+): boolean {
+  return chegou(a) || podeLlegar(a, maxM);
 }
 
 /**
@@ -53,9 +42,6 @@ export function fotoAtiva(
 ): string | null {
   return a.estado === "fechado" ? null : (a.foto ?? null);
 }
-
-/** Depois do [Aquí estoy], "Le avisamos a María" por 30 s (o servidor segura o mesmo). */
-export const AVISADA_MS = 30_000;
 
 /**
  * Apartados ativos do mais perto para o mais longe (sem distância vão por último).
@@ -77,31 +63,4 @@ export function cartoes(
         (x.distancia_m ?? Number.POSITIVE_INFINITY) -
         (y.distancia_m ?? Number.POSITIVE_INFINITY),
     );
-}
-
-/**
- * O que o cartão mostra (spec CH3, ch3-no-aparece.png):
- * - `normal`: "Te espera María" / "Llegaste…";
- * - `naoAparece`: a tolerância acabou (A7): "¿María no aparece?" + [Espero un poco más] [No estaba];
- * - `esperando`: depois do [Espero un poco más], o cartão normal com o link "No estaba"
- *   até o apartado vencer (D-056).
- */
-export type ModoCartao = "normal" | "naoAparece" | "esperando";
-
-export function modoCartao(
-  a: Pick<ApartadoChofer, "id" | "estado">,
-  esperando: Record<string, true>,
-): ModoCartao {
-  if (a.estado !== "tolerancia_vencida") return "normal";
-  return esperando[a.id] ? "esperando" : "naoAparece";
-}
-
-/** O cartão grande: o "no aparece" passa na frente; senão, o mais perto. */
-export function emDestaque(
-  lista: ApartadoChofer[],
-  esperando: Record<string, true>,
-): ApartadoChofer[] {
-  const i = lista.findIndex((a) => modoCartao(a, esperando) === "naoAparece");
-  if (i <= 0) return lista;
-  return [lista[i], ...lista.slice(0, i), ...lista.slice(i + 1)];
 }

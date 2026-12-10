@@ -1,7 +1,7 @@
--- PY-170 · ping passo 7 completo: perto (B4), chegando (B5 + A6), marco de queda (arq §4.4; D-037, D-048)
+-- PY-170 · ping passo 7: perto (B4) e marco de queda; a 150 m nada muda (arq §4.4; D-048, D-089)
 BEGIN;
 DELETE FROM public.sessoes_rodar;
-SELECT plan(17);
+SELECT plan(14);
 
 CREATE FUNCTION pg_temp.u(x text) RETURNS uuid LANGUAGE sql AS $$
   SELECT format('00000000-0000-0000-0170-0000000000%s', x)::uuid $$;
@@ -54,25 +54,20 @@ SELECT is(pg_temp.avisos(1, 'B4'), 1::bigint, 'B4 uma vez só');
 SELECT pg_temp.ping(2, 250);
 SELECT is(pg_temp.avisos(2, 'B4'), 0::bigint, 'nasceu perto: sem B4');
 
--- 150 m (chegada_m)
+-- 150 m: nada muda (D-089)
 SELECT pg_temp.ping(1, 160);
 SELECT is((pg_temp.a(1)).estado, 'perto', 'a 160 m ainda perto');
 CREATE TEMP TABLE r1 AS SELECT pg_temp.ping(1, 140) AS r;
-SELECT is(ARRAY[(pg_temp.a(1)).estado, ((pg_temp.a(1)).chegou_em = interno.agora())::text], ARRAY['chegando', 'true'],
-  'a 140 m vira chegando, com chegou_em');
-SELECT is(ARRAY[pg_temp.avisos(1, 'B5'), pg_temp.avisos(1, 'A6')], ARRAY[1, 1]::bigint[], 'B5 à passageira e A6 ao chofer');
-SELECT is((SELECT vence_em FROM public.fila_push WHERE tipo = 'B5' AND envelope ->> 'entidade_id' = (pg_temp.a(1)).id::text), interno.agora() + interval '90 seconds',
-  'B5 vale até o fim mais tardio da tolerância (30 s + 60 s)');
-SELECT is((SELECT r #>> '{distancias,0,estado}' FROM r1), 'chegando', 'o retorno do ping já traz chegando');
-SELECT pg_temp.ping(1, 100);
-SELECT is(ARRAY[pg_temp.avisos(1, 'B5'), pg_temp.avisos(1, 'A6')], ARRAY[1, 1]::bigint[], 'B5 e A6 uma vez só');
+SELECT is(ARRAY[(pg_temp.a(1)).estado, coalesce((pg_temp.a(1)).chegou_em::text, 'null'), pg_temp.avisos(1, 'B5')::text],
+  ARRAY['perto', 'null', '0'], 'a 140 m continua perto: o GPS não inicia nada (D-089)');
+SELECT is((SELECT r #>> '{distancias,0,estado}' FROM r1), 'perto', 'o retorno do ping traz perto');
 
--- de 900 m direto para 140 m: chegando, sem B4, os dois eventos
+-- de 900 m direto para 140 m: perto com B4 (não nasceu perto)
 SELECT pg_temp.ping(3, 140);
 SELECT is(ARRAY[(pg_temp.a(3)).estado, pg_temp.avisos(3, 'B4')::text, pg_temp.avisos(3, 'B5')::text,
-                (SELECT count(*) FROM public.eventos WHERE tipo IN ('apartado_perto_400', 'apartado_chegou_150')
+                (SELECT count(*) FROM public.eventos WHERE tipo = 'apartado_perto_400'
                    AND dados ->> 'apartado_id' = (SELECT id FROM ap WHERE n = 3)::text)::text],
-  ARRAY['chegando', '0', '1', '2'], 'ativo direto para chegando: B5 sem B4, perto_400 e chegou_150');
+  ARRAY['perto', '1', '0', '1'], 'ativo direto para 140 m: perto, B4, sem B5');
 
 SELECT * FROM finish();
 ROLLBACK;

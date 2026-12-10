@@ -7,10 +7,10 @@ INSERT INTO auth.users (id, phone, aud, role) VALUES
   ('00000000-0000-0000-0000-0000000004c1', '584149994002', 'authenticated', 'authenticated');
 
 -- ── config_app ──────────────────────────────────────────────────────────────
-INSERT INTO public.parametros_ponta (ponta_norm, chave, valor) VALUES ('centro', 'chegada_m', 200);
-SELECT is(testes.chamar(NULL, $$ SELECT public.config_app() $$) #>> '{parametros,chegada_m}', '150',
+INSERT INTO public.parametros_ponta (ponta_norm, chave, valor) VALUES ('centro', 'lista_raio_min_m', 200);
+SELECT is(testes.chamar(NULL, $$ SELECT public.config_app() $$) #>> '{parametros,lista_raio_min_m}', '150',
   'anon lê config_app (parâmetros)');
-SELECT is(testes.chamar(NULL, $$ SELECT public.config_app() $$) #>> '{parametros_ponta,centro,chegada_m}', '200',
+SELECT is(testes.chamar(NULL, $$ SELECT public.config_app() $$) #>> '{parametros_ponta,centro,lista_raio_min_m}', '200',
   'config_app traz a sobrescrita por ponta');
 SELECT is(testes.chamar(NULL, $$ SELECT public.config_app() $$) #>> '{config,versao_minima}', '1.0.0',
   'config_app traz versao_minima');

@@ -128,6 +128,9 @@ export function faseP5(a: {
   if (a.ultimo) {
     const r = resultadoDoAviso(a.ultimo.id, a.aviso);
     if (r) return { fase: "fim", apartado: a.ultimo, resultado: r };
+    // D-089: depois do Llegué, o único fecho sem aviso a ela é o chofer ir embora
+    if (a.ultimo.estado === "chegou")
+      return { fase: "fim", apartado: a.ultimo, resultado: "chofer_saiu" };
   }
   return { fase: "nenhum" };
 }
@@ -142,7 +145,12 @@ export function tipoFim(r: ResultadoApartado): TipoFim {
 
 /** Título dos fins com [Buscar otro carro] (spec P5, tabela de estados). */
 export type TextoFim =
-  "cancelado" | "noEstabas" | "noPuedePasar" | "dejoDeRodar" | "vencido";
+  | "cancelado"
+  | "noEstabas"
+  | "noPuedePasar"
+  | "dejoDeRodar"
+  | "vencido"
+  | "siguio";
 
 export function textoFim(r: ResultadoApartado): TextoFim {
   switch (r) {
@@ -154,8 +162,10 @@ export function textoFim(r: ResultadoApartado): TextoFim {
       return "dejoDeRodar";
     case "vencido":
       return "vencido";
+    case "chofer_saiu":
+      return "siguio";
     default:
-      // cancelado, nao_chegou*, sem_aproximacao: a passageira vê "Listo, cancelamos" (D-049)
+      // cancelado, nao_chegou, sem_aproximacao: a passageira vê "Listo, cancelamos"
       return "cancelado";
   }
 }
@@ -177,7 +187,8 @@ export function tituloAtivo(distancia: number | null): TituloAtivo {
 /** Chofer sem ping há mais que isso está "sin señal" (ping_vivo_s, spec §4.3). */
 export const SEM_SINAL_CHOFER_MS = 40_000;
 
-export type EstadoAtivo = TituloAtivo | "llegando" | "acabou" | "semSinal";
+/** `llegando` = o chofer apertou [Llegué]: "José llegó", sem relógio (D-089). */
+export type EstadoAtivo = TituloAtivo | "llegando" | "semSinal";
 
 /** O ping mais novo que a tela conhece: o do canal ou o do estado. */
 export function ultimoPingMs(
@@ -191,8 +202,8 @@ export function ultimoPingMs(
 }
 
 /**
- * Estado da folha escura (spec P5, tabela). A tolerância corre no servidor mesmo
- * sem sinal do chofer, por isso llegando/acabou vêm antes do "Sin señal de José".
+ * Estado da folha escura (spec P5, tabela). Depois do [Llegué] o carro está na esquina:
+ * "José llegó" vem antes do "Sin señal de José".
  */
 export function estadoAtivo(a: {
   estado: ApartadoPassageiro["estado"];
@@ -200,8 +211,7 @@ export function estadoAtivo(a: {
   ultimoPing: number | null;
   agoraServidor: number;
 }): EstadoAtivo {
-  if (a.estado === "tolerancia_vencida") return "acabou";
-  if (a.estado === "chegando" || a.estado === "tolerancia") return "llegando";
+  if (a.estado === "chegou") return "llegando";
   if (
     a.ultimoPing !== null &&
     a.agoraServidor - a.ultimoPing > SEM_SINAL_CHOFER_MS
@@ -212,13 +222,7 @@ export function estadoAtivo(a: {
 
 /** "Ya me subí" vira o botão principal quando o carro chegou (D-024). */
 export function subiPrincipal(e: EstadoAtivo): boolean {
-  return e === "llegando" || e === "acabou";
-}
-
-/** Contagem da tolerância: "1:00" → "0:00". */
-export function contagem(segundos: number): string {
-  const s = Math.max(0, Math.floor(segundos));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  return e === "llegando";
 }
 
 /** Quanto da barra José ↔ Tú já foi andado (0 a 1), contra a maior distância vista. */
@@ -344,19 +348,6 @@ export function mostrarReportado(a: {
   if (a.reportado !== "1") return false;
   if (typeof a.apartado !== "string" || a.apartado === "") return false;
   return a.ativoId !== a.apartado;
-}
-
-/** Se o prazo já passou e o servidor ainda diz "tolerancia", tenta de novo nisso. */
-export const DE_NOVO_TOLERANCIA_MS = 5000;
-
-/**
- * Quando buscar o estado na tolerância: 1 s depois do tolerancia_fim do servidor;
- * com o prazo já vencido (o cron ainda não virou), de novo em 5 s.
- */
-export function msAteFimTolerancia(segundosAteFim: number): number {
-  return segundosAteFim > 0
-    ? segundosAteFim * 1000 + 1000
-    : DE_NOVO_TOLERANCIA_MS;
 }
 
 /** Quanto a folha acompanha o dedo enquanto arrasta (px; > 0 desce). Fechada ela só

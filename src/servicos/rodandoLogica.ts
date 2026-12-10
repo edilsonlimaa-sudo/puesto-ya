@@ -1,6 +1,7 @@
 // Regras puras do chofer rodando (PY-020, PY-066; arq §4.4, §7.5, §9.5; spec CH3).
 // Sem React Native: servicoRodando.ts (GPS e notificação fixa) usa isto; o Jest testa.
 import type { RespostaPing, SessaoEstado } from "@/api/tipos";
+import { LLEGUE_M } from "@/componentes/chofer/regrasApartado";
 import { avisos } from "@/textos/es/avisos";
 
 import type { Leitura } from "./localizacao";
@@ -60,19 +61,28 @@ export type CategoriaFixa = "rodando" | "rodando_llegando";
 export interface Fixa {
   titulo: string;
   categoria: CategoriaFixa;
-  /** com apartado a ≤ 150 m: o primeiro botão é "Se montó María" e fecha esse apartado */
+  /** na esquina de um apartado: o primeiro botão é "Se montó María" e fecha esse apartado */
   apartadoChegando?: { id: string; nome: string | null };
 }
 
-/** "Rodando · Zona Industrial → Centro · 2 libres"; a ≤ 150 m de um apartado, [Se montó María]. */
+/**
+ * "Rodando · Zona Industrial → Centro · 2 libres"; na esquina de um apartado (depois do
+ * [Llegué] ou a ≤ 250 m, como o [María se montó] da CH3; D-089), [Se montó María].
+ */
 export function fixaRodando(
   info: Pick<InfoRodando, "origem" | "destino" | "livres">,
   distancias: RespostaPing["distancias"] = [],
 ): Fixa {
   const titulo = avisos.a1.titulo(info.origem, info.destino, info.livres);
-  // o mais perto entre os que chegaram (estado `chegando`, D-054)
+  // o mais perto entre os que chegaram (D-054, D-089)
   const chegando = distancias
-    .filter((d) => d.estado === "chegando")
+    .filter(
+      (d) =>
+        d.estado === "chegou" ||
+        (d.estado !== "fechado" &&
+          d.distancia_m !== null &&
+          d.distancia_m <= LLEGUE_M),
+    )
     .sort(
       (a, b) => (a.distancia_m ?? Infinity) - (b.distancia_m ?? Infinity),
     )[0];

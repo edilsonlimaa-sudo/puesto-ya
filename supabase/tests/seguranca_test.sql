@@ -47,7 +47,7 @@ INSERT INTO permitidas (funcao, papel) VALUES
   ('public.apagar_conta', 'authenticated'),
   -- PY-309
   ('public.posicao_embarque', 'authenticated'),
-  ('public.aqui_estoy', 'authenticated'),
+  ('public.llegue', 'authenticated'),                     -- PY-335 (D-089)
   -- PY-313
   ('public.avaliar', 'authenticated'),                    -- PY-315
   ('public.salvar_identidade', 'authenticated'),

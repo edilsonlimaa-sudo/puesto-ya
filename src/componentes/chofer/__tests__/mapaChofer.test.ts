@@ -11,7 +11,7 @@ const ap = (
   id: string,
   over: Partial<{
     nome: string | null;
-    estado: "ativo" | "perto" | "chegando" | "fechado";
+    estado: "ativo" | "perto" | "chegou" | "fechado";
     lat: number | null;
     lng: number | null;
   }> = {},

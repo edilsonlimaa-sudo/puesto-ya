@@ -46,11 +46,10 @@ export const chofer = {
       s < 60
         ? `Última ubicación hace ${s} s`
         : `Última ubicación hace ${Math.floor(s / 60)} min`,
-    aquiEstoy: "Aquí estoy",
-    // D-087: com o minuto dela correndo (sem "minuto", D-066)
-    dicaNoEstaba: (nome: string | null) =>
-      `Si ${nome ?? "tu pasajero"} no sale, en un momento podrás marcar «No estaba».`,
-    avisada: (nome: string | null) => `Le avisamos a ${nome ?? "la pasajera"}`,
+    // [Llegué] (D-089): perto do pino; o servidor recusa longe (llegue_max_m)
+    llegue: "Llegué",
+    llegueLonge: (nome: string | null) =>
+      `Todavía no estás en la esquina de ${nome ?? "tu pasajero"}.`,
     libre: "Libre",
     ocupado: "Ocupado",
     // "Apartado · María": o nome vai embaixo, menor, no mesmo assento

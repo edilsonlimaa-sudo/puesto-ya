@@ -50,7 +50,7 @@ export const pasajero = {
     gpsImpreciso:
       "Tu ubicación no es exacta. Revisa que el pin esté en tu esquina.",
     pinoLonge: (distancia: string) =>
-      `Estás a ${distancia}. Camina hasta la esquina antes de apartar: cuando llegue el carro tendrás solo 1 minuto.`,
+      `Estás a ${distancia}. Camina hasta la esquina antes de apartar: el chofer te busca ahí.`,
     semGps: "No encontramos tu ubicación. Mueve el mapa hasta tu esquina.",
     activarUbicacion: "Activar ubicación",
     referenciaBloqueada: "Esa referencia no se puede usar.",
@@ -162,9 +162,8 @@ export const pasajero = {
     dejarDeCompartir: "Dejar de compartir",
     naoCompartindo: (nome: string) => `${nome} no ve dónde estás.`,
     volverACompartir: "Volver a compartir",
-    llegando: (nome: string) =>
-      `${nome} está llegando. Párate en la esquina: tienes 1 minuto.`,
-    acabou: "Se acabó tu minuto. Si ves el carro, sácale la mano.",
+    // [Llegué] do chofer (D-089): sem relógio
+    llegando: (nome: string) => `${nome} llegó`,
     semSinalChofer: (nome: string, d: string) =>
       `Sin señal de ${nome} · última vez a ${d}`,
     semSinalChoferSemDistancia: (nome: string) => `Sin señal de ${nome}`,
@@ -216,6 +215,8 @@ export const pasajero = {
     dejoDeRodar: (nome: string) => `${nome} dejó de rodar. Busca otro carro.`,
     vencido: (nome: string) =>
       `Tu puesto con ${nome} ya no está apartado. Busca otro carro.`,
+    // D-089: o chofer foi embora depois do Llegué sem marcar nada
+    siguio: (nome: string) => `${nome} siguió su camino.`,
     reporteRecibido: "Recibimos tu reporte. Lo revisamos nosotros.",
     buscarOtro: "Buscar otro carro",
     oChofer: "El chofer",

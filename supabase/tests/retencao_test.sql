@@ -6,14 +6,12 @@ SELECT plan(14);
 CREATE FUNCTION pg_temp.u(x text) RETURNS uuid LANGUAGE sql AS $$
   SELECT format('00000000-0000-0000-0138-0000000000%s', x)::uuid $$;
 
--- um apartado completo (busca, pedido, apartado, falta) que vai ficar com 91 dias
+-- um apartado completo (busca, pedido, apartado) que vai ficar com 91 dias
 SELECT testes.chofer_vindo(pg_temp.u('c1'), 9.75, -63.18, 300);
 CREATE TEMP TABLE b91 AS SELECT testes.busca(pg_temp.u('a1'), 9.75, -63.18) AS id;
 SELECT testes.chamar(pg_temp.u('c1'), format('SELECT public.responder_pedido(%L, ''si'')',
   testes.chamar(pg_temp.u('a1'), format('SELECT public.apartar(%L, %L, 1)', (SELECT id FROM b91), pg_temp.u('c1')))
     #>> '{pedido,id}'));
-INSERT INTO public.faltas (usuario_id, apartado_id, tipo, quantidade)
-SELECT passageiro_id, id, 'nao_estava', 1 FROM public.apartados WHERE busca_id = (SELECT id FROM b91);
 UPDATE public.buscas SET criada_em = interno.agora() - interval '91 days' WHERE id = (SELECT id FROM b91);
 
 -- um apartado de 31 dias (outra busca, outro chofer)
@@ -55,9 +53,8 @@ SELECT lives_ok($$ SELECT interno.reter_dados() $$, 'rodar duas vezes no mesmo d
 -- 91 dias: apagado, em cascata
 SELECT is((SELECT count(*) FROM public.buscas WHERE id = (SELECT id FROM b91)), 0::bigint, 'busca de 91 dias apagada');
 SELECT is((SELECT count(*) FROM public.pedidos WHERE passageiro_id = pg_temp.u('a1'))
-        + (SELECT count(*) FROM public.apartados WHERE passageiro_id = pg_temp.u('a1'))
-        + (SELECT count(*) FROM public.faltas WHERE usuario_id = pg_temp.u('a1')), 0::bigint,
-  'pedido, apartado e falta dela vão junto');
+        + (SELECT count(*) FROM public.apartados WHERE passageiro_id = pg_temp.u('a1')), 0::bigint,
+  'pedido e apartado dela vão junto');
 SELECT is((SELECT array_agg(estado ORDER BY estado) FROM public.sessoes_rodar
             WHERE chofer_id IN (pg_temp.u('c1'), pg_temp.u('c2'), pg_temp.u('c3'))),
   ARRAY['rodando', 'rodando'], 'sessão fora há 91 dias apagada; as que rodam ficam');

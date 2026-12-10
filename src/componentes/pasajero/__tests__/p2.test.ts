@@ -77,7 +77,7 @@ describe("avisoGps", () => {
     expect(a?.tipo).toBe("pinoLonge");
     if (a?.tipo === "pinoLonge") {
       expect(pasajero.p2.pinoLonge(metros(a.distanciaM))).toBe(
-        "Estás a 450 m. Camina hasta la esquina antes de apartar: cuando llegue el carro tendrás solo 1 minuto.",
+        "Estás a 450 m. Camina hasta la esquina antes de apartar: el chofer te busca ahí.",
       );
     }
     expect(avisoGps(gps(250), ESQUINA)).toBeNull();

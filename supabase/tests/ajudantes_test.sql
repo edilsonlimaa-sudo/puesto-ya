@@ -41,10 +41,10 @@ SELECT is(interno.erro('limite') ->> 'erro', 'limite', 'erro(limite) → {ok:fal
 SELECT throws_ok($$ SELECT interno.erro('inventado') $$, 'P0001', NULL, 'código fora da lista da §4.1 → exceção');
 
 -- ── param ───────────────────────────────────────────────────────────────────
-INSERT INTO public.parametros_ponta (ponta_norm, chave, valor) VALUES ('centro', 'chegada_m', 200);
-SELECT is(interno.param('chegada_m'), 150::numeric, 'param sem ponta → valor global');
-SELECT is(interno.param('chegada_m', 'centro'), 200::numeric, 'param com ponta sobrescrita → valor da ponta');
-SELECT is(interno.param('chegada_m', 'la cruz'), 150::numeric, 'param com outra ponta → valor global');
+INSERT INTO public.parametros_ponta (ponta_norm, chave, valor) VALUES ('centro', 'lista_raio_min_m', 200);
+SELECT is(interno.param('lista_raio_min_m'), 150::numeric, 'param sem ponta → valor global');
+SELECT is(interno.param('lista_raio_min_m', 'centro'), 200::numeric, 'param com ponta sobrescrita → valor da ponta');
+SELECT is(interno.param('lista_raio_min_m', 'la cruz'), 150::numeric, 'param com outra ponta → valor global');
 SELECT throws_ok($$ SELECT interno.param('nao_existe') $$, 'P0001', 'parâmetro inexistente: nao_existe', 'parâmetro inexistente → exceção');
 
 -- ── ponta_canonica ──────────────────────────────────────────────────────────

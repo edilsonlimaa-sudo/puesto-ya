@@ -4,16 +4,11 @@ const T = Date.parse("2026-12-06T12:00:00Z");
 const ate = "2026-12-06T12:05:00Z";
 
 describe("embarque da passageira (D-077)", () => {
-  it("só perto/chegando/tolerância e antes do embarque_ate do servidor", () => {
+  it("só perto/chegou e antes do embarque_ate do servidor", () => {
     expect(emEmbarque({ estado: "perto", embarque_ate: ate }, T)).toBe(true);
-    expect(emEmbarque({ estado: "chegando", embarque_ate: ate }, T)).toBe(true);
-    expect(emEmbarque({ estado: "tolerancia", embarque_ate: ate }, T)).toBe(
-      true,
-    );
+    expect(emEmbarque({ estado: "chegou", embarque_ate: ate }, T)).toBe(true);
     expect(emEmbarque({ estado: "ativo", embarque_ate: ate }, T)).toBe(false);
-    expect(
-      emEmbarque({ estado: "tolerancia_vencida", embarque_ate: ate }, T),
-    ).toBe(false);
+    expect(emEmbarque({ estado: "fechado", embarque_ate: ate }, T)).toBe(false);
     expect(
       emEmbarque({ estado: "perto", embarque_ate: ate }, Date.parse(ate)),
     ).toBe(false);

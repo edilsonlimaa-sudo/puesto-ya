@@ -1,7 +1,7 @@
 -- PY-306 · D-075: "José no se ha acercado", teto de 30 min e falta com margem de 10%.
 BEGIN;
 DELETE FROM public.sessoes_rodar;
-SELECT plan(9);
+SELECT plan(6);
 
 CREATE FUNCTION pg_temp.u(x text) RETURNS uuid LANGUAGE sql AS $$
   SELECT format('00000000-0000-0000-0306-0000000000%s', x)::uuid $$;
@@ -39,7 +39,6 @@ SELECT testes.avancar(60);  SELECT pg_temp.ping(1, 2885);
 SELECT testes.avancar(5);
 SELECT ok((pg_temp.sair(1) ->> 'ok')::boolean, '4 min sem cair 50 m: sai com "no se ha acercado"');
 SELECT is((pg_temp.a(1)).resultado, 'sem_aproximacao', 'resultado sem_aproximacao');
-SELECT is((SELECT count(*) FROM public.faltas WHERE apartado_id = pg_temp.id(1)), 0::bigint, 'sem falta para ninguém');
 
 -- 2: chofer sem ping há 2 min
 SELECT testes.avancar(-245);
@@ -47,17 +46,6 @@ UPDATE public.sessoes_rodar SET ultimo_ping_em = interno.agora() - interval '121
  WHERE chofer_id = pg_temp.u('c2') AND estado = 'rodando';
 UPDATE public.apartados SET ultima_queda_em = interno.agora() WHERE id = pg_temp.id(2);
 SELECT ok((pg_temp.sair(2) ->> 'ok')::boolean, 'carro sem sinal há 2 min: também sai');
-
--- falta de D-049 com margem max(100 m, 10%): menor 2000 m, toque a 2150 m não conta; a 2250 conta
-UPDATE public.apartados SET resultado = 'nao_chegou', estado = 'fechado', fechado_em = now(),
-       menor_distancia_m = 2000, dist_no_toque_m = 2150, trocou_sentido = false, ping_idade_no_toque_s = 5
- WHERE id = pg_temp.id(3);
-UPDATE public.usuarios SET teste = false WHERE id IN (pg_temp.u('c3'), pg_temp.u('a3'));
-SELECT is((SELECT conta_falta FROM painel.faltas_chofer WHERE apartado_id = pg_temp.id(3)), false,
-  'longe (menor 2 km): afastar 150 m não é falta (margem 200 m)');
-UPDATE public.apartados SET dist_no_toque_m = 2250 WHERE id = pg_temp.id(3);
-SELECT is((SELECT conta_falta FROM painel.faltas_chofer WHERE apartado_id = pg_temp.id(3)), true,
-  'afastar 250 m de 2 km é falta');
 
 SELECT * FROM finish();
 ROLLBACK;

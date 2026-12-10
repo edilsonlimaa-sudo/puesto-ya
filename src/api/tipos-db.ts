@@ -36,11 +36,9 @@ export type Database = {
       apartados: {
         Row: {
           aceito_em: string;
-          aqui_estoy_em: string | null;
           busca_id: string;
           chegou_em: string | null;
           chofer_id: string | null;
-          dist_no_toque_m: number | null;
           distancia_atual_m: number | null;
           embarque_ultimo_em: string | null;
           esquina: unknown;
@@ -55,29 +53,23 @@ export type Database = {
           passageiro_id: string | null;
           pedido_id: string;
           perto_em: string | null;
-          ping_idade_no_toque_s: number | null;
           puestos: number;
-          recibo_150_em: string | null;
           referencia: string | null;
           resposta_vencido: string | null;
           resultado: string | null;
-          sem_recibo: boolean;
           seq: number;
           sessao_id: string;
           subida_contestada: boolean;
           teto_em: string;
-          tolerancia_fim: string | null;
           trocou_sentido: boolean;
           ultima_queda_em: string | null;
         };
         ComputedFields: never;
         Insert: {
           aceito_em: string;
-          aqui_estoy_em?: string | null;
           busca_id: string;
           chegou_em?: string | null;
           chofer_id?: string | null;
-          dist_no_toque_m?: number | null;
           distancia_atual_m?: number | null;
           embarque_ultimo_em?: string | null;
           esquina: unknown;
@@ -92,28 +84,22 @@ export type Database = {
           passageiro_id?: string | null;
           pedido_id: string;
           perto_em?: string | null;
-          ping_idade_no_toque_s?: number | null;
           puestos: number;
-          recibo_150_em?: string | null;
           referencia?: string | null;
           resposta_vencido?: string | null;
           resultado?: string | null;
-          sem_recibo?: boolean;
           seq?: number;
           sessao_id: string;
           subida_contestada?: boolean;
           teto_em: string;
-          tolerancia_fim?: string | null;
           trocou_sentido?: boolean;
           ultima_queda_em?: string | null;
         };
         Update: {
           aceito_em?: string;
-          aqui_estoy_em?: string | null;
           busca_id?: string;
           chegou_em?: string | null;
           chofer_id?: string | null;
-          dist_no_toque_m?: number | null;
           distancia_atual_m?: number | null;
           embarque_ultimo_em?: string | null;
           esquina?: unknown;
@@ -128,18 +114,14 @@ export type Database = {
           passageiro_id?: string | null;
           pedido_id?: string;
           perto_em?: string | null;
-          ping_idade_no_toque_s?: number | null;
           puestos?: number;
-          recibo_150_em?: string | null;
           referencia?: string | null;
           resposta_vencido?: string | null;
           resultado?: string | null;
-          sem_recibo?: boolean;
           seq?: number;
           sessao_id?: string;
           subida_contestada?: boolean;
           teto_em?: string;
-          tolerancia_fim?: string | null;
           trocou_sentido?: boolean;
           ultima_queda_em?: string | null;
         };
@@ -502,52 +484,6 @@ export type Database = {
           versao_app?: string | null;
         };
         Relationships: [];
-      };
-      faltas: {
-        Row: {
-          apartado_id: string | null;
-          criado_em: string;
-          desconsiderada: boolean;
-          id: number;
-          quantidade: number;
-          tipo: string;
-          usuario_id: string | null;
-        };
-        ComputedFields: never;
-        Insert: {
-          apartado_id?: string | null;
-          criado_em?: string;
-          desconsiderada?: boolean;
-          id?: never;
-          quantidade: number;
-          tipo: string;
-          usuario_id?: string | null;
-        };
-        Update: {
-          apartado_id?: string | null;
-          criado_em?: string;
-          desconsiderada?: boolean;
-          id?: never;
-          quantidade?: number;
-          tipo?: string;
-          usuario_id?: string | null;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "faltas_apartado_id_fkey";
-            columns: ["apartado_id"];
-            isOneToOne: false;
-            referencedRelation: "apartados";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "faltas_usuario_id_fkey";
-            columns: ["usuario_id"];
-            isOneToOne: false;
-            referencedRelation: "usuarios";
-            referencedColumns: ["id"];
-          },
-        ];
       };
       fila_push: {
         Row: {
@@ -1232,7 +1168,6 @@ export type Database = {
         Returns: Json;
       };
       aprovar_conta_de_prueba: { Args: { p_usuario: string }; Returns: Json };
-      aqui_estoy: { Args: { p_apartado: string }; Returns: Json };
       atualizar_rodar: {
         Args: { p_dados?: Json; p_op: string };
         Returns: Json;
@@ -1276,6 +1211,7 @@ export type Database = {
       };
       fotos_para_apagar: { Args: { p_limite?: number }; Returns: Json };
       iniciar_verificacao: { Args: { p_tipo: string }; Returns: Json };
+      llegue: { Args: { p_apartado: string }; Returns: Json };
       marcar_fotos_apagadas: { Args: { p_caminhos: string[] }; Returns: Json };
       marcar_push: {
         Args: {

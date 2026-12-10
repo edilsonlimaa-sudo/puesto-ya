@@ -6,7 +6,6 @@ import {
   atualizarQueda,
   cacheUtil,
   CACHE_VALIDO_MS,
-  contagem,
   distanciaAtual,
   estadoAtivo,
   faseP5,
@@ -14,7 +13,6 @@ import {
   fracaoBarra,
   mostrarDijoQueSi,
   mostrarReportado,
-  msAteFimTolerancia,
   resultadoDoAviso,
   SEM_APROXIMACAO_MS,
   SEM_SINAL_APARTADO_MS,
@@ -42,7 +40,6 @@ const ap = (over: Partial<ApartadoPassageiro> = {}): ApartadoPassageiro => ({
   esquina_nome: "Av. Orinoco con Av. Juncal",
   referencia: null,
   distancia_m: 600,
-  tolerancia_fim: null,
   ultima_queda_em: null,
   ultimo_ping_em: null,
   aceito_em: "2026-12-06T10:00:00Z",
@@ -117,6 +114,15 @@ describe("faseP5", () => {
         .fase,
     ).toBe("nenhum");
   });
+  it("fechou depois do Llegué sem aviso: o chofer seguiu (D-089)", () => {
+    const f = faseP5({
+      aberto: null,
+      ultimo: ap({ estado: "chegou" }),
+      fimLocal: null,
+      aviso: undefined,
+    });
+    expect(f.fase === "fim" && f.resultado).toBe("chofer_saiu");
+  });
 });
 
 describe("fins", () => {
@@ -125,7 +131,8 @@ describe("fins", () => {
     expect(tipoFim("subiu_chofer")).toBe("marcoQueSubiste");
     expect(tipoFim("vencido")).toBe("buscarOtro");
     expect(textoFim("cancelado")).toBe("cancelado");
-    expect(textoFim("nao_chegou_valido")).toBe("cancelado");
+    expect(textoFim("nao_chegou")).toBe("cancelado");
+    expect(textoFim("chofer_saiu")).toBe("siguio");
     expect(textoFim("nao_estava")).toBe("noEstabas");
     expect(textoFim("chofer_nao_pode")).toBe("noPuedePasar");
     expect(textoFim("chofer_parou")).toBe("dejoDeRodar");
@@ -138,6 +145,7 @@ describe("fins", () => {
     );
     expect(t.dejoDeRodar("José")).toBe("José dejó de rodar. Busca otro carro.");
     expect(t.marcoQueSubiste("José")).toBe("José marcó que te subiste.");
+    expect(t.siguio("José")).toBe("José siguió su camino.");
     expect(t.longe("José", "600 m")).toBe("José está a 600 m");
     expect(t.perto("José", "400 m")).toBe("José se acerca · 400 m");
   });
@@ -182,27 +190,26 @@ describe("estadoAtivo (PY-175)", () => {
       "perto",
     );
   });
-  it("chegando e tolerancia: llegando; tolerancia_vencida: acabou", () => {
-    expect(estadoAtivo({ ...base, estado: "chegando" })).toBe("llegando");
-    expect(estadoAtivo({ ...base, estado: "tolerancia" })).toBe("llegando");
-    expect(estadoAtivo({ ...base, estado: "tolerancia_vencida" })).toBe(
-      "acabou",
+  it("chegou ([Llegué]): llegando; perto a 100 m continua perto (D-089)", () => {
+    expect(estadoAtivo({ ...base, estado: "chegou" })).toBe("llegando");
+    expect(estadoAtivo({ ...base, estado: "perto", distancia: 100 })).toBe(
+      "perto",
     );
   });
-  it("sem ping há mais de 40 s: sin señal; a tolerância vem antes", () => {
+  it("sem ping há mais de 40 s: sin señal; o Llegué vem antes", () => {
     const velho = { ...base, ultimoPing: T - 41_000 };
     expect(estadoAtivo({ ...velho, estado: "ativo" })).toBe("semSinal");
     expect(
       estadoAtivo({ ...base, ultimoPing: T - 40_000, estado: "ativo" }),
     ).toBe("longe");
-    expect(estadoAtivo({ ...velho, estado: "tolerancia" })).toBe("llegando");
+    expect(estadoAtivo({ ...velho, estado: "chegou" })).toBe("llegando");
     expect(estadoAtivo({ ...base, ultimoPing: null, estado: "ativo" })).toBe(
       "longe",
     );
   });
-  it("Ya me subí é o principal só no llegando e no acabou", () => {
+  it("Ya me subí é o principal só no llegando", () => {
     expect(subiPrincipal("llegando")).toBe(true);
-    expect(subiPrincipal("acabou")).toBe(true);
+    expect(subiPrincipal("perto")).toBe(false);
     expect(subiPrincipal("longe")).toBe(false);
     expect(subiPrincipal("semSinal")).toBe(false);
   });
@@ -215,20 +222,9 @@ describe("estadoAtivo (PY-175)", () => {
     ).toBe(Date.parse("2026-12-06T10:00:10Z"));
     expect(ultimoPingMs({ ultimo_ping_em: null }, undefined)).toBeNull();
   });
-  it("contagem m:ss", () => {
-    expect(contagem(60)).toBe("1:00");
-    expect(contagem(42)).toBe("0:42");
-    expect(contagem(5.9)).toBe("0:05");
-    expect(contagem(-3)).toBe("0:00");
-  });
   it("textos da spec", () => {
     const p = pasajero.p5;
-    expect(p.llegando("José")).toBe(
-      "José está llegando. Párate en la esquina: tienes 1 minuto.",
-    );
-    expect(p.acabou).toBe(
-      "Se acabó tu minuto. Si ves el carro, sácale la mano.",
-    );
+    expect(p.llegando("José")).toBe("José llegó");
     expect(p.semSinalChofer("José", "300 m")).toBe(
       "Sin señal de José · última vez a 300 m",
     );
@@ -325,14 +321,6 @@ describe("depois de No me he subido (contrato C7)", () => {
   });
 });
 
-describe("msAteFimTolerancia", () => {
-  it("1 s depois do fim; prazo vencido sem virar: de novo em 5 s", () => {
-    expect(msAteFimTolerancia(42)).toBe(43_000);
-    expect(msAteFimTolerancia(1)).toBe(2_000);
-    expect(msAteFimTolerancia(0)).toBe(5_000);
-  });
-});
-
 describe('"José no se ha acercado" (D-048, D-075)', () => {
   const T = Date.parse("2026-12-06T12:00:00Z");
   const base = {
@@ -388,7 +376,7 @@ describe('"José no se ha acercado" (D-048, D-075)', () => {
       }),
     ).toBe(true);
   });
-  it("[Seguir esperando] recomeça a conta; perto do fim (chegando, tolerância) nunca", () => {
+  it("[Seguir esperando] recomeça a conta; depois do Llegué nunca", () => {
     const agora = T + 10 * 60_000;
     expect(
       semAproximacao({ ...base, ultimoPing: agora, agoraServidor: agora }),
@@ -401,11 +389,7 @@ describe('"José no se ha acercado" (D-048, D-075)', () => {
         agoraServidor: agora,
       }),
     ).toBe(false);
-    for (const estado of [
-      "chegando",
-      "tolerancia",
-      "tolerancia_vencida",
-    ] as const)
+    for (const estado of ["chegou"] as const)
       expect(
         semAproximacao({
           ...base,
@@ -440,13 +424,7 @@ describe('"José no se ha acercado" (D-048, D-075)', () => {
 
 describe("fotoChofer (D-081, PY-324)", () => {
   it("aparece em todos os estados ativos", () => {
-    for (const estado of [
-      "ativo",
-      "perto",
-      "chegando",
-      "tolerancia",
-      "tolerancia_vencida",
-    ] as const)
+    for (const estado of ["ativo", "perto", "chegou"] as const)
       expect(fotoChofer({ estado, foto_chofer: "c/v/perfil.jpg" })).toBe(
         "c/v/perfil.jpg",
       );

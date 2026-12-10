@@ -1,15 +1,11 @@
-// Modo embarque da passageira (D-077), regras puras. Com o carro a < 400 m (perto,
-// chegando, tolerância) e até o `embarque_ate` do servidor, a P5 aberta manda a posição
+// Modo embarque da passageira (D-077), regras puras. Com o carro a < 400 m (perto, ou
+// depois do [Llegué], D-089) e até o `embarque_ate` do servidor, a P5 aberta manda a posição
 // dela a cada 3 s só para o chofer do apartado; o servidor só repassa a ≤ 150 m do pino.
 import type { ApartadoPassageiro, RespostaEmbarque } from "@/api/tipos";
 
 export const INTERVALO_EMBARQUE_MS = 3000;
 
-const ESTADOS_EMBARQUE: ApartadoPassageiro["estado"][] = [
-  "perto",
-  "chegando",
-  "tolerancia",
-];
+const ESTADOS_EMBARQUE: ApartadoPassageiro["estado"][] = ["perto", "chegou"];
 
 /** O apartado está no embarque agora (relógio do servidor)? */
 export function emEmbarque(

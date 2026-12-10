@@ -46,7 +46,6 @@ import {
   apoioEspera,
   atualizarQueda,
   cacheUtil,
-  contagem,
   distanciaAtual,
   estadoAtivo,
   faseP5,
@@ -54,7 +53,6 @@ import {
   fracaoBarra,
   mostrarDijoQueSi,
   mostrarReportado,
-  msAteFimTolerancia,
   semAproximacao,
   subiPrincipal,
   textoFim,
@@ -68,7 +66,7 @@ import {
   pontosDoMapa,
 } from "@/componentes/pasajero/p5";
 import { cor, espaco, raio } from "@/componentes/tema";
-import { agoraServidor, segundosAte } from "@/estado/relogio";
+import { agoraServidor } from "@/estado/relogio";
 import { useLocal } from "@/estado/store";
 import { useAvisos } from "@/servicos/caixaAvisos";
 import { Mapa, type MarcadorMapa } from "@/servicos/mapa";
@@ -79,7 +77,6 @@ import { t } from "@/textos/es";
 
 const tx = t.pasajero.p5;
 const NATIVO = Platform.OS !== "web";
-const VIGIAR_MS = 5000;
 
 function nomeCarro(ap: ApartadoPassageiro): string {
   return [ap.carro.modelo, ap.carro.cor].filter(Boolean).join(" ");
@@ -100,13 +97,12 @@ export default function P5() {
   const estado = useEstado();
   const offline = useLocal((x) => x.online === false);
   const diferenca = useLocal((x) => x.diferencaRelogioMs);
-  // Relógio da tela: 1 s na contagem da tolerância, 5 s no resto ("Sin señal de José").
+  // Relógio da tela: 5 s ("Sin señal de José", embarque). Sem contagem (D-089).
   const [agora, setAgora] = useState(agoraMs);
-  const [rapido, setRapido] = useState(false);
   useEffect(() => {
-    const id = setInterval(() => setAgora(agoraMs()), rapido ? 1000 : 5000);
+    const id = setInterval(() => setAgora(agoraMs()), 5000);
     return () => clearInterval(id);
-  }, [rapido]);
+  }, []);
 
   // Sem estado do servidor (abriu sem rede): o apartado_cache (arq §9.6).
   const [cache, setCache] = useState<ApartadoCache | null>(null);
@@ -189,41 +185,13 @@ export default function P5() {
     if (nenhum) router.replace("/destino" as Href);
   }, [nenhum]);
 
-  // O canal trouxe outro estado (chegou aos 150 m, tolerância): busca o estado real,
-  // que traz o tolerancia_fim da contagem.
+  // O canal trouxe outro estado (perto, chegou): busca o estado real.
   const estadoCanal = posicao?.estado;
   const estadoTela = f.fase === "ativo" ? f.apartado.estado : null;
   useEffect(() => {
     if (estadoCanal && estadoTela && estadoCanal !== estadoTela)
       void queryClient.invalidateQueries({ queryKey: CHAVES.estado });
   }, [estadoCanal, estadoTela]);
-  // chegando → tolerancia (recibo do B5 ou 30 s) e tolerancia → tolerancia_vencida vêm
-  // do servidor sem aviso à passageira nem ping novo:
-  // - em chegando (no máximo ~30 s), a tela busca o estado a cada 5 s;
-  // - em tolerancia, uma busca só, 1 s depois do tolerancia_fim (relógio do servidor);
-  //   se o cron ainda não virou, a resposta nova rearma e tenta em 5 s.
-  const vigiarChegando = !offline && estadoTela === "chegando";
-  useEffect(() => {
-    if (!vigiarChegando) return;
-    const id = setInterval(
-      () => void queryClient.invalidateQueries({ queryKey: CHAVES.estado }),
-      VIGIAR_MS,
-    );
-    return () => clearInterval(id);
-  }, [vigiarChegando]);
-  const fimTolerancia =
-    !offline && f.fase === "ativo" && f.apartado.estado === "tolerancia"
-      ? f.apartado.tolerancia_fim
-      : null;
-  useEffect(() => {
-    if (!fimTolerancia) return;
-    const id = setTimeout(
-      () => void queryClient.invalidateQueries({ queryKey: CHAVES.estado }),
-      msAteFimTolerancia(segundosAte(fimTolerancia, diferenca)),
-    );
-    return () => clearTimeout(id);
-  }, [fimTolerancia, diferenca, estado.dataUpdatedAt]);
-
   // apartado_cache: guarda a cada ping com o apartado aberto; some no fim.
   const doServidor = estado.data?.apartado ?? null;
   const fim = f.fase === "fim";
@@ -514,13 +482,10 @@ export default function P5() {
       seguirDesde: seguirDesde?.id === ap.id ? seguirDesde.em : null,
       agoraServidor: agoraSrv,
     });
-  if (rapido !== (ea === "llegando")) setRapido(ea === "llegando");
   const titulo = (() => {
     switch (ea) {
       case "llegando":
         return tx.llegando(nome);
-      case "acabou":
-        return tx.acabou;
       case "semSinal":
         return d
           ? tx.semSinalChofer(nome, d)
@@ -531,17 +496,9 @@ export default function P5() {
         return d ? tx.longe(nome, d) : tx.barraSemDistancia(nome);
     }
   })();
-  // 1:00 até o servidor marcar o início (recibo do B5 ou 30 s); depois, o tolerancia_fim.
-  const relogio =
-    ea !== "llegando"
-      ? null
-      : ap.tolerancia_fim
-        ? contagem(segundosAte(ap.tolerancia_fim, diferenca, agora))
-        : contagem(60);
   const semSinal = ea === "semSinal";
   const principal = subiPrincipal(ea);
-  const fracao =
-    ea === "llegando" || ea === "acabou" ? 1 : fracaoBarra(distancia, maior);
+  const fracao = ea === "llegando" ? 1 : fracaoBarra(distancia, maior);
 
   const marcadores: MarcadorMapa[] = [];
   if (esquina)
@@ -691,20 +648,9 @@ export default function P5() {
                 <Icone nome="semSinal" cor={cor.noiteTexto2} tamanho={26} />
               </View>
             )}
-            <Text
-              style={[s.titulo, relogio !== null && s.tituloLlegando]}
-              testID="p5-titulo"
-            >
+            <Text style={s.titulo} testID="p5-titulo">
               {titulo}
             </Text>
-            {relogio !== null && (
-              <Text
-                style={[s.relogio, !aberta && s.relogioResumido]}
-                testID="p5-contagem"
-              >
-                {relogio}
-              </Text>
-            )}
           </View>
           {aberta && (ea === "longe" || ea === "perto") && (
             <Text style={s.apoio} testID="p5-apoio">
@@ -974,16 +920,6 @@ const s = StyleSheet.create({
     fontWeight: "700",
     letterSpacing: -0.6,
     color: cor.branco,
-  },
-  tituloLlegando: { fontSize: 22, lineHeight: 27 },
-  relogioResumido: { fontSize: 40, lineHeight: 46 },
-  relogio: {
-    fontSize: 58,
-    lineHeight: 64,
-    fontWeight: "700",
-    letterSpacing: -2,
-    color: cor.amarelo,
-    fontVariant: ["tabular-nums"],
   },
   apoio: {
     fontSize: 15,

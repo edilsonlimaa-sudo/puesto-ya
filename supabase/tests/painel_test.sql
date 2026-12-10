@@ -1,7 +1,7 @@
--- PY-221 · views do Studio (K-1, K-8, K-11, faltas_chofer de D-049) · PY-223 · saúde (arq §11.2, §11.3)
+-- PY-221 · views do Studio (K-1, K-8, K-11; faltas_chofer saiu com a D-089) · PY-223 · saúde (arq §11.2, §11.3)
 BEGIN;
 DELETE FROM public.sessoes_rodar;
-SELECT plan(14);
+SELECT plan(11);
 
 CREATE FUNCTION pg_temp.u(x text) RETURNS uuid LANGUAGE sql AS $$
   SELECT format('00000000-0000-0000-0221-0000000000%s', x)::uuid $$;
@@ -17,23 +17,14 @@ END $$;
 CREATE TEMP TABLE ap AS SELECT n, pg_temp.apartar(n) AS id FROM generate_series(1, 5) n;
 CREATE FUNCTION pg_temp.id(n int) RETURNS uuid LANGUAGE sql AS $$ SELECT id FROM ap WHERE ap.n = $1 $$;
 
--- ── faltas_chofer (D-049): 4 "José no llegó" ───────────────────────────────
--- 1 se afastando (≥ menor + 100), 2 se aproximando, 3 trocou de sentido, 4 sem ping há 121 s
+-- ── "José no llegó": só resultado, sem view de faltas (D-089) ──────────────────
 UPDATE public.apartados x SET estado = 'fechado', resultado = 'nao_chegou', fechado_em = interno.agora(),
-       menor_distancia_m = v.menor, dist_no_toque_m = v.dist, trocou_sentido = v.trocou, ping_idade_no_toque_s = v.idade
-  FROM (VALUES (1, 200, 300, false, 10), (2, 200, 250, false, 10), (3, 400, 400, true, 10), (4, 120, 150, false, 121))
-       AS v(n, menor, dist, trocou, idade)
+       menor_distancia_m = v.menor, trocou_sentido = v.trocou
+  FROM (VALUES (1, 200, false), (2, 200, false), (3, 400, true), (4, 120, false)) AS v(n, menor, trocou)
  WHERE x.id = pg_temp.id(v.n);
-SELECT is((SELECT array_agg(conta_falta ORDER BY chofer_telefone IS NULL, apartado_id = pg_temp.id(1) DESC,
-                            apartado_id = pg_temp.id(2) DESC, apartado_id = pg_temp.id(3) DESC)
-             FROM painel.faltas_chofer WHERE apartado_id IN (pg_temp.id(1), pg_temp.id(2), pg_temp.id(3), pg_temp.id(4))),
-  ARRAY[true, false, true, true], 'D-049: afastando, trocou de sentido ou sem ping > 2 min contam; se aproximando, não');
-SELECT is((SELECT sinal_fraco FROM painel.faltas_chofer WHERE apartado_id = pg_temp.id(4)), true,
-  'a ≤ 150 m da esquina: sinal fraco');
+SELECT hasnt_view('painel', 'faltas_chofer', 'D-089: sem a view de faltas do chofer');
 UPDATE public.usuarios SET teste = true WHERE id = pg_temp.u('c2');
-SELECT is((SELECT count(*) FROM painel.faltas_chofer WHERE apartado_id = pg_temp.id(2)), 0::bigint, 'conta de teste fica fora');
 UPDATE public.usuarios SET testador = true WHERE id = pg_temp.u('a3');
-SELECT ok((SELECT testador FROM painel.faltas_chofer WHERE apartado_id = pg_temp.id(3)), 'coluna testador para filtrar');
 
 -- ── K-1 ────────────────────────────────────────────────────────────────────
 SELECT testes.chamar(pg_temp.u('c5'), format('SELECT public.acao_apartado(%L, ''subiu'')', pg_temp.id(5)));

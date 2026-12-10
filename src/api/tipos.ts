@@ -20,6 +20,8 @@ export type CodigoErro =
   | "invalido"
   | "suspenso"
   | "ja_reportado"
+  /** D-089: [Llegué] longe demais do pino (llegue_max_m). */
+  | "longe"
   /** D-080: conta não aprovada tentou apartar ou sair a rodar (diálogo de verificacao.ts). */
   | "nao_aprovado"
   /** C3: a cédula já é de outra conta. */
@@ -40,8 +42,6 @@ export type Resposta<T> = RespostaOk<T> | RespostaErro;
 
 // ── config_app ───────────────────────────────────────────────────────────────
 export type ChaveParametro =
-  | "chegada_m"
-  | "tolerancia_s"
   | "pedido_resposta_s"
   | "pedido_folga_s"
   | "recibo_pedido_s"
@@ -56,7 +56,8 @@ export type ChaveParametro =
   | "lista_max_carros"
   | "arredondar_m"
   | "apartado_max_min"
-  | "vencer_apos_tolerancia_min";
+  | "llegue_max_m"
+  | "saida_apos_llegue_m";
 
 export interface ConfigApp {
   parametros: Record<ChaveParametro, number>;
@@ -168,25 +169,20 @@ export interface PedidoChofer {
 /** Pedido aberto: a forma depende do papel. */
 export type PedidoEstado = PedidoPassageiro | PedidoChofer;
 
-export type EstadoApartado =
-  | "ativo"
-  | "perto"
-  | "chegando"
-  | "tolerancia"
-  | "tolerancia_vencida"
-  | "fechado";
+/** D-089: `chegou` = o chofer apertou [Llegué]; não há mais tolerância. */
+export type EstadoApartado = "ativo" | "perto" | "chegou" | "fechado";
 export type ResultadoApartado =
   | "subiu_chofer"
   | "subiu_passageiro"
   | "nao_estava"
   | "cancelado"
-  | "nao_chegou" // v1: só o toque; a view do Studio classifica (D-060)
-  | "nao_chegou_valido"
-  | "nao_chegou_invalido"
+  | "nao_chegou" // "José no llegó": só métrica, sem falta (D-089)
   | "sem_aproximacao"
   | "chofer_nao_pode"
   | "chofer_parou"
-  | "vencido";
+  | "vencido"
+  /** D-089: afastou-se depois do Llegué sem marcar nada (A10 ao chofer, sem push a ela) */
+  | "chofer_saiu";
 
 /** Apartado da passageira (P5; interno.apartado_para_passageiro). */
 export interface ApartadoPassageiro {
@@ -199,7 +195,8 @@ export interface ApartadoPassageiro {
   esquina_nome: string | null;
   referencia: string | null;
   distancia_m: number | null;
-  tolerancia_fim: string | null;
+  /** D-089: quando o chofer apertou [Llegué] */
+  chegou_em?: string | null;
   ultima_queda_em: string | null;
   ultimo_ping_em: string | null;
   aceito_em: string;
@@ -226,15 +223,16 @@ export interface ApartadoChofer {
   /** Resposta ao A10 ("¿Se montó María?"). */
   resposta_vencido: "si" | "no" | null;
   distancia_m: number | null;
-  tolerancia_fim: string | null;
+  /** D-089: quando apertou [Llegué] */
+  chegou_em?: string | null;
+  /** D-089: a ≤ llegue_max_m do pino, antes do Llegué: mostra o botão */
+  pode_llegar?: boolean;
   seq: number;
   /** esquina do apartado para o pino do mapa da CH3 (D-076); servidor velho: ausente */
   lat?: number | null;
   lng?: number | null;
   /** D-077: até quando vale o embarque (null = fora dele) */
   embarque_ate?: string | null;
-  /** último [Aquí estoy] (D-077) */
-  aqui_estoy_em?: string | null;
   /** PY-315 (D-081): caminho da foto dela no bucket; só com o apartado ativo */
   foto?: string | null;
 }
@@ -521,13 +519,16 @@ export type RespostaPedirCodigo =
   | { ok: false; erro: "numero_invalido" | "limite" | "teto" | "servidor" };
 
 // ── Avisos e Realtime (arq §6.1; spec §3) ────────────────────────────────────
-/** A2–A11 do chofer; B1, B3a (No), B3b (sem resposta), B4–B11 do passageiro. A1 é local; B2 saiu (D-052). */
+/**
+ * A2–A11 do chofer; B1, B3a (No), B3b (sem resposta), B4–B10 do passageiro. A1 é local; B2 saiu
+ * (D-052). A6, A7 e B11 saíram com a D-089; o B5 agora é "José llegó".
+ */
 export type TipoAviso =
-  | `A${2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11}`
+  | `A${2 | 3 | 4 | 5 | 8 | 9 | 10 | 11}`
   | "B1"
   | "B3a"
   | "B3b"
-  | `B${4 | 5 | 6 | 7 | 8 | 9 | 10 | 11}`;
+  | `B${4 | 5 | 6 | 7 | 8 | 9 | 10}`;
 
 /** O mesmo envelope chega pelo Realtime (evento `aviso`) e pelo push (`data.aviso`, em string). */
 export interface EnvelopeAviso {

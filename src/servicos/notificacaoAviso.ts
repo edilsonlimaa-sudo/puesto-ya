@@ -11,12 +11,7 @@ export type CanalAndroid = "rodando" | "pedido" | "llegando" | "avisos";
 
 /** Categorias com botões (spec §3): o toque responde sem abrir o app (pela task). */
 export type Categoria =
-  | "pedido"
-  | "tolerancia"
-  | "vencido"
-  | "sigues"
-  | "rodando"
-  | "rodando_llegando";
+  "pedido" | "vencido" | "sigues" | "rodando" | "rodando_llegando";
 export const CATEGORIA_PEDIDO = "pedido";
 
 /** Um botão: id da ação, texto e se abre o app (só o [Dejar de rodar] da fixa, arq §7.5). */
@@ -26,7 +21,7 @@ export interface BotaoNotificacao {
   abreApp?: boolean;
 }
 
-/** Botões da fixa: o primeiro muda para "Se montó María" a ≤ 150 m (D-054). */
+/** Botões da fixa: o primeiro muda para "Se montó María" na esquina dela (D-054, D-089). */
 export function botoesFixa(nomeChegando?: string | null): BotaoNotificacao[] {
   return [
     nomeChegando === undefined
@@ -44,13 +39,6 @@ export const CATEGORIAS: { id: Categoria; acoes: BotaoNotificacao[] }[] = [
     acoes: [
       { id: "no", titulo: avisos.a2.no },
       { id: "si", titulo: avisos.a2.si },
-    ],
-  },
-  {
-    id: "tolerancia",
-    acoes: [
-      { id: "esperar", titulo: avisos.botoes.esperoUnPoco },
-      { id: "nao_estava", titulo: avisos.botoes.noEstaba },
     ],
   },
   {
@@ -74,12 +62,12 @@ export interface NotificacaoAviso {
   canal: CanalAndroid;
   titulo: string;
   corpo?: string;
-  /** botões: A2 [No] [Sí, paso], A7 [Espero un poco más] [No estaba], A9 [Sí] [Dejar de rodar], A10 [Sí] [No] */
+  /** botões: A2 [No] [Sí, paso], A9 [Sí] [Dejar de rodar], A10 [Sí] [No] */
   categoria?: Categoria;
   /** fala uma vez por aviso_id (efeito) */
   voz?: string;
-  /** recibo ao servidor (efeito): A2 → pedido, B5 → chegada */
-  recibo?: "pedido" | "chegada";
+  /** recibo ao servidor (efeito): só o A2 (o da chegada saiu com a D-089) */
+  recibo?: "pedido";
   /**
    * Tira a anterior antes de postar: A3/A4 substituem o A2 sem som, e só trocar
    * o conteúdo não corta o som de ~10 s do canal `pedido` (spec CH2).
@@ -158,13 +146,6 @@ export function notificacaoDe(env: EnvelopeAviso): NotificacaoAviso {
       return { canal: "rodando", titulo: avisos.a4, tirarAntes: true };
     case "A5":
       return simples(avisos.a5(nome), { voz: avisos.a5(nome) });
-    case "A6":
-      return simples(avisos.a6(nome), { voz: avisos.a6(nome) });
-    case "A7":
-      return simples(avisos.a7(nome), {
-        voz: avisos.a7(nome),
-        categoria: "tolerancia",
-      });
     case "A8":
       return simples(avisos.a8(nome), { voz: avisos.a8(nome) });
     case "A9":
@@ -185,13 +166,18 @@ export function notificacaoDe(env: EnvelopeAviso): NotificacaoAviso {
       });
     case "B4":
       return simples(avisos.b4(chofer, metros(numero(d.distancia_m) ?? 400)));
-    case "B5":
+    case "B5": {
+      // [Llegué] (D-089): "José llegó" · "Corsa gris · AB 123 CD", sem relógio
+      const carro = [texto(d.modelo), texto(d.cor)].filter(Boolean).join(" ");
+      const p = texto(d.placa);
+      const corpo = [carro, p ? placa(p) : null].filter(Boolean).join(" · ");
       return {
         canal: "llegando",
         titulo: avisos.b5(chofer),
-        recibo: "chegada",
+        ...(corpo ? { corpo } : {}),
         tirarAntes: false,
       };
+    }
     case "B6":
       return simples(avisos.b6(chofer));
     case "B7":
@@ -202,18 +188,6 @@ export function notificacaoDe(env: EnvelopeAviso): NotificacaoAviso {
       return simples(avisos.b9(chofer));
     case "B10":
       return simples(avisos.b10(chofer));
-    case "B11": {
-      // "José está aquí" · "Corsa gris · AB 123 CD"
-      const carro = [texto(d.modelo), texto(d.cor)].filter(Boolean).join(" ");
-      const p = texto(d.placa);
-      const corpo = [carro, p ? placa(p) : null].filter(Boolean).join(" · ");
-      return {
-        canal: "llegando",
-        titulo: avisos.b11(chofer),
-        ...(corpo ? { corpo } : {}),
-        tirarAntes: false,
-      };
-    }
   }
 }
 
@@ -272,9 +246,7 @@ export type AcaoNotificacao =
   /** fixa A1: [Dejar de rodar] abre a CH3 no diálogo (arq §7.5) */
   | { tipo: "abrir_deixar" }
   | { tipo: "sigues"; motivo?: "silencios" | "parado" }
-  | { tipo: "deixar_de_rodar"; motivo?: "silencios" | "parado" }
-  /** A7 "Espero un poco más": nada no servidor; tira a notificação e avisa a CH3 (spec CH3) */
-  | { tipo: "esperar"; apartado: string };
+  | { tipo: "deixar_de_rodar"; motivo?: "silencios" | "parado" };
 
 /** Toque num botão → o que fazer. Toque no corpo ou botão desconhecido → null (abre o app). */
 export function acaoDaNotificacao(
@@ -298,11 +270,6 @@ export function acaoDaNotificacao(
     case "A2":
       return acao === "si" || acao === "no"
         ? { tipo: "responder_pedido", pedido: id, resposta: acao }
-        : null;
-    case "A7":
-      if (acao === "esperar") return { tipo: "esperar", apartado: id };
-      return acao === "nao_estava"
-        ? { tipo: "acao_apartado", apartado: id, acao: "nao_estava" }
         : null;
     case "A10":
       if (acao === "si")

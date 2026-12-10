@@ -28,8 +28,6 @@ const TODOS: TipoAviso[] = [
   "A3",
   "A4",
   "A5",
-  "A6",
-  "A7",
   "A8",
   "A9",
   "A10",
@@ -44,14 +42,13 @@ const TODOS: TipoAviso[] = [
   "B8",
   "B9",
   "B10",
-  "B11",
 ];
 
 describe("notificação do aviso (spec §3)", () => {
-  it("B11 [Aquí estoy] (D-077): canal llegando, carro e placa no corpo", () => {
+  it("B5 [Llegué] (D-089): canal llegando, carro e placa no corpo, sem recibo", () => {
     expect(
       notificacaoDe(
-        env("B11", {
+        env("B5", {
           nome_chofer: "José",
           modelo: "Corsa",
           cor: "gris",
@@ -60,11 +57,11 @@ describe("notificação do aviso (spec §3)", () => {
       ),
     ).toEqual({
       canal: "llegando",
-      titulo: "José está aquí",
+      titulo: "José llegó",
       corpo: "Corsa gris · AB 123 CD",
       tirarAntes: false,
     });
-    expect(notificacaoDe(env("B11", {})).corpo).toBeUndefined();
+    expect(notificacaoDe(env("B5", {})).corpo).toBeUndefined();
   });
 
   it("A2: título, texto, ações, voz sem Av. e recibo", () => {
@@ -125,7 +122,7 @@ describe("notificação do aviso (spec §3)", () => {
     );
   });
 
-  it("A3/A4 tiram o A2 e repostam sem som; B5 no canal llegando com recibo", () => {
+  it("A3/A4 tiram o A2 e repostam sem som; B5 no canal llegando sem recibo", () => {
     expect(notificacaoDe(env("A3"))).toMatchObject({
       canal: "rodando",
       tirarAntes: true,
@@ -133,8 +130,7 @@ describe("notificação do aviso (spec §3)", () => {
     expect(notificacaoDe(env("A4")).titulo).toBe("Cancelaron el pedido.");
     expect(notificacaoDe(env("B5", { nome_chofer: "José" }))).toEqual({
       canal: "llegando",
-      titulo: "José está llegando. Párate en la esquina: tienes 1 minuto.",
-      recibo: "chegada",
+      titulo: "José llegó",
       tirarAntes: false,
     });
   });
@@ -172,12 +168,11 @@ describe("notificação do aviso (spec §3)", () => {
       expect(n.titulo.length).toBeGreaterThan(0);
       const cat = {
         A2: "pedido",
-        A7: "tolerancia",
         A9: "sigues",
         A10: "vencido",
       } as Record<string, string>;
       expect(n.categoria).toBe(cat[tipo]);
-      expect(!!n.voz).toBe(["A2", "A5", "A6", "A7", "A8"].includes(tipo));
+      expect(!!n.voz).toBe(["A2", "A5", "A8"].includes(tipo));
     }
   });
 
@@ -215,12 +210,7 @@ describe("notificação do aviso (spec §3)", () => {
       pedido: "e-1",
       resposta: "no",
     });
-    expect(a("A7", "esperar")).toEqual({ tipo: "esperar", apartado: "e-1" });
-    expect(a("A7", "nao_estava")).toEqual({
-      tipo: "acao_apartado",
-      apartado: "e-1",
-      acao: "nao_estava",
-    });
+    expect(a("A7", "nao_estava")).toBeNull(); // saiu com a D-089
     expect(a("A10", "si")).toEqual({
       tipo: "acao_apartado",
       apartado: "e-1",
@@ -247,18 +237,7 @@ describe("notificação do aviso (spec §3)", () => {
 
   it("toda categoria usada tem botões registrados, com os textos da spec", () => {
     const ids = CATEGORIAS.map((c) => c.id).sort();
-    expect(ids).toEqual([
-      "pedido",
-      "rodando",
-      "sigues",
-      "tolerancia",
-      "vencido",
-    ]);
-    const tol = CATEGORIAS.find((c) => c.id === "tolerancia")!;
-    expect(tol.acoes.map((x) => x.titulo)).toEqual([
-      "Espero un poco más",
-      "No estaba",
-    ]);
+    expect(ids).toEqual(["pedido", "rodando", "sigues", "vencido"]);
   });
 
   it("dados da notificação e as vencidas", () => {

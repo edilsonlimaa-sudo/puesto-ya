@@ -239,8 +239,9 @@ export const rpc = {
       p_precisao_m: p?.precisaoM ?? null,
     }),
   /** PY-309 · D-077: [Aquí estoy] do chofer a ≤ 150 m → B11 para ela */
-  aquiEstoy: (apartado: string) =>
-    chamar<{ enviado: true }>("aqui_estoy", { p_apartado: apartado }),
+  /** PY-335 (D-089): [Llegué]; `longe` acima de llegue_max_m */
+  llegue: (apartado: string) =>
+    chamar<{ apartado: ApartadoChofer }>("llegue", { p_apartado: apartado }),
   /** PY-107 */
   acaoApartado: (apartado: string, a: AcaoApartado) =>
     chamar<{
@@ -310,7 +311,7 @@ export const rpc = {
     }),
   /** PY-025/PY-027 */
   recibo: (a: {
-    tipo: "pedido" | "chegada";
+    tipo: "pedido";
     id: string;
     /** O toque na resposta já vale como recibo: não chame `recibo` com ele. */
     canal: "realtime" | "push";
@@ -318,7 +319,6 @@ export const rpc = {
     chamar<{
       estado: string;
       expira_em?: string;
-      tolerancia_fim?: string;
     }>("recibo", {
       p_tipo: a.tipo,
       p_id: a.id,

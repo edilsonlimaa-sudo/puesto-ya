@@ -37,8 +37,8 @@ export interface Decisao {
   canal: CanalAviso;
 }
 
-// os mesmos de interno.avisar: A2–A11, B1, B3a, B3b, B4–B11
-const TIPO = /^(A([2-9]|1[01])|B(1|3[ab]|[4-9]|1[01]))$/;
+// os do app em interno.avisar: A2–A5, A8–A11, B1, B3a, B3b, B4–B10 (A6, A7 e B11 saíram, D-089)
+const TIPO = /^(A([2-58-9]|1[01])|B(1|3[ab]|[4-9]|10))$/;
 
 /** Confere o envelope que veio de fora (Realtime ou push). Inválido = null. */
 export function lerEnvelope(x: unknown): EnvelopeAviso | null {
