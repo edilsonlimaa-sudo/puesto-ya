@@ -3,14 +3,15 @@
 //
 // Para a trilha Passageiro (o chofer de teste José, +584140000011, faz o outro lado):
 //   npm run cena -- chofer-perto <tel-passageira> [metros=600] [--manter <min>]
-//                                                   José rodando para a ponta da busca aberta
-//                                                   dela, vindo do sul a N metros; com --manter,
+//                                                   José rodando no trayecto e no sentido da
+//                                                   busca aberta dela (entra nele se precisar),
+//                                                   vindo do sul a N metros; com --manter,
 //                                                   segue mandando ping e se aproximando
 //   npm run cena -- atender <si|no> [espera_s=3]    espera o próximo pedido para o José (até 90 s),
 //                                                   dá o recibo na hora e responde depois de N s
 //   npm run cena -- andar <m> [<m> …]               o José manda pings a essas distâncias da
 //                                                   esquina do apartado dele, 4 s entre eles
-//                                                   (≤ 400 m: B4; ≤ 150 m: B5 e a tolerância)
+//                                                   (≤ 400 m: B4; o B5 vem do [Llegué], D-089)
 //   npm run cena -- chofer <acao>                   ação do José no apartado: subiu, nao_estava,
 //                                                   nao_vou_poder_passar, vencido_si, vencido_no,
 //                                                   deixar (deixa de rodar)
@@ -58,34 +59,52 @@ function apartadoDoChofer(ch) {
   return { id, lat: Number(lat), lng: Number(lng) };
 }
 
-/** A outra ponta do letreiro de teste: precisa ser diferente da ponta da busca. */
-const outraPonta = (p) =>
-  p.trim().toLowerCase() === "centro" ? "Tipuro" : "Centro";
-
-/** José rodando para a ponta da busca aberta da passageira, vindo do sul a `metros`. */
-function choferPerto(telPass, metros = 600) {
-  const pa = uid(telPass);
-  const ch = uid(telChofer);
+/**
+ * O alvo da busca aberta (trayecto e sentido) e a esquina. A busca ainda guarda só a ponta
+ * de destino: usa o trayecto de teste "Centro ⇄ <ponta>" (ou "Tipuro ⇄ Centro"), indo
+ * para ela.
+ */
+function alvoDaBusca(pa) {
   const b =
-    sql(`select b.ponta, extensions.st_y(b.esquina::extensions.geometry), extensions.st_x(b.esquina::extensions.geometry)
-                   from public.buscas b where b.passageiro_id = ${lit(pa)} and b.encerrada_em is null
-                  order by b.criada_em desc limit 1`);
+    sql(`select testes.trayecto(case when interno.normalizar(b.ponta) = 'centro' then 'Tipuro' else 'Centro' end,
+                                 btrim(b.ponta))::text || '_b',
+                 extensions.st_y(b.esquina::extensions.geometry), extensions.st_x(b.esquina::extensions.geometry)
+            from public.buscas b where b.passageiro_id = ${lit(pa)} and b.encerrada_em is null
+           order by b.criada_em desc limit 1`);
   if (!b)
     throw new Error(
       "Essa passageira não tem busca aberta (marque a esquina na P2 antes).",
     );
-  const [ponta, lat, lng] = b.split("|");
-  // sessão nova para a ponta dela (a de antes, se houver, sai)
+  const [alvo, lat, lng] = b.split("|");
+  const [trayecto, sentido] = alvo.split("_");
+  return { trayecto, sentido, lat: Number(lat), lng: Number(lng) };
+}
+
+/** José rodando no trayecto e sentido da busca aberta da passageira, vindo do sul a `metros`. */
+function choferPerto(telPass, metros = 600) {
+  const pa = uid(telPass);
+  const ch = uid(telChofer);
+  const { trayecto, sentido, lat, lng } = alvoDaBusca(pa);
+  // sessão nova no trayecto dela (a de antes, se houver, sai); ele entra no trayecto
+  // sem passar pelo limite de 3 (fica com os 3 mais recentes)
   sql(
     `select testes.chamar(${lit(ch)}, 'select public.deixar_de_rodar(true)')`,
   );
+  sql(`insert into public.trayecto_choferes (chofer_id, trayecto_id, ultima_vez)
+       values (${lit(ch)}, ${lit(trayecto)}, now())
+       on conflict (chofer_id, trayecto_id) do update set ultima_vez = now();
+       delete from public.trayecto_choferes x where x.chofer_id = ${lit(ch)}
+          and x.trayecto_id not in (select y.trayecto_id from public.trayecto_choferes y
+                                     where y.chofer_id = ${lit(ch)} order by y.ultima_vez desc limit 3);`);
   exigirOk(
     comoUsuario(
       ch,
-      `select public.sair_a_rodar(${lit(outraPonta(ponta))}, ${lit(ponta)}, 'b', 3, ${Number(lat) - 0.02}, ${lng})`,
+      `select public.sair_a_rodar(${lit(trayecto)}, ${lit(sentido)}, 3, ${lat - 0.02}, ${lng})`,
     ),
     "sair_a_rodar",
   );
+  const letreiro = sql(`select case ${lit(sentido)} when 'a' then ponta_a else ponta_b end
+                         from public.trayectos where id = ${lit(trayecto)}`);
   sql(`
     do $$
     declare
@@ -106,7 +125,7 @@ function choferPerto(telPass, metros = 600) {
       update public.sessoes_rodar set ultimo_ping_em = ag - interval '5 seconds' where id = v_ses;
     end $$;`);
   console.log(
-    `✔ ${telChofer} rodando para "${ponta}", a ${metros} m da esquina, vindo na direção dela.`,
+    `✔ ${telChofer} rodando para "${letreiro}", a ${metros} m da esquina, vindo na direção dela.`,
   );
   console.log(
     "  Ele aparece na lista da P3 na próxima atualização. Antes de tocar [Apartar]: npm run cena -- atender si",
@@ -288,7 +307,7 @@ function estado(tel) {
   const id = uid(tel);
   console.log(
     sql(
-      `select s.estado as sessao, s.ponta_a, s.ponta_b, s.sentido, s.livres, s.ocupados, s.apartados_n
+      `select s.estado as sessao, s.trayecto_id, s.ponta_a, s.ponta_b, s.sentido, s.livres, s.ocupados, s.apartados_n
                      from public.sessoes_rodar s where s.chofer_id = ${lit(id)} order by s.iniciou_em desc limit 1`,
       true,
     ),
@@ -303,7 +322,7 @@ function estado(tel) {
   );
   console.log(
     sql(
-      `select a.estado as apartado, a.resultado, a.distancia_atual_m, to_char(a.tolerancia_fim, 'HH24:MI:SS') tolerancia_fim
+      `select a.estado as apartado, a.resultado, a.distancia_atual_m, to_char(a.chegou_em, 'HH24:MI:SS') chegou
                      from public.apartados a where a.chofer_id = ${lit(id)} or a.passageiro_id = ${lit(id)}
                     order by a.aceito_em desc limit 2`,
       true,

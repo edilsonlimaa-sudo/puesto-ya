@@ -14,19 +14,19 @@ SELECT testes.chamar('00000000-0000-0000-0000-0000000006c1',
 
 -- ── invariante de assentos ─────────────────────────────────────────────────
 SELECT throws_ok($$
-  INSERT INTO public.sessoes_rodar (chofer_id, ponta_a, ponta_b, ponta_a_norm, ponta_b_norm, sentido,
+  INSERT INTO public.sessoes_rodar (chofer_id, trayecto_id, ponta_a, ponta_b, ponta_a_norm, ponta_b_norm, sentido,
                                     puestos_total, livres, ocupados)
-  VALUES ('00000000-0000-0000-0000-0000000006c1', 'Centro', 'Tipuro', 'centro', 'tipuro', 'b', 4, 3, 0) $$,
+  VALUES ('00000000-0000-0000-0000-0000000006c1', testes.trayecto(), 'Centro', 'Tipuro', 'centro', 'tipuro', 'b', 4, 3, 0) $$,
   '23514', NULL, 'livres + ocupados + apartados_n ≠ total é recusado');
 SELECT throws_ok($$
-  INSERT INTO public.sessoes_rodar (chofer_id, ponta_a, ponta_b, ponta_a_norm, ponta_b_norm, sentido,
+  INSERT INTO public.sessoes_rodar (chofer_id, trayecto_id, ponta_a, ponta_b, ponta_a_norm, ponta_b_norm, sentido,
                                     puestos_total, livres, ocupados)
-  VALUES ('00000000-0000-0000-0000-0000000006c1', 'Centro', 'Tipuro', 'centro', 'tipuro', 'b', 4, 5, -1) $$,
+  VALUES ('00000000-0000-0000-0000-0000000006c1', testes.trayecto(), 'Centro', 'Tipuro', 'centro', 'tipuro', 'b', 4, 5, -1) $$,
   '23514', NULL, 'assento negativo é recusado');
 
-INSERT INTO public.sessoes_rodar (id, chofer_id, ponta_a, ponta_b, ponta_a_norm, ponta_b_norm, sentido,
+INSERT INTO public.sessoes_rodar (id, chofer_id, trayecto_id, ponta_a, ponta_b, ponta_a_norm, ponta_b_norm, sentido,
                                   puestos_total, livres, ocupados)
-VALUES ('00000000-0000-0000-0000-00000000a601', '00000000-0000-0000-0000-0000000006c1',
+VALUES ('00000000-0000-0000-0000-00000000a601', '00000000-0000-0000-0000-0000000006c1', testes.trayecto(),
         'Centro', 'Tipuro', 'centro', 'tipuro', 'b', 4, 3, 1);
 SELECT throws_ok($$ UPDATE public.sessoes_rodar SET ocupados = 2
                      WHERE id = '00000000-0000-0000-0000-00000000a601' $$,
@@ -37,9 +37,9 @@ SELECT lives_ok($$ UPDATE public.sessoes_rodar SET ocupados = 2, livres = 2
 
 -- ── uma sessão rodando por chofer ─────────────────────────────────────────
 SELECT throws_ok($$
-  INSERT INTO public.sessoes_rodar (chofer_id, ponta_a, ponta_b, ponta_a_norm, ponta_b_norm, sentido,
+  INSERT INTO public.sessoes_rodar (chofer_id, trayecto_id, ponta_a, ponta_b, ponta_a_norm, ponta_b_norm, sentido,
                                     puestos_total, livres, ocupados)
-  VALUES ('00000000-0000-0000-0000-0000000006c1', 'Centro', 'Tipuro', 'centro', 'tipuro', 'a', 4, 4, 0) $$,
+  VALUES ('00000000-0000-0000-0000-0000000006c1', testes.trayecto(), 'Centro', 'Tipuro', 'centro', 'tipuro', 'a', 4, 4, 0) $$,
   '23505', NULL, 'segunda sessão rodando do mesmo chofer é recusada');
 
 -- ── salvar_carro recusa rodando ───────────────────────────────────────────

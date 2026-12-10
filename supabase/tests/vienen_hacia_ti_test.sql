@@ -38,8 +38,7 @@ BEGIN
   VALUES (v, '58414998' || lpad(n::text, 4, '0'), 'authenticated', 'authenticated');
   PERFORM testes.chamar(v, $q$ SELECT public.salvar_perfil('Chofer', 'chofer', true) $q$);
   PERFORM testes.chamar(v, $q$ SELECT public.salvar_carro('Aveo', 'blanco', 'AB123CD', 4, true) $q$);
-  PERFORM testes.chamar(v, format('SELECT public.sair_a_rodar(''Centro'', ''Tipuro'', %L, %s, 9.74, -63.18)',
-                                  CASE destino WHEN 'Tipuro' THEN 'b' ELSE 'a' END, livres));
+  PERFORM testes.rodar(v, 'Centro', 'Tipuro', CASE destino WHEN 'Tipuro' THEN 'b' ELSE 'a' END, livres, 9.74);
   INSERT INTO public.posicoes_chofer (sessao_id, chofer_id, geo, precisao_m, atualizado_em, parado_desde,
                                       m1_geo, m1_em, m2_geo, m2_em, m3_geo, m3_em)
   SELECT s.id, v, pg_temp.sul(d0), 10, ag - make_interval(secs => ping_s),

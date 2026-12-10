@@ -118,7 +118,7 @@ SELECT is(pg_temp.ch('a1', format('SELECT public.apartar(%L, %L, 1)', gen_random
 UPDATE public.parametros SET valor = 1 WHERE chave = 'verificacao_obrigatoria';
 SELECT is(pg_temp.ch('a1', format('SELECT public.apartar(%L, %L, 1)', gen_random_uuid(), pg_temp.u('c1'))) ->> 'erro',
   'nao_aprovado', 'em revisão não aparta');
-SELECT is(pg_temp.ch('c1', $$ SELECT public.sair_a_rodar('Centro', 'Tipuro', 'b', 3, 9.75, -63.18) $$) ->> 'erro',
+SELECT is(testes.rodar(pg_temp.u('c1'), 'Centro', 'Tipuro', 'b', 3) ->> 'erro',
   'nao_aprovado', 'chofer sem aprovação não sai a rodar');
 SELECT is((SELECT count(*)::int FROM public.eventos WHERE ts >= now() AND tipo = 'verificacao_bloqueio_exibido'), 2,
   'evento verificacao_bloqueio_exibido');

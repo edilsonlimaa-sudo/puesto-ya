@@ -19,8 +19,7 @@ SELECT is(testes.chamar('00000000-0000-0000-0000-0000000062c1',
             $$ SELECT public.ping(9.75, -63.18, 0, 10, now(), false) $$) ->> 'sessao_estado', 'fora',
   'sem sessão rodando → sessao_estado fora');
 
-SELECT testes.chamar('00000000-0000-0000-0000-0000000062c1',
-  $$ SELECT public.sair_a_rodar('Centro', 'Tipuro', 'b', 2, 9.75, -63.18) $$);
+SELECT testes.rodar('00000000-0000-0000-0000-0000000062c1');
 
 -- Ajudante local: ping como o chofer, com o relógio do teste
 CREATE FUNCTION pg_temp.ping(lat float8, lng float8, vel float8, prec float8, ts timestamptz,

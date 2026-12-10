@@ -18,7 +18,6 @@ INSERT INTO auth.users (id, phone, aud, role) VALUES
   ('00000000-0000-0000-0000-0000000064c6', '584149964016', 'authenticated', 'authenticated'),
   ('00000000-0000-0000-0000-0000000064c7', '584149964017', 'authenticated', 'authenticated');
 SELECT testes.chamar('00000000-0000-0000-0000-0000000064a1', $$ SELECT public.salvar_perfil('Rosa', 'passageiro', true) $$);
-INSERT INTO public.apelidos_ponta (variante, principal) VALUES ('Zona Ind', 'Zona Industrial');
 
 -- chofer saindo a rodar (sentido b: vai para a ponta_b), com ping e movimento de N s atrás
 CREATE FUNCTION pg_temp.rodar(uid uuid, a text, b text, lat float8, ping_s int, mov_s int)
@@ -26,7 +25,7 @@ RETURNS void LANGUAGE plpgsql AS $$
 BEGIN
   PERFORM testes.chamar(uid, $q$ SELECT public.salvar_perfil('Juan', 'chofer', true) $q$);
   PERFORM testes.chamar(uid, $q$ SELECT public.salvar_carro('Aveo', 'blanco', 'AB123CD', 4, true) $q$);
-  PERFORM testes.chamar(uid, format('SELECT public.sair_a_rodar(%L, %L, ''b'', 2, %s, -63.18)', a, b, lat));
+  PERFORM testes.rodar(uid, a, b, 'b', 2, lat);
   UPDATE public.sessoes_rodar SET ultimo_ping_em = interno.agora() - make_interval(secs => ping_s)
    WHERE chofer_id = uid;
   INSERT INTO public.posicoes_chofer (sessao_id, chofer_id, geo, atualizado_em, ultimo_movimento_em)
@@ -37,7 +36,7 @@ END $$;
 
 SELECT pg_temp.rodar('00000000-0000-0000-0000-0000000064c1', 'Centro', 'Tipuro', 9.751, 5, 5);
 SELECT pg_temp.rodar('00000000-0000-0000-0000-0000000064c2', 'Los Guaritos', 'tipuro ', 9.752, 10, 30);
-SELECT pg_temp.rodar('00000000-0000-0000-0000-0000000064c3', 'Tipuro', 'Zona Ind', 9.753, 5, 60);
+SELECT pg_temp.rodar('00000000-0000-0000-0000-0000000064c3', 'Tipuro', 'Zona Industrial', 9.753, 5, 60);
 SELECT pg_temp.rodar('00000000-0000-0000-0000-0000000064c4', 'Centro', 'Juanico', 9.900, 5, 5);    -- 16 km
 SELECT pg_temp.rodar('00000000-0000-0000-0000-0000000064c5', 'Centro', 'La Pica', 9.754, 60, 60);  -- sem ping
 SELECT pg_temp.rodar('00000000-0000-0000-0000-0000000064c6', 'Centro', 'Tipuro', 9.755, 5, 660);   -- parado 11 min

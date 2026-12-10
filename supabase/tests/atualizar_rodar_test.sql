@@ -1,7 +1,7 @@
 -- PY-063 · atualizar_rodar e deixar_de_rodar: invariante de assentos depois de
--- cada operação; em_movimento ao editar o letreiro andando (arq §12.1)
+-- cada operação; em_movimento ao trocar de trayecto andando (arq §12.1, PY-339)
 BEGIN;
-SELECT plan(24);
+SELECT plan(29);
 -- A trava de D-080 tem teste próprio (identidade_verificacao); aqui ela fica desligada,
 -- qualquer que seja o parâmetro no banco local.
 UPDATE public.parametros SET valor = 0 WHERE chave = 'verificacao_obrigatoria';
@@ -30,8 +30,7 @@ CREATE FUNCTION pg_temp.inv() RETURNS boolean LANGUAGE sql AS $$
 
 SELECT is(pg_temp.op('sigues', '{}') ->> 'erro', 'estado_mudou', 'sem sessão rodando → estado_mudou');
 
-SELECT testes.chamar('00000000-0000-0000-0000-0000000063c1',
-  $$ SELECT public.sair_a_rodar('Centro', 'Tipuro', 'b', 2, 9.75, -63.18) $$);
+SELECT testes.rodar('00000000-0000-0000-0000-0000000063c1');
 
 -- ── assentos ──────────────────────────────────────────────────────────────
 SELECT is((pg_temp.op('assentos', '{"mov":"montou","origem":"tela"}') #>> '{sessao,livres}')::int, 1,
@@ -54,25 +53,36 @@ SELECT row_eq($$ SELECT (dados ->> 'de')::int, (dados ->> 'para')::int, dados ->
                     AND usuario_id = '00000000-0000-0000-0000-0000000063c1' AND dados ->> 'origem' = 'lleno' $$,
   ROW(2, 0, 'lleno'::text), 'evento assentos_alterados com de, para e origem');
 
--- ── letreiro: só parado ───────────────────────────────────────────────────
+-- ── trayecto: só parado, da lista dele, sem apartado (D-090) ──────────────
+CREATE TEMP TABLE tr AS SELECT 'gua'::text AS nome, testes.trayecto('Centro', 'Los Guaritos') AS id;
+INSERT INTO tr VALUES ('oc', testes.trayecto('Juanico', 'Centro')), ('fora', testes.trayecto('La Pica', 'Centro'));
+INSERT INTO public.trayecto_choferes (chofer_id, trayecto_id, ultima_vez)
+SELECT '00000000-0000-0000-0000-0000000063c1', id, interno.agora() FROM tr WHERE nome IN ('gua', 'oc');
+UPDATE public.trayectos SET oculto = true WHERE id = (SELECT id FROM tr WHERE nome = 'oc');
+CREATE FUNCTION pg_temp.trocar(n text, sentido text default 'b') RETURNS jsonb LANGUAGE sql AS $$
+  SELECT pg_temp.op('trayecto', jsonb_build_object('trayecto_id', (SELECT id FROM tr WHERE nome = n), 'sentido', sentido)) $$;
 SELECT pg_temp.ping(9.7500, 0);
 SELECT testes.avancar(20);
 SELECT pg_temp.ping(9.7520, 36);   -- andou 200 m
-SELECT is(pg_temp.op('letreiro', '{"ponta_a":"Centro","ponta_b":"Los Guaritos"}') ->> 'erro', 'em_movimento',
-  'andando → em_movimento');
+SELECT is(pg_temp.trocar('gua') ->> 'erro', 'em_movimento', 'andando → em_movimento');
 SELECT testes.avancar(20);
 SELECT pg_temp.ping(9.7520, 0);    -- parou, mas o ping anterior andou
-SELECT is(pg_temp.op('letreiro', '{"ponta_a":"Centro","ponta_b":"Los Guaritos"}') ->> 'erro', 'em_movimento',
-  'parado há 1 ping só: ainda em_movimento');
+SELECT is(pg_temp.trocar('gua') ->> 'erro', 'em_movimento', 'parado há 1 ping só: ainda em_movimento');
 SELECT testes.avancar(20);
 SELECT pg_temp.ping(9.7520, 0);
-SELECT is(pg_temp.op('letreiro', '{"ponta_a":"Centro","ponta_b":"Los Guaritos"}') #>> '{sessao,ponta_b}',
-  'Los Guaritos', '2 pings parado: letreiro trocado');
-SELECT is((SELECT dados #>> '{antes,ponta_b}' FROM public.eventos WHERE ts >= now() AND tipo = 'letreiro_editado'
-             AND usuario_id = '00000000-0000-0000-0000-0000000063c1'), 'Tipuro',
-  'evento letreiro_editado com o antes');
-SELECT is(pg_temp.op('letreiro', '{"ponta_a":"Centro","ponta_b":"La Verga"}') ->> 'erro', 'texto_bloqueado',
-  'letreiro bloqueado → texto_bloqueado');
+SELECT is(pg_temp.trocar('fora') ->> 'campo', 'trayecto', 'trayecto que não é dele → invalido/trayecto');
+SELECT is(pg_temp.trocar('oc') ->> 'erro', 'indisponivel', 'trayecto oculto → indisponivel');
+SELECT is(pg_temp.op('letreiro', '{"ponta_a":"Centro","ponta_b":"Los Guaritos"}') ->> 'campo', 'op',
+  'o op letreiro saiu → invalido/op');
+SELECT row_eq($$ SELECT r #>> '{sessao,ponta_b}', r #>> '{sessao,trayecto_id}', r #>> '{sessao,sentido}'
+                   FROM (SELECT pg_temp.trocar('gua') r) x $$,
+  ROW('Los Guaritos'::text, (SELECT id FROM tr WHERE nome = 'gua')::text, 'b'::text),
+  '2 pings parado: trayecto trocado, com a cópia das pontas do novo');
+SELECT row_eq($$ SELECT dados #>> '{antes,trayecto_id}', dados #>> '{depois,trayecto_id}'
+                   FROM public.eventos WHERE ts >= now() AND tipo = 'trayecto_trocado'
+                    AND usuario_id = '00000000-0000-0000-0000-0000000063c1' $$,
+  ROW(testes.trayecto()::text, (SELECT id FROM tr WHERE nome = 'gua')::text),
+  'evento trayecto_trocado com o antes e o depois');
 
 -- ── sentido ───────────────────────────────────────────────────────────────
 SELECT is(pg_temp.op('sentido', '{"confirmado":false}') #>> '{sessao,sentido}', 'a',
@@ -81,6 +91,8 @@ UPDATE public.sessoes_rodar SET ocupados = ocupados - 1, apartados_n = 1
  WHERE chofer_id = '00000000-0000-0000-0000-0000000063c1' AND estado = 'rodando';
 SELECT is(pg_temp.op('sentido', '{"confirmado":false}') ->> 'erro', 'tem_apartados',
   'com apartado e sem confirmação → tem_apartados');
+SELECT is(pg_temp.trocar('gua', 'a') ->> 'erro', 'tem_apartados',
+  'trocar de trayecto com apartado → tem_apartados (o carro prometido fica com o letreiro do Sí)');
 SELECT pg_temp.op('sentido', '{"confirmado":true}');
 SELECT ok((SELECT sentido = 'b' FROM ses)
           AND EXISTS (SELECT 1 FROM public.eventos WHERE ts >= now() AND tipo = 'sentido_trocado'
@@ -104,6 +116,22 @@ SELECT ok((SELECT count(*) = 0 FROM public.posicoes_chofer
                        AND usuario_id = '00000000-0000-0000-0000-0000000063c1' AND dados ->> 'resposta' = 'dejar'),
   'posição apagada e sigues_rodando(dejar) gravado');
 SELECT is(pg_temp.deixar(false) #>> '{sessao,estado}', 'fora', 'já fora: ok de novo (toque duplo)');
+
+-- ── trocar de trayecto com pedido aberto → chofer_saiu + B3a ───────────────
+SELECT testes.chofer_vindo('00000000-0000-0000-0000-0000000063c2', 9.75, -63.18, 600);
+SELECT testes.busca('00000000-0000-0000-0000-0000000063a1', 9.75, -63.18);
+SELECT testes.chamar('00000000-0000-0000-0000-0000000063a1', format('SELECT public.apartar(%L, %L, 1)',
+  (SELECT id FROM public.buscas WHERE passageiro_id = '00000000-0000-0000-0000-0000000063a1' AND encerrada_em IS NULL),
+  '00000000-0000-0000-0000-0000000063c2'));
+INSERT INTO public.trayecto_choferes (chofer_id, trayecto_id, ultima_vez)
+SELECT '00000000-0000-0000-0000-0000000063c2', id, interno.agora() FROM tr WHERE nome = 'gua';
+SELECT is(testes.chamar('00000000-0000-0000-0000-0000000063c2', format('SELECT public.atualizar_rodar(''trayecto'', %L)',
+            jsonb_build_object('trayecto_id', (SELECT id FROM tr WHERE nome = 'gua'), 'sentido', 'a'))) #>> '{sessao,ponta_a}',
+  'Centro', 'parado, com pedido aberto: troca');
+SELECT row_eq($$ SELECT p.estado, (SELECT count(*)::int FROM public.fila_push f
+                                    WHERE f.usuario_id = p.passageiro_id AND f.tipo = 'B3a')
+                   FROM public.pedidos p WHERE p.chofer_id = '00000000-0000-0000-0000-0000000063c2' $$,
+  ROW('chofer_saiu'::text, 1), 'o pedido aberto vira chofer_saiu, com B3a à passageira');
 
 SELECT * FROM finish();
 ROLLBACK;
