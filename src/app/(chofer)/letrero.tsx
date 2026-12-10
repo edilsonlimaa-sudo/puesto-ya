@@ -2,9 +2,11 @@
 // PROVISÓRIA DO R12 (PY-347): só o mínimo para sair a rodar com um trayecto do
 // `meus_trayectos`. A trilha Chofer refaz esta tela no PY-351 (cartões, CH1a/CH1b, faixas).
 // Sem trayecto: [Agregar mi trayecto] → CH1a (/trayecto-nuevo).
+// Link do trayecto (PY-348, arq §9.9): consome o `link_pendente`; já é dele → marcado aqui;
+// senão → CH1b com ele e [Es este].
 // Até aprovar a verificação (D-080), [Salir a rodar] fica desligado e o toque explica por quê.
-import { router, type Href } from "expo-router";
-import { useState } from "react";
+import { router, useIsFocused, type Href } from "expo-router";
+import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -16,6 +18,7 @@ import {
 } from "@/api/consultas";
 import { ErroSemSinal, falhaTrayecto } from "@/api/resposta";
 import type { MeuTrayecto, Sentido } from "@/api/tipos";
+import { buscarTrayectoPublico } from "@/api/trayectoPublico";
 import { pontasDoSentido } from "@/api/trayectos";
 import { BotaoAcao, useSemSinal } from "@/componentes/BotaoAcao";
 import { BotaoTravado } from "@/componentes/cadastro/BotaoTravado";
@@ -26,6 +29,7 @@ import { Faixa } from "@/componentes/Faixa";
 import { Icone } from "@/componentes/Icone";
 import { cor, espaco } from "@/componentes/tema";
 import { contaLiberada } from "@/estado/verificacao";
+import { apagarLinkPendente, lerLinkPendente } from "@/local/linkPendente";
 import { iniciarRodar } from "@/servicos/rodar";
 import { t } from "@/textos/es";
 
@@ -64,6 +68,39 @@ function Letrero({
     (trayecto && (escolhido === null || escolhido === trayecto.id)
       ? trayecto.ultimo_sentido
       : null);
+
+  const focada = useIsFocused();
+  const carregou = meus.isSuccess;
+  useEffect(() => {
+    if (!focada || !carregou) return;
+    let viva = true;
+    void (async () => {
+      const id = await lerLinkPendente();
+      if (!id) return;
+      try {
+        const r = await buscarTrayectoPublico(id);
+        await apagarLinkPendente();
+        if (!viva) return;
+        if (r.tipo !== "ok") return setErroGeral(t.trayectos.yaNoEsta);
+        const x = r.trayecto;
+        const meusAgora =
+          queryClient.getQueryData<MeuTrayecto[]>(CHAVES.meusTrayectos) ?? [];
+        if (meusAgora.some((m) => m.id === x.id)) return setEscolhido(x.id);
+        router.push({
+          pathname: "/trayecto-parecidos",
+          params: {
+            link: "1",
+            lista: JSON.stringify([{ ...x, n_choferes_30d: 0, meu: false }]),
+          },
+        } as Href);
+      } catch {
+        // sem sinal: fica pendente para a próxima vez
+      }
+    })();
+    return () => {
+      viva = false;
+    };
+  }, [focada, carregou]);
 
   function marcar(x: MeuTrayecto) {
     setEscolhido(x.id);

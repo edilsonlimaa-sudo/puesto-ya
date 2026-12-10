@@ -42,6 +42,7 @@ import { Icone, type NomeIcone } from "@/componentes/Icone";
 import { cor, espaco } from "@/componentes/tema";
 import { formatarPlaca, telefoneLocal } from "@/estado/conta";
 import { useLocal } from "@/estado/store";
+import { apagarLinkPendente } from "@/local/linkPendente";
 import { apagarSeguidos, CHAVE_SEGUIDOS } from "@/local/trayectosSeguidos";
 import { enviarEventos, registrarEvento } from "@/servicos/eventos";
 import { versaoAtiva } from "@/servicos/versaoAtiva";
@@ -52,6 +53,7 @@ import { t } from "@/textos/es";
 function limparLocal() {
   useLocal.getState().definirPedidoCodigo(null);
   void apagarSeguidos();
+  void apagarLinkPendente();
   queryClient.removeQueries({ queryKey: CHAVE_SEGUIDOS });
   queryClient.removeQueries({ queryKey: CHAVES.estado });
   queryClient.removeQueries({ queryKey: ["viagens"] });

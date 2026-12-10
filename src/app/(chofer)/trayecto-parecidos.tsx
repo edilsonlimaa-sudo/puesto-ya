@@ -1,7 +1,8 @@
 // CH1b · ¿Es uno de estos? (spec CH1b; D-090, D-094). Rota: /trayecto-parecidos.
 // PROVISÓRIA DO R12 (PY-347): funciona ponta a ponta, sem o desenho final. A trilha
 // Chofer refaz no PY-351. Recebe da CH1a `dados` (pontas, "Pasa por", posição) e `lista`
-// (os parecidos, ou só o do `ya_existe` com yaExiste=1).
+// (os parecidos, ou só o do `ya_existe` com yaExiste=1). Do link do trayecto (PY-348):
+// `lista` com ele só e link=1 (sem [No, el mío es otro]).
 // [Es este] → entrar_trayecto → CH1. [No, el mío es otro] → criar_trayecto → CH1.
 import { router, useLocalSearchParams, type Href } from "expo-router";
 import { useState } from "react";
@@ -62,7 +63,9 @@ export default function CH1b() {
     dados?: string;
     lista?: string;
     yaExiste?: string;
+    link?: string;
   }>();
+  const doLink = params.link === "1";
   const dados = lerJson<Dados>(params.dados);
   const [lista, setLista] = useState<TrayectoParecido[]>(
     () => lerJson<TrayectoParecido[]>(params.lista) ?? [],
@@ -163,7 +166,7 @@ export default function CH1b() {
         )}
       </ScrollView>
       <View style={s.acao}>
-        {yaExiste ? (
+        {yaExiste || doLink ? (
           <BotaoAcao
             titulo={tx.volver}
             variante="contornoNoite"

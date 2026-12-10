@@ -2,7 +2,8 @@
 // PROVISÓRIA DO R12 (PY-347): lista o rodando_ahora (trayecto + sentido), filtra no
 // celular e cria a busca com `alvos`. "Tus trayectos" junta seguidos e "Lo de siempre"
 // sem o desenho final. A trilha Passageiro refaz no PY-353/PY-354 (☆ e folha Seguir,
-// [Ver los N…], cartões cinza "Sin carros ahora", link aberto).
+// [Ver los N…], cartões cinza "Sin carros ahora"). Link aberto (PY-348): cartão provisório
+// do trayecto no topo, com os dois sentidos, [Seguir] e Compartir.
 // E1 (PY-326; D-047): cartão de estrelas no rodapé, uma vez por viagem.
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { router, useIsFocused, type Href } from "expo-router";
@@ -22,12 +23,15 @@ import { ErroSemSinal, ErroServidor } from "@/api/resposta";
 import type {
   AlvoBusca,
   EstrelasPendente,
+  TrayectoPublico,
   OrigemEscolha,
   RespostaRodandoAhora,
   TrayectoRodando,
 } from "@/api/tipos";
-import { alvosParaParam, mesmoAlvo } from "@/api/trayectos";
+import { buscarTrayectoPublico } from "@/api/trayectoPublico";
+import { alvoDe, alvosParaParam, mesmoAlvo } from "@/api/trayectos";
 import { BotaoAcao } from "@/componentes/BotaoAcao";
+import { BotaoCompartirTrayecto } from "@/componentes/BotaoCompartirTrayecto";
 import { Dialogo } from "@/componentes/Dialogo";
 import { Icone } from "@/componentes/Icone";
 import { Logo } from "@/componentes/Logo";
@@ -55,10 +59,13 @@ import {
   quitarDoLoDeSiempre,
   salvarUltimaEsquina,
 } from "@/local/loDeSiempre";
+import { apagarLinkPendente, lerLinkPendente } from "@/local/linkPendente";
 import {
   CHAVE_SEGUIDOS,
   conferirFusoes,
   lerSeguidos,
+  segue,
+  seguirTrayecto,
 } from "@/local/trayectosSeguidos";
 import { registrarEvento } from "@/servicos/eventos";
 import { abrirAjustesApp, pedirLocalizacao } from "@/servicos/permissoes";
@@ -153,6 +160,43 @@ export default function P1() {
       void queryClient.invalidateQueries({ queryKey: CHAVE_LO_DE_SIEMPRE });
     });
   }, []);
+
+  // ── Link do trayecto (arq §9.9): consome o `link_pendente` gravado pela rota /t/[id] ──
+  const [link, setLink] = useState<TrayectoPublico | null>(null);
+  const [avisoLink, setAvisoLink] = useState<string | null>(null);
+  useEffect(() => {
+    if (!focada) return;
+    let viva = true;
+    void (async () => {
+      const id = await lerLinkPendente();
+      if (!id) return;
+      try {
+        const r = await buscarTrayectoPublico(id);
+        await apagarLinkPendente();
+        if (!viva) return;
+        // juntado a outro: o servidor já devolve o canônico
+        if (r.tipo === "ok") setLink(r.trayecto);
+        else setAvisoLink(t.trayectos.yaNoEsta);
+      } catch {
+        // sem sinal: fica pendente para a próxima vez que a P1 abrir
+      }
+    })();
+    return () => {
+      viva = false;
+    };
+  }, [focada]);
+
+  async function seguirDoLink(a: AlvoBusca) {
+    const r = await seguirTrayecto(a);
+    setAvisoLink(
+      r === "ok"
+        ? t.pasajero.seguir.listo
+        : r === "ja_segue"
+          ? t.pasajero.seguir.yaSigues
+          : t.pasajero.seguir.limite,
+    );
+    await queryClient.invalidateQueries({ queryKey: CHAVE_SEGUIDOS });
+  }
 
   // `oferta_vazia` uma vez por abertura, só com a célula (nunca o texto do filtro)
   const ofertaVaziaEnviada = useRef(false);
@@ -312,6 +356,25 @@ export default function P1() {
           )}
         </View>
 
+        {link && (
+          <CartaoLink
+            trayecto={link}
+            carrosDe={carrosDe}
+            seguido={(a) => segue(seguidos.data ?? [], a)}
+            aoEscolher={(a) => escolher([a], "link")}
+            aoSeguir={seguirDoLink}
+            aoFechar={() => {
+              setLink(null);
+              setAvisoLink(null);
+            }}
+          />
+        )}
+        {avisoLink && (
+          <Text style={s.avisoLink} testID="p1-link-aviso">
+            {avisoLink}
+          </Text>
+        )}
+
         {tus.length > 0 && filtroLimpo === "" && (
           <>
             <Text style={s.secao}>{tx.tusTrayectos}</Text>
@@ -406,6 +469,85 @@ export default function P1() {
         ]}
       />
     </SafeAreaView>
+  );
+}
+
+// ── Cartão do link (provisório; a trilha Passageiro refaz no PY-354) ──────────
+
+function CartaoLink({
+  trayecto,
+  carrosDe,
+  seguido,
+  aoEscolher,
+  aoSeguir,
+  aoFechar,
+}: {
+  trayecto: TrayectoPublico;
+  carrosDe: (a: AlvoBusca) => number;
+  seguido: (a: AlvoBusca) => boolean;
+  aoEscolher: (a: AlvoBusca) => void;
+  aoSeguir: (a: AlvoBusca) => unknown;
+  aoFechar: () => void;
+}) {
+  return (
+    <View style={s.link} testID="p1-link">
+      <View style={s.linkTopo}>
+        <View style={s.etiqueta}>
+          <Text style={s.etiquetaTexto}>
+            {t.trayectos.etiqueta(trayecto.ponta_a, trayecto.ponta_b)}
+          </Text>
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={tx.volver}
+          onPress={aoFechar}
+          hitSlop={8}
+        >
+          <Icone nome="close" cor={cor.cinza500} />
+        </Pressable>
+      </View>
+      {trayecto.pasa_por ? (
+        <Text style={s.linkPasa}>{t.trayectos.pasaPor(trayecto.pasa_por)}</Text>
+      ) : null}
+      <Text style={s.linkPergunta}>{t.pasajero.seguir.haciaDonde}</Text>
+      {(["b", "a"] as const).map((sn) => {
+        const a = alvoDe(trayecto, sn);
+        const n = carrosDe(a);
+        return (
+          <View key={sn} style={s.linkLinha}>
+            <Pressable
+              testID={`p1-link-${sn}`}
+              accessibilityRole="button"
+              disabled={n === 0}
+              onPress={() => aoEscolher(a)}
+              style={({ pressed }) => [
+                s.linkSentido,
+                n === 0 && s.cartaoCinza,
+                pressed && s.apertado,
+              ]}
+            >
+              <Text style={s.linkDestino} numberOfLines={1}>
+                {t.trayectos.destino(a.ponta_destino)}
+              </Text>
+              <Text style={s.carros}>
+                {n > 0 ? t.trayectos.carros(n) : t.trayectos.sinCarros}
+              </Text>
+            </Pressable>
+            <Pressable
+              testID={`p1-link-seguir-${sn}`}
+              accessibilityRole="button"
+              accessibilityLabel={t.pasajero.seguir.seguir}
+              onPress={() => void aoSeguir(a)}
+              hitSlop={6}
+              style={s.estrela}
+            >
+              <Text style={s.estrelaTexto}>{seguido(a) ? "★" : "☆"}</Text>
+            </Pressable>
+          </View>
+        );
+      })}
+      <BotaoCompartirTrayecto trayecto={trayecto} />
+    </View>
   );
 }
 
@@ -604,6 +746,47 @@ const s = StyleSheet.create({
     gap: 2,
   },
   cartaoCinza: { backgroundColor: cor.cinza100 },
+  link: {
+    marginTop: espaco.s4,
+    padding: 14,
+    gap: 8,
+    borderRadius: 18,
+    borderWidth: 2,
+    borderColor: cor.amarelo,
+  },
+  linkTopo: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+  },
+  etiqueta: {
+    flexShrink: 1,
+    backgroundColor: cor.amarelo,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  etiquetaTexto: { fontSize: 18, fontWeight: "900", color: cor.preto },
+  linkPasa: { fontSize: 14, color: cor.cinza500 },
+  linkPergunta: { fontSize: 15, fontWeight: "700", color: cor.preto },
+  linkLinha: { flexDirection: "row", alignItems: "center", gap: 10 },
+  linkSentido: {
+    flex: 1,
+    borderRadius: 14,
+    backgroundColor: cor.amarelo,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+  },
+  linkDestino: { fontSize: 20, fontWeight: "900", color: cor.preto },
+  estrela: { padding: 6 },
+  estrelaTexto: { fontSize: 28, color: cor.preto },
+  avisoLink: {
+    fontSize: 15,
+    fontWeight: "600",
+    color: cor.preto,
+    marginTop: 10,
+  },
   destino: {
     fontSize: 24,
     fontWeight: "900",

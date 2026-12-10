@@ -19,6 +19,10 @@ export const trayectos = {
   // Compartir (D-094 item 5): só o id do trayecto no link, nada de quem compartilhou
   compartir: "Compartir",
   compartirEste: "Compartir este trayecto",
+  /** Texto do menu de compartilhar do Android: "Sigue Zona Industrial ⇄ Centro en Puesto Ya" + link */
+  mensagem: (pontaA: string, pontaB: string, link: string) =>
+    `Sigue ${pontaA} ⇄ ${pontaB} en Puesto Ya
+${link}`,
 
   // Link aberto no app (spec P1, "Link do trayecto aberto")
   yaNoEsta: "Este trayecto ya no está en Puesto Ya.",

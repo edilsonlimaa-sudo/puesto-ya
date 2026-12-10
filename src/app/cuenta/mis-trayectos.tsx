@@ -1,6 +1,6 @@
 // C6 › Mis trayectos (chofer; spec C6; D-090, D-094). Rota: /cuenta/mis-trayectos.
-// PROVISÓRIA DO R12 (PY-347): lista e [Dejar este trayecto]. A trilha Chofer refaz no
-// PY-352 (com [Compartir]). Sem número de choferes nem de seguidores (D-094).
+// PROVISÓRIA DO R12 (PY-347/PY-348): lista, [Compartir] e [Dejar este trayecto]. A trilha
+// Chofer refaz no PY-352. Sem número de choferes nem de seguidores (D-094).
 import { router, type Href } from "expo-router";
 import { useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
@@ -10,6 +10,7 @@ import { CHAVES, queryClient, useMeusTrayectos } from "@/api/consultas";
 import { ErroSemSinal, falhaTrayecto } from "@/api/resposta";
 import type { MeuTrayecto } from "@/api/tipos";
 import { BotaoAcao } from "@/componentes/BotaoAcao";
+import { BotaoCompartirTrayecto } from "@/componentes/BotaoCompartirTrayecto";
 import { BotaoVoltar } from "@/componentes/BotaoVoltar";
 import { Dialogo } from "@/componentes/Dialogo";
 import { cor, espaco } from "@/componentes/tema";
@@ -78,6 +79,11 @@ export default function MisTrayectos() {
             {x.pasa_por ? (
               <Text style={s.pasaPor}>{t.trayectos.pasaPor(x.pasa_por)}</Text>
             ) : null}
+            <BotaoCompartirTrayecto
+              trayecto={x}
+              titulo={t.trayectos.compartir}
+              testID={`c6-compartir-${x.id}`}
+            />
             <BotaoAcao
               titulo={tx.dejar}
               variante="contorno"
