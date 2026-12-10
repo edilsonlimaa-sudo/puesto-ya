@@ -1,63 +1,36 @@
-// CH1 · ¿Qué dice tu letrero? (spec CH1; tela ch1-letrero.png; D-026, D-028).
-// Pontas em texto livre com autocompletar, sentido, puestos libres, carro + [Cambiar]
-// e [Salir a rodar]. O servidor confere tudo de novo; a tela mostra a recusa no campo.
+// CH1 · ¿Por dónde vas a rodar? (spec CH1; D-090, D-092, D-094).
+// PROVISÓRIA DO R12 (PY-347): só o mínimo para sair a rodar com um trayecto do
+// `meus_trayectos`. A trilha Chofer refaz esta tela no PY-351 (cartões, CH1a/CH1b, faixas).
+// Sem trayecto: [Agregar mi trayecto] → CH1a (/trayecto-nuevo).
 // Até aprovar a verificação (D-080), [Salir a rodar] fica desligado e o toque explica por quê.
-import { useQuery } from "@tanstack/react-query";
-import { router } from "expo-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { router, type Href } from "expo-router";
+import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { CHAVES, queryClient, useEstado } from "@/api/consultas";
+import {
+  CHAVES,
+  queryClient,
+  useEstado,
+  useMeusTrayectos,
+} from "@/api/consultas";
+import { ErroSemSinal, falhaTrayecto } from "@/api/resposta";
+import type { MeuTrayecto, Sentido } from "@/api/tipos";
+import { pontasDoSentido } from "@/api/trayectos";
 import { BotaoAcao, useSemSinal } from "@/componentes/BotaoAcao";
 import { BotaoTravado } from "@/componentes/cadastro/BotaoTravado";
 import { DialogoNaoAprovado } from "@/componentes/cadastro/DialogoNaoAprovado";
-import {
-  type Campo,
-  errosLocais,
-  type ErroPonta,
-  falhaDoServidor,
-  type Letreiro,
-  letreiroInicial,
-  limitarLivres,
-  linhaCarro,
-  podeSair,
-  sugestoesVisiveis,
-} from "@/componentes/chofer/letreiro";
-import { PlacaLetreiro } from "@/componentes/chofer/PlacaLetreiro";
+import { limitarLivres, linhaCarro } from "@/componentes/chofer/letreiro";
+import { Dialogo } from "@/componentes/Dialogo";
 import { Faixa } from "@/componentes/Faixa";
 import { Icone } from "@/componentes/Icone";
 import { cor, espaco } from "@/componentes/tema";
-import { useLocal } from "@/estado/store";
 import { contaLiberada } from "@/estado/verificacao";
-import { lerPosicaoAtual } from "@/servicos/localizacao";
-import { lerLocalizacao } from "@/servicos/permissoes";
 import { iniciarRodar } from "@/servicos/rodar";
 import { t } from "@/textos/es";
 
 const tx = t.chofer.ch1;
-const FRASE_ERRO: Record<ErroPonta, string> = {
-  iguais: tx.iguais,
-  longa: tx.longa,
-  bloqueado: tx.bloqueado,
-};
-
-/** Posição para o autocompletar (14 dias, 20 km): só se já há permissão ou simulação. */
-async function posicaoParaSugestoes() {
-  const perm = await lerLocalizacao();
-  const temPermissao = perm === "precisa" || perm === "aproximada";
-  if (!temPermissao && !useLocal.getState().simulacao) return null;
-  return lerPosicaoAtual();
-}
-
-function useAtrasado<T>(valor: T, ms: number): T {
-  const [v, setV] = useState(valor);
-  useEffect(() => {
-    const id = setTimeout(() => setV(valor), ms);
-    return () => clearTimeout(id);
-  }, [valor, ms]);
-  return v;
-}
+const MAX_TRAYECTOS = 3;
 
 export default function CH1() {
   const estado = useEstado().data;
@@ -70,132 +43,102 @@ function Letrero({
 }: {
   estado: NonNullable<ReturnType<typeof useEstado>["data"]>;
 }) {
-  const [l, setL] = useState<Letreiro>(() => letreiroInicial(estado));
-  const [editando, setEditando] = useState<Campo | null>(null);
-  const [erroServidor, setErroServidor] = useState<{
-    campo: Campo;
-    erro: ErroPonta;
-  } | null>(null);
-  const [erroGeral, setErroGeral] = useState<string | null>(null);
-  const semSinal = useSemSinal();
-  const [naoAprovado, setNaoAprovado] = useState(false);
-  const liberada = contaLiberada(estado.verificacao);
-  const saida = useRef<ReturnType<typeof setTimeout> | null>(null);
-
+  const meus = useMeusTrayectos();
+  const lista = meus.data ?? [];
   const total = estado.carro?.puestos ?? 0;
+  // o último usado vem marcado (a lista já chega do mais recente para o mais antigo)
+  const [escolhido, setEscolhido] = useState<string | null>(null);
+  const [sentido, setSentido] = useState<Sentido | null>(null);
+  const [livres, setLivres] = useState(total);
+  const [dejando, setDejando] = useState<MeuTrayecto | null>(null);
+  const [erroGeral, setErroGeral] = useState<string | null>(null);
+  const [naoAprovado, setNaoAprovado] = useState(false);
+  const semSinal = useSemSinal();
+  const liberada = contaLiberada(estado.verificacao);
   const perdimosSenal =
     estado.sessao?.estado === "fora" && estado.sessao.motivo_fim === "sem_ping";
 
-  // ── autocompletar ────────────────────────────────────────────────────────
-  // Trocar a simulação no selo LOCAL lê de novo.
-  const linhaSimulada = useLocal((x) => x.simulacao?.linha ?? null);
-  const posicao = useQuery({
-    queryKey: ["ch1-posicao", linhaSimulada],
-    queryFn: posicaoParaSugestoes,
-    staleTime: 5 * 60_000,
-  });
-  const textoAtivo =
-    editando === "a" ? l.pontaA : editando === "b" ? l.pontaB : "";
-  const textoBusca = useAtrasado(textoAtivo.trim(), 250);
-  // Sem posição o servidor sugere assim mesmo, só não ordena por perto.
-  const pos = posicao.data ?? null;
-  const sugestoes = useQuery({
-    queryKey: ["ch1-sugestoes", textoBusca, pos?.lat, pos?.lng],
-    enabled: editando !== null && !posicao.isPending && !semSinal,
-    staleTime: 60_000,
-    queryFn: async () => {
-      const { rpc } = await import("@/api/rpc");
-      const r = await rpc.sugerirPontas({
-        texto: textoBusca,
-        lat: pos?.lat,
-        lng: pos?.lng,
-      });
-      return r.ok ? r.pontas : [];
-    },
-  });
-  const visiveis =
-    editando !== null
-      ? sugestoesVisiveis(sugestoes.data ?? [], textoAtivo)
-      : [];
+  const trayecto = lista.find((x) => x.id === escolhido) ?? lista[0] ?? null;
+  const sentidoAtual =
+    sentido ??
+    (trayecto && (escolhido === null || escolhido === trayecto.id)
+      ? trayecto.ultimo_sentido
+      : null);
 
-  // ── erros ────────────────────────────────────────────────────────────────
-  const erros = useMemo(() => {
-    const e = errosLocais(l);
-    if (erroServidor && !e[erroServidor.campo])
-      e[erroServidor.campo] = erroServidor.erro;
-    return e;
-  }, [l, erroServidor]);
-  const fraseErro = erros.a
-    ? FRASE_ERRO[erros.a]
-    : erros.b
-      ? FRASE_ERRO[erros.b]
-      : null;
-
-  function mudar(campo: Campo, texto: string) {
-    setL((x) =>
-      campo === "a" ? { ...x, pontaA: texto } : { ...x, pontaB: texto },
-    );
-    if (erroServidor?.campo === campo) setErroServidor(null);
+  function marcar(x: MeuTrayecto) {
+    setEscolhido(x.id);
+    setSentido(x.ultimo_sentido);
     setErroGeral(null);
   }
 
-  function editar(campo: Campo) {
-    if (saida.current) clearTimeout(saida.current);
-    setEditando(campo);
+  function agregar() {
+    if (!liberada) return setNaoAprovado(true);
+    router.push("/trayecto-nuevo" as Href);
   }
 
-  // Atrasa um pouco: o toque numa sugestão chega depois do blur do campo (web).
-  function sair(campo: Campo) {
-    if (saida.current) clearTimeout(saida.current);
-    saida.current = setTimeout(
-      () => setEditando((e) => (e === campo ? null : e)),
-      250,
-    );
+  async function dejar(x: MeuTrayecto) {
+    setDejando(null);
+    const { rpc } = await import("@/api/rpc");
+    try {
+      const r = await rpc.sairTrayecto(x.id);
+      if (!r.ok) {
+        const f = falhaTrayecto(r);
+        setErroGeral(
+          f.tipo === "rodando"
+            ? t.c6.misTrayectos.rodando
+            : t.geral.erroServidor,
+        );
+        return;
+      }
+    } catch (e) {
+      setErroGeral(
+        e instanceof ErroSemSinal ? t.geral.semSinal : t.geral.erroServidor,
+      );
+      return;
+    }
+    if (escolhido === x.id) {
+      setEscolhido(null);
+      setSentido(null);
+    }
+    await queryClient.invalidateQueries({ queryKey: CHAVES.meusTrayectos });
   }
-
-  function escolher(sugestao: string) {
-    if (!editando) return;
-    mudar(editando, sugestao);
-    setEditando(null);
-  }
-
-  useEffect(
-    () => () => {
-      if (saida.current) clearTimeout(saida.current);
-    },
-    [],
-  );
 
   // ── [Salir a rodar] ──────────────────────────────────────────────────────
   async function salir() {
+    if (!trayecto || !sentidoAtual) return;
     setErroGeral(null);
-    setEditando(null);
-    const r = await iniciarRodar(l);
+    const r = await iniciarRodar({
+      trayectoId: trayecto.id,
+      sentido: sentidoAtual,
+      livres,
+    });
     if (r.tipo === "c5") router.push("/prepara");
     else if (r.tipo === "semSinal") setErroGeral(tx.semSinal);
     else if (r.tipo === "semPosicao") setErroGeral(tx.semPosicao);
     else if (r.tipo === "erro") setErroGeral(t.geral.erroServidor);
-    else if (r.tipo === "recusa" && r.resposta.erro === "nao_aprovado") {
-      // O app achava que estava liberada: o servidor manda (R7).
-      void queryClient.invalidateQueries({ queryKey: CHAVES.estado });
-      setNaoAprovado(true);
-    } else if (r.tipo === "recusa") {
-      const f = falhaDoServidor(r.resposta);
-      if (f.tipo === "ponta") setErroServidor({ campo: f.campo, erro: f.erro });
-      else setErroGeral(t.geral.erroServidor);
+    else if (r.tipo === "recusa") {
+      const f = falhaTrayecto(r.resposta);
+      if (f.tipo === "nao_aprovado") {
+        // O app achava que estava liberada: o servidor manda (R7).
+        void queryClient.invalidateQueries({ queryKey: CHAVES.estado });
+        setNaoAprovado(true);
+      } else if (f.tipo === "indisponivel") {
+        // oculto pelo fundador ou lista velha: relê
+        void queryClient.invalidateQueries({ queryKey: CHAVES.meusTrayectos });
+        setEscolhido(null);
+        setSentido(null);
+      } else setErroGeral(t.geral.erroServidor);
+    } else {
+      void queryClient.invalidateQueries({ queryKey: CHAVES.meusTrayectos });
     }
     // ok: a sessão entrou no estado e a guarda leva à CH3
   }
 
-  const nomeSentido = (sentido: "a" | "b") =>
-    (sentido === "a" ? l.pontaA : l.pontaB).trim() || tx.sentidoVazio[sentido];
+  const semTrayecto = meus.isSuccess && lista.length === 0;
 
   return (
     <SafeAreaView style={s.tela} edges={["top", "bottom"]}>
-      <ScrollView
-        contentContainerStyle={s.conteudo}
-        keyboardShouldPersistTaps="handled"
-      >
+      <ScrollView contentContainerStyle={s.conteudo}>
         <View style={s.cabeca}>
           <Text style={s.titulo} accessibilityRole="header">
             {tx.titulo}
@@ -221,62 +164,106 @@ function Letrero({
           />
         )}
 
-        <PlacaLetreiro
-          pontaA={l.pontaA}
-          pontaB={l.pontaB}
-          placeholderA={tx.pontaA}
-          placeholderB={tx.pontaB}
-          editando={editando}
-          aoEditar={editar}
-          aoMudar={mudar}
-          aoSair={sair}
-        />
-
-        {visiveis.length > 0 && (
-          <View style={s.sugestoes} testID="ch1-sugestoes">
-            {visiveis.map((p) => (
-              <Pressable
-                key={p}
-                accessibilityRole="button"
-                onPress={() => escolher(p)}
-                style={({ pressed }) => [s.chip, pressed && { opacity: 0.7 }]}
-              >
-                <Text style={s.chipTexto}>{p}</Text>
-              </Pressable>
-            ))}
-          </View>
-        )}
-
-        {fraseErro && (
-          <Text style={s.erro} testID="ch1-erro" accessibilityRole="alert">
-            {fraseErro}
+        {meus.isError && (
+          <Text style={s.apoio}>
+            {meus.error instanceof ErroSemSinal
+              ? tx.semSinal
+              : t.geral.erroServidor}
           </Text>
         )}
 
-        <Text style={s.pergunta}>{tx.sentido}</Text>
-        <View style={s.seg} accessibilityRole="radiogroup">
-          {(["a", "b"] as const).map((sentido) => {
-            const on = l.sentido === sentido;
-            const nome = nomeSentido(sentido);
-            return (
+        {semTrayecto ? (
+          <View style={s.vazio} testID="ch1-primeira-vez">
+            <Text style={s.vazioTexto}>{tx.primeraVez}</Text>
+            <BotaoAcao
+              testID="ch1-agregar-mi"
+              titulo={tx.agregarMi}
+              variante="chofer"
+              escuro
+              local
+              onPress={agregar}
+            />
+          </View>
+        ) : (
+          <>
+            <Text style={s.pergunta}>{tx.tusTrayectos}</Text>
+            <View style={s.cartoes} testID="ch1-trayectos">
+              {lista.map((x) => {
+                const on = trayecto?.id === x.id;
+                return (
+                  <Pressable
+                    key={x.id}
+                    testID={`ch1-trayecto-${x.id}`}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: on }}
+                    onPress={() => marcar(x)}
+                    onLongPress={() => setDejando(x)}
+                    delayLongPress={450}
+                    style={[s.cartao, on && s.cartaoOn]}
+                  >
+                    <View style={s.etiqueta}>
+                      <Text style={s.etiquetaTexto} numberOfLines={2}>
+                        {t.trayectos.etiqueta(x.ponta_a, x.ponta_b)}
+                      </Text>
+                    </View>
+                    {x.pasa_por ? (
+                      <Text style={s.pasaPor} numberOfLines={1}>
+                        {t.trayectos.pasaPor(x.pasa_por)}
+                      </Text>
+                    ) : null}
+                  </Pressable>
+                );
+              })}
+            </View>
+            {lista.length >= MAX_TRAYECTOS ? (
+              <Text style={s.apoio}>{tx.hastaTres}</Text>
+            ) : meus.isSuccess ? (
               <Pressable
-                key={sentido}
-                testID={`ch1-sentido-${sentido}`}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: on }}
-                onPress={() => setL((x) => ({ ...x, sentido }))}
-                style={[s.segItem, on && s.segOn]}
+                testID="ch1-agregar-otro"
+                accessibilityRole="link"
+                onPress={agregar}
+                disabled={semSinal}
+                hitSlop={8}
               >
-                <Text
-                  numberOfLines={1}
-                  style={[s.segTexto, on && { color: cor.preto }]}
-                >
-                  {on ? `→ ${nome}` : nome}
+                <Text style={[s.link, semSinal && { opacity: 0.45 }]}>
+                  {tx.agregarOtro}
                 </Text>
               </Pressable>
-            );
-          })}
-        </View>
+            ) : null}
+
+            {trayecto && (
+              <>
+                <Text style={s.pergunta}>{tx.sentido}</Text>
+                <View style={s.seg} accessibilityRole="radiogroup">
+                  {(["a", "b"] as const).map((sn) => {
+                    const on = sentidoAtual === sn;
+                    const nome = pontasDoSentido(trayecto, sn).destino;
+                    return (
+                      <Pressable
+                        key={sn}
+                        testID={`ch1-sentido-${sn}`}
+                        accessibilityRole="radio"
+                        accessibilityState={{ selected: on }}
+                        onPress={() => {
+                          setEscolhido(trayecto.id);
+                          setSentido(sn);
+                        }}
+                        style={[s.segItem, on && s.segOn]}
+                      >
+                        <Text
+                          numberOfLines={1}
+                          style={[s.segTexto, on && { color: cor.preto }]}
+                        >
+                          {`→ ${nome}`}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </>
+            )}
+          </>
+        )}
 
         <View style={s.libres}>
           <Text style={s.libresRotulo}>{tx.livres}</Text>
@@ -285,38 +272,28 @@ function Letrero({
               testID="ch1-menos"
               accessibilityRole="button"
               accessibilityLabel={tx.menos}
-              disabled={l.livres <= 0}
-              onPress={() =>
-                setL((x) => ({
-                  ...x,
-                  livres: limitarLivres(x.livres - 1, total),
-                }))
-              }
+              disabled={livres <= 0}
+              onPress={() => setLivres((n) => limitarLivres(n - 1, total))}
               style={({ pressed }) => [
                 s.stepBtn,
-                l.livres <= 0 && s.stepOff,
+                livres <= 0 && s.stepOff,
                 pressed && { opacity: 0.7 },
               ]}
             >
               <Icone nome="minus" cor={cor.branco} tamanho={28} />
             </Pressable>
             <Text style={s.stepVal} testID="ch1-livres">
-              {l.livres}
+              {livres}
             </Text>
             <Pressable
               testID="ch1-mais"
               accessibilityRole="button"
               accessibilityLabel={tx.mais}
-              disabled={l.livres >= total}
-              onPress={() =>
-                setL((x) => ({
-                  ...x,
-                  livres: limitarLivres(x.livres + 1, total),
-                }))
-              }
+              disabled={livres >= total}
+              onPress={() => setLivres((n) => limitarLivres(n + 1, total))}
               style={({ pressed }) => [
                 s.stepBtn,
-                l.livres >= total && s.stepOff,
+                livres >= total && s.stepOff,
                 pressed && { opacity: 0.7 },
               ]}
             >
@@ -324,7 +301,7 @@ function Letrero({
             </Pressable>
           </View>
         </View>
-        {l.livres === 0 && <Text style={s.apoio}>{tx.zeroLivres}</Text>}
+        {livres === 0 && <Text style={s.apoio}>{tx.zeroLivres}</Text>}
 
         {estado.carro && (
           <View style={s.carro}>
@@ -349,14 +326,14 @@ function Letrero({
             {erroGeral}
           </Text>
         )}
-        {liberada ? (
+        {semTrayecto ? null : liberada ? (
           <BotaoAcao
             testID="ch1-salir"
             titulo={tx.salir}
             tituloOcupado={tx.saliendo}
             variante="chofer"
             escuro
-            desligado={!podeSair(l, erros)}
+            desligado={!trayecto || !sentidoAtual}
             avisoSemSinal={tx.semSinal}
             onPress={salir}
           />
@@ -381,6 +358,23 @@ function Letrero({
           verificacao={estado.verificacao}
           acao="rodar"
           onFechar={() => setNaoAprovado(false)}
+        />
+        <Dialogo
+          visivel={dejando !== null}
+          titulo={tx.dejar.titulo}
+          texto={tx.dejar.texto}
+          onFechar={() => setDejando(null)}
+          botoes={[
+            {
+              titulo: tx.dejar.si,
+              onPress: () => dejando && dejar(dejando),
+            },
+            {
+              titulo: tx.dejar.cancelar,
+              onPress: () => setDejando(null),
+              local: true,
+            },
+          ]}
         />
       </View>
     </SafeAreaView>
@@ -417,26 +411,39 @@ const s = StyleSheet.create({
     justifyContent: "center",
   },
   faixa: { marginTop: 18 },
-  sugestoes: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
+  vazio: {
+    marginTop: 26,
+    padding: 20,
+    gap: 16,
+    borderRadius: 22,
+    backgroundColor: cor.noite2,
+  },
+  vazioTexto: { fontSize: 20, fontWeight: "700", color: cor.branco },
+  cartoes: { gap: 10 },
+  cartao: {
+    padding: 12,
+    gap: 6,
+    borderRadius: 18,
+    borderWidth: 2,
+    borderColor: "transparent",
+    backgroundColor: cor.noite2,
+  },
+  cartaoOn: { borderColor: cor.amarelo },
+  etiqueta: {
+    alignSelf: "flex-start",
+    maxWidth: "100%",
+    backgroundColor: cor.amarelo,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  etiquetaTexto: { fontSize: 20, fontWeight: "900", color: cor.preto },
+  pasaPor: { fontSize: 14, color: cor.noiteTexto2 },
+  link: {
     marginTop: 14,
-  },
-  chip: {
-    height: 40,
-    paddingHorizontal: 16,
-    borderRadius: 999,
-    backgroundColor: cor.noite3,
-    justifyContent: "center",
-  },
-  chipTexto: { fontSize: 16, fontWeight: "600", color: cor.branco },
-  erro: {
-    marginTop: 12,
-    fontSize: 16,
-    lineHeight: 21,
-    fontWeight: "600",
-    color: "#FF8A8F",
+    fontSize: 17,
+    fontWeight: "700",
+    color: cor.amarelo,
   },
   pergunta: {
     marginTop: 26,

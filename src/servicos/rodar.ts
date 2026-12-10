@@ -17,14 +17,10 @@ import type {
   RespostaErro,
   RespostaOk,
   SessaoEstado,
+  Sentido,
 } from "@/api/tipos";
-import {
-  type Campo,
-  type ErroPonta,
-  falhaDoServidor,
-  faltaPassoEssencial,
-  type Letreiro,
-} from "@/componentes/chofer/letreiro";
+import { falhaTrayecto, type FalhaTrayecto } from "@/api/resposta";
+import { faltaPassoEssencial } from "@/componentes/chofer/letreiro";
 import {
   DESHACER_MS,
   movsDoDelta,
@@ -63,7 +59,7 @@ export type ResultadoIniciar =
   | { tipo: "ok" }
   /** falta um passo essencial da C5 (spec CH1 "Falta permissão") */
   | { tipo: "c5" }
-  /** o servidor recusou: a tela mostra pelo campo (letreiro.ts) */
+  /** o servidor recusou: a tela lê com falhaTrayecto (api/resposta.ts) */
   | { tipo: "recusa"; resposta: RespostaErro }
   | { tipo: "semSinal" }
   /** permissão dada e o GPS sem leitura (desligado no aparelho) */
@@ -95,9 +91,13 @@ function gravarSessao(sessao: SessaoEstado | null): void {
 
 /**
  * [Salir a rodar] (CH1): confere a C5 → posição → sair_a_rodar → liga o envio.
- * Com a sessão no estado, a guarda de rota leva à CH3.
+ * Com a sessão no estado, a guarda de rota leva à CH3. D-090: com um trayecto da lista dele.
  */
-export async function iniciarRodar(l: Letreiro): Promise<ResultadoIniciar> {
+export async function iniciarRodar(l: {
+  trayectoId: string;
+  sentido: Sentido;
+  livres: number;
+}): Promise<ResultadoIniciar> {
   if (await faltaC5()) return { tipo: "c5" };
   const pos = await lerPosicaoAtual();
   if (!pos) return { tipo: "semPosicao" };
@@ -106,8 +106,7 @@ export async function iniciarRodar(l: Letreiro): Promise<ResultadoIniciar> {
   let r;
   try {
     r = await rpc.sairARodar({
-      pontaA: l.pontaA.trim(),
-      pontaB: l.pontaB.trim(),
+      trayectoId: l.trayectoId,
       sentido: l.sentido,
       livres: l.livres,
       lat: pos.lat,
@@ -348,23 +347,25 @@ async function atualizar(o: OperacaoRodar): Promise<ResultadoAcao> {
   return { tipo: "ok" };
 }
 
-export type ResultadoLetreiro =
+export type ResultadoTrayecto =
   | ResultadoAcao
-  /** "Con el carro parado puedes cambiar el letrero." (D-028: só parado, < 5 km/h) */
-  | { tipo: "emMovimento" }
-  | { tipo: "ponta"; campo: Campo; erro: ErroPonta };
+  /** em_movimento, tem_apartados, indisponivel…: a CH3 mostra a frase de t.chofer.ch3.cambiarTrayecto */
+  | { tipo: "recusa"; falha: FalhaTrayecto };
 
-/** Toque na etiqueta da CH3: troca as pontas. Quem sabe se está parado é o servidor. */
-export async function editarLetreiro(
-  pontaA: string,
-  pontaB: string,
-): Promise<ResultadoLetreiro> {
+/**
+ * CH3, parado: troca para outro trayecto da lista dele (D-094; atualizar_rodar("trayecto")).
+ * Quem sabe se está parado é o servidor (em_movimento). Com alguém esperando: tem_apartados.
+ */
+export async function trocarTrayecto(
+  trayectoId: string,
+  sentido: Sentido,
+): Promise<ResultadoTrayecto> {
   const { rpc } = await import("@/api/rpc");
   let r;
   try {
     r = await rpc.atualizarRodar({
-      op: "letreiro",
-      dados: { ponta_a: pontaA.trim(), ponta_b: pontaB.trim() },
+      op: "trayecto",
+      dados: { trayecto_id: trayectoId, sentido },
     });
   } catch (e) {
     if (e instanceof ErroSemSinal) return { tipo: "semSinal" };
@@ -372,11 +373,11 @@ export async function editarLetreiro(
     return { tipo: "erro" };
   }
   if (!r.ok) {
-    if (r.erro === "em_movimento") return { tipo: "emMovimento" };
-    const f = falhaDoServidor(r);
-    if (f.tipo === "ponta") return f;
-    void queryClient.invalidateQueries({ queryKey: CHAVES.estado });
-    return r.erro === "estado_mudou" ? { tipo: "ok" } : { tipo: "erro" };
+    if (r.erro === "estado_mudou") {
+      void queryClient.invalidateQueries({ queryKey: CHAVES.estado });
+      return { tipo: "ok" };
+    }
+    return { tipo: "recusa", falha: falhaTrayecto(r) };
   }
   gravarSessao(r.sessao);
   if (r.sessao) void atualizarFixa(r.sessao);

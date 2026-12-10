@@ -24,7 +24,6 @@ import {
   CartaoApartado,
   CartaoCompacto,
 } from "@/componentes/chofer/CartaoApartado";
-import { EditarLetreiro } from "@/componentes/chofer/EditarLetreiro";
 import { FolhaChofer } from "@/componentes/chofer/FolhaChofer";
 import { MapaCH3 } from "@/componentes/chofer/MapaCH3";
 import {
@@ -61,7 +60,6 @@ import {
   enviarAssentos,
   marcarLleno,
   marcarPedidoPerdido,
-  mostrarFaixaCH3,
   pararRodar,
   responderSigues,
   type ResultadoAcao,
@@ -117,8 +115,6 @@ export default function CH3() {
   const [pergunta, setPergunta] = useState<"sentido" | "dejar" | null>(null);
   /** ⋮ [No voy a poder pasar]: "¿Le avisamos a María…?" */
   const [naoVou, setNaoVou] = useState<ApartadoChofer | null>(null);
-  /** toque na etiqueta: troca o letreiro (só parado; o servidor confere) */
-  const [letreiro, setLetreiro] = useState(false);
   const faixa = useFaixaCH3((s) => s.texto);
   const semLocalizacao = useLocalizacaoPerdida((s) => s.perdida);
   // A10 "¿Se montó María?" e A9 "¿Sigues rodando?": avisos válidos não respondidos aqui
@@ -254,12 +250,8 @@ export default function CH3() {
       >
         <MapaCH3 apartados={lista} estilo={StyleSheet.absoluteFill} />
         <View style={s.etiquetaSobre}>
-          <EtiquetaRodando
-            compacta
-            sessao={sessao}
-            dica={tx.cambiarLetrero}
-            aoTocar={() => setLetreiro(true)}
-          />
+          {/* R12: tocar, parado, troca de trayecto (trocarTrayecto em servicos/rodar.ts) — trilha Chofer, PY-352 */}
+          <EtiquetaRodando compacta sessao={sessao} />
         </View>
       </View>
       <ScrollView contentContainerStyle={s.conteudo}>
@@ -366,15 +358,6 @@ export default function CH3() {
         estilo={s.dejar}
         onPress={() => dejar(false)}
       />
-      {letreiro && (
-        <EditarLetreiro
-          sessao={sessao}
-          aoFechar={(r) => {
-            setLetreiro(false);
-            if (r?.tipo === "emMovimento") mostrarFaixaCH3(tx.letreroParado);
-          }}
-        />
-      )}
       <FolhaChofer
         visivel={pergunta === "sentido"}
         titulo={tx.cambiarComApartado(quemEspera)}

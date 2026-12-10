@@ -1,4 +1,4 @@
-// Wrappers tipados das 22 RPCs do app (arq §4.2, sem `avaliar`, que é v1.1).
+// Wrappers tipados das RPCs do app (arq §4.2). R12: + os trayectos do chofer; sai sugerir_pontas.
 // Este arquivo É o contrato: no SQL, cada parâmetro é `p_<nome>` como aqui.
 // As RPCs ainda não implementadas respondem "função não encontrada" (ErroServidor)
 // até a tarefa delas; a tarefa entra na lista permitida do seguranca_test.sql.
@@ -17,16 +17,18 @@ import type {
   AcaoApartado,
   ApartadoChofer,
   ApartadoPassageiro,
+  Alvo,
   ConfigApp,
   EstadoAtual,
   EventoCliente,
   ListaVienen,
+  MeuTrayecto,
   MotivoReport,
   OperacaoRodar,
   Papel,
   PedidoPassageiro,
-  PontaRodando,
   RespostaAvaliar,
+  RespostaRodandoAhora,
   RespostaRodar,
   Resposta,
   RespostaEmbarque,
@@ -34,6 +36,8 @@ import type {
   SessaoEstado,
   Sentido,
   TipoVerificacao,
+  Trayecto,
+  TrayectoParecido,
   Verificacao,
 } from "./tipos";
 
@@ -133,18 +137,6 @@ export const rpc = {
     chamar<{ aceitos: number; recusados: number }>("registrar_eventos", {
       p_lote: lote,
     }),
-  /** PY-064 */
-  /** Sem posição (GPS ainda sem leitura), o servidor sugere sem ordenar por perto. */
-  sugerirPontas: (a: {
-    texto: string;
-    lat?: number | null;
-    lng?: number | null;
-  }) =>
-    chamar<{ pontas: string[] }>("sugerir_pontas", {
-      p_texto: a.texto,
-      p_lat: a.lat ?? null,
-      p_lng: a.lng ?? null,
-    }),
   /** PY-081 */
   esquinaMaisProxima: (a: { lat: number; lng: number }) =>
     chamar<{ tipo: "cruzamento" | "rua" | "sem_nome"; nome: string | null }>(
@@ -171,22 +163,29 @@ export const rpc = {
     }),
 
   // ── Passageiro ────────────────────────────────────────────────────────────
-  /** PY-064 */
+  /** PY-340 · P1: grupos (trayecto canônico, sentido) com carro livre a ≤ 5 km, até 40. */
   rodandoAhora: (a: { lat: number; lng: number }) =>
-    chamar<{ pontas: PontaRodando[] }>("rodando_ahora", {
+    chamar<RespostaRodandoAhora>("rodando_ahora", {
       p_lat: a.lat,
       p_lng: a.lng,
     }),
-  /** PY-082 */
+  /**
+   * PY-341 · P2 [Esperar aquí] e "Lo de siempre": 1 a 3 alvos (D-094 item 4).
+   * Erros: invalido {campo: alvos|posicao|referencia}, indisponivel (oculto),
+   * texto_bloqueado {campo: referencia|esquina}, estado_mudou, limite.
+   */
   criarBusca: (a: {
-    ponta: string;
+    alvos: Alvo[];
     lat: number;
     lng: number;
     esquinaNome: string | null;
     referencia: string | null;
   }) =>
     chamar<{ busca_id: string }>("criar_busca", {
-      p_ponta: a.ponta,
+      p_alvos: a.alvos.map((x) => ({
+        trayecto_id: x.trayecto_id,
+        sentido: x.sentido,
+      })),
       p_lat: a.lat,
       p_lng: a.lng,
       p_esquina_nome: a.esquinaNome,
@@ -255,10 +254,12 @@ export const rpc = {
     }),
 
   // ── Chofer ────────────────────────────────────────────────────────────────
-  /** PY-061 */
+  /**
+   * PY-339 · CH1 [Salir a rodar] com um trayecto da lista dele. Erros: nao_aprovado,
+   * invalido {campo: trayecto|sentido|livres|posicao|carro}, indisponivel (oculto).
+   */
   sairARodar: (a: {
-    pontaA: string;
-    pontaB: string;
+    trayectoId: string;
     sentido: Sentido;
     livres: number;
     lat: number;
@@ -267,8 +268,7 @@ export const rpc = {
     chamar<{ sessao: SessaoEstado; proximo_intervalo: number }>(
       "sair_a_rodar",
       {
-        p_ponta_a: a.pontaA,
-        p_ponta_b: a.pontaB,
+        p_trayecto_id: a.trayectoId,
         p_sentido: a.sentido,
         p_livres: a.livres,
         p_lat: a.lat,
@@ -292,7 +292,7 @@ export const rpc = {
       p_ts_cliente: a.tsCliente,
       p_simulado: a.simulado,
     }),
-  /** PY-063 */
+  /** PY-063; PY-339: op `trayecto` (só parado) → em_movimento, tem_apartados, invalido, indisponivel */
   atualizarRodar: (o: OperacaoRodar) =>
     chamar<RespostaRodar>("atualizar_rodar", { p_op: o.op, p_dados: o.dados }),
   /** PY-063 */
@@ -302,6 +302,49 @@ export const rpc = {
       p_confirmado: confirmado,
       p_motivo_sigues: motivoSigues ?? null,
     }),
+  // ── Trayectos do chofer (PY-338; D-090, D-094) ───────────────────────────
+  /**
+   * CH1a/CH1b [No, el mío es otro]: cria e já entra. Erros: nao_aprovado;
+   * invalido {campo: ponta_a|ponta_b|pasa_por, motivo: vazia|longa | ponta_b iguais | posicao};
+   * texto_bloqueado {campo, motivo}; em_movimento; limite {motivo: trayectos|dia};
+   * ya_existe {trayecto (com n_choferes_30d)}. Use `falhaTrayecto` (resposta.ts).
+   */
+  criarTrayecto: (a: {
+    pontaA: string;
+    pontaB: string;
+    pasaPor: string | null;
+    lat: number;
+    lng: number;
+  }) =>
+    chamar<{ trayecto: Trayecto }>("criar_trayecto", {
+      p_ponta_a: a.pontaA,
+      p_ponta_b: a.pontaB,
+      p_pasa_por: a.pasaPor,
+      p_lat: a.lat,
+      p_lng: a.lng,
+    }),
+  /** CH1a [Seguir] → CH1b "¿Es uno de estos?": até 5, a ≤ 20 km, usados em 60 dias. */
+  trayectosParecidos: (a: {
+    pontaA: string;
+    pontaB: string;
+    lat: number;
+    lng: number;
+  }) =>
+    chamar<{ trayectos: TrayectoParecido[] }>("trayectos_parecidos", {
+      p_ponta_a: a.pontaA,
+      p_ponta_b: a.pontaB,
+      p_lat: a.lat,
+      p_lng: a.lng,
+    }),
+  /** CH1b [Es este]: idempotente. Erros: nao_aprovado, indisponivel, limite {motivo: trayectos}. */
+  entrarTrayecto: (id: string) =>
+    chamar<{ trayecto: Trayecto }>("entrar_trayecto", { p_id: id }),
+  /** "¿Dejar este trayecto?" [Sí, dejar]. Erro: rodando (rodando com ele). */
+  sairTrayecto: (id: string) => chamar<Vazio>("sair_trayecto", { p_id: id }),
+  /** CH1 "Tus trayectos" e C6 "Mis trayectos" (inclui os ocultos, com `oculto`). */
+  meusTrayectos: () => chamar<{ trayectos: MeuTrayecto[] }>("meus_trayectos"),
+  // trayecto_publico NÃO passa por aqui: vai sem sessão (api/trayectoPublico.ts, D-093).
+
   /** PY-103 */
   responderPedido: (pedido: string, resposta: "si" | "no") =>
     // Sí: o apartado (com o nome da passageira); No: vazio

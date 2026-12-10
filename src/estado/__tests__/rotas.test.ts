@@ -56,6 +56,7 @@ const base = (mais: Partial<EntradaRota> = {}): EntradaRota => ({
 
 const sessao = (mais: Partial<SessaoEstado>): SessaoEstado => ({
   id: "s",
+  trayecto_id: "00000000-0000-4000-8000-000000000001",
   estado: "rodando",
   ponta_a: "Centro",
   ponta_b: "Zona Industrial",
@@ -224,6 +225,14 @@ describe("podeFicar", () => {
   it("chofer rodando só sai da CH3 para reportar", () => {
     expect(podeFicar("/cuenta/reportar", "/rodando")).toBe(true);
     expect(podeFicar("/letrero", "/rodando")).toBe(false);
+  });
+  it("R12: CH1a/CH1b só da CH1; as listas de trayectos pela conta", () => {
+    expect(podeFicar("/trayecto-nuevo", "/letrero")).toBe(true);
+    expect(podeFicar("/trayecto-parecidos", "/letrero")).toBe(true);
+    expect(podeFicar("/trayecto-nuevo", "/rodando")).toBe(false);
+    expect(podeFicar("/trayecto-nuevo", "/destino")).toBe(false);
+    expect(podeFicar("/cuenta/mis-trayectos", "/letrero")).toBe(true);
+    expect(podeFicar("/cuenta/trayectos-que-sigo", "/destino")).toBe(true);
   });
   it("o chofer volta à C5 para arrumar uma permissão", () => {
     expect(podeFicar("/prepara", "/letrero")).toBe(true);

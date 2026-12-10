@@ -25,7 +25,9 @@ export type CodigoErro =
   /** D-080: conta não aprovada tentou apartar ou sair a rodar (diálogo de verificacao.ts). */
   | "nao_aprovado"
   /** C3: a cédula já é de outra conta. */
-  | "cedula_em_uso";
+  | "cedula_em_uso"
+  /** D-090 (CH1a): o mesmo par já existe a ≤ 20 km; vem com `trayecto`. */
+  | "ya_existe";
 
 export type RespostaOk<T> = { ok: true; agora: string } & T;
 export type RespostaErro = {
@@ -34,8 +36,13 @@ export type RespostaErro = {
   agora: string;
   /** Campo recusado em `invalido`/`texto_bloqueado` (C3, C4). */
   campo?: string;
-  /** Por que o campo foi recusado, quando o servidor diz (ex.: `vazia`, `longa`, `longo`). */
+  /**
+   * Por que o campo foi recusado, quando o servidor diz (ex.: `vazia`, `longa`, `iguais`;
+   * `texto_bloqueado`: palavra/telefone/arroba/link/preco/oculto; `limite`: trayectos/dia).
+   */
   motivo?: string;
+  /** `ya_existe` (criar_trayecto): o trayecto que já existe, para a CH1b [Es este]. */
+  trayecto?: TrayectoParecido;
   estado?: RespostaOk<EstadoAtual>;
 };
 export type Resposta<T> = RespostaOk<T> | RespostaErro;
@@ -61,7 +68,6 @@ export type ChaveParametro =
 
 export interface ConfigApp {
   parametros: Record<ChaveParametro, number>;
-  parametros_ponta: Record<string, Partial<Record<ChaveParametro, number>>>;
   config: {
     versao_minima: string;
     otp_canal: "sms" | "whatsapp";
@@ -82,6 +88,8 @@ export interface Carro {
 /** Chofer rodando (forma final no PY-065). */
 export interface SessaoEstado {
   id: string;
+  /** D-090: o trayecto da saída. As pontas abaixo são a CÓPIA do letreiro na hora. */
+  trayecto_id: string;
   estado: "rodando" | "fora";
   /** Só na sessão que acabou de cair: `sem_ping` faz a CH1 abrir com a faixa (spec §1.4 item 6). */
   motivo_fim?:
@@ -239,7 +247,8 @@ export interface ApartadoChofer {
 
 export interface BuscaEstado {
   id: string;
-  ponta: string;
+  /** D-094: 1 a 3 pares (trayecto canônico, sentido), com as pontas para desenhar. */
+  alvos: AlvoBusca[];
   esquina_nome: string | null;
   referencia: string | null;
   /** a esquina marcada (já na grade de ~55 m): a P3 centra o mapa nela */
@@ -381,7 +390,12 @@ export const TIPOS_EVENTO_CLIENTE = [
   "c8_exibida",
   "modelo_celular",
   "sessao_encerrada",
-  "destino_escolhido",
+  // R12 (D-093): sem id do seguido e sem o texto do filtro (o servidor filtra os dados)
+  "trayecto_escolhido", // { n_alvos: 1–3, origem: OrigemEscolha }
+  "oferta_vazia", // { celula } (a do rodando_ahora)
+  "seguir_alterado", // { delta: 1 | -1 }
+  "link_trayecto_compartilhado", // { trayecto_id }; gravado sem usuário
+  "trayecto_ya_existe_aceito", // { trayecto_id } ([Es este] depois do ya_existe)
   "esquina_marcada",
   "cuantos_alterado",
   "proximo_aceito",
@@ -401,11 +415,72 @@ export interface EventoCliente {
   dados?: Record<string, unknown>;
 }
 
-// ── Passageiro ───────────────────────────────────────────────────────────────
-export interface PontaRodando {
-  ponta: string;
+// ── Trayectos (R12; D-090 a D-095; contrato rodadas/12-resultado.md §4) ──────
+// Sentido "a" = vai para a ponta_a (vem da ponta_b); "b" = vai para a ponta_b.
+
+/** interno.trayecto_json: nunca quem criou nem quem roda nele (D-094 item 2). */
+export interface Trayecto {
+  id: string;
+  ponta_a: string;
+  ponta_b: string;
+  pasa_por: string | null;
+}
+
+/** trayectos_parecidos e o `ya_existe` do criar_trayecto (CH1b). */
+export interface TrayectoParecido extends Trayecto {
+  /** "6 carros este mes": choferes distintos que rodaram nele em 30 dias */
+  n_choferes_30d: number;
+  /** só no trayectos_parecidos: o chofer já está nele ("Ya es tuyo") */
+  meu?: boolean;
+}
+
+/** meus_trayectos (CH1, C6 "Mis trayectos"), do último usado para o mais antigo. */
+export interface MeuTrayecto extends Trayecto {
+  ultima_vez: string;
+  /** oculto pelo fundador: a tela não mostra (some sem aviso, spec CH1) */
+  oculto: boolean;
+  /** sentido da última saída com ele; null se nunca rodou */
+  ultimo_sentido: Sentido | null;
+}
+
+/**
+ * trayecto_publico (link e conferência de fusão, sem sessão). `id` é sempre o canônico;
+ * `unido_a` preenchido = o id pedido foi juntado a este; `invertido` = a fusão trocou A e B.
+ */
+export interface TrayectoPublico extends Trayecto {
+  unido_a: string | null;
+  invertido: boolean;
+}
+
+/** Um par (trayecto, sentido): o que a busca procura e o que se segue. */
+export interface Alvo {
+  trayecto_id: string;
+  sentido: Sentido;
+}
+
+/** Alvo com as pontas para desenhar ("→ CENTRO", "desde Zona Industrial"). */
+export interface AlvoBusca extends Alvo {
+  ponta_origem: string;
+  ponta_destino: string;
+  pasa_por: string | null;
+}
+
+/** Um cartão do rodando_ahora (P1 "Rodando cerca"): só carros com puesto livre. */
+export interface TrayectoRodando extends AlvoBusca {
   carros: number;
 }
+
+export interface RespostaRodandoAhora {
+  /** geohash 6 da posição consultada: o `oferta_vazia` leva só isto */
+  celula: string;
+  /** até 40 grupos, do que tem mais carros; a tela mostra 8 */
+  trayectos: TrayectoRodando[];
+}
+
+/** Origem do `trayecto_escolhido` (não distingue seguido de "Lo de siempre"). */
+export type OrigemEscolha = "tus_trayectos" | "lista" | "filtro" | "link";
+
+// ── Passageiro ───────────────────────────────────────────────────────────────
 
 /** Rótulo de direção do cartão da P3 (D-075): o servidor só troca depois de ~30 s. */
 export type DirecaoCarro = "vem" | "outra" | "parado";
@@ -491,7 +566,8 @@ export interface RespostaPing {
 
 export type OperacaoRodar =
   | { op: "sentido"; dados: { confirmado: boolean } }
-  | { op: "letreiro"; dados: { ponta_a: string; ponta_b: string } }
+  /** D-090: troca de trayecto, só parado (no lugar do antigo `letreiro`). */
+  | { op: "trayecto"; dados: { trayecto_id: string; sentido: Sentido } }
   | {
       op: "assentos";
       dados: {

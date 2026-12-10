@@ -18,6 +18,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { CHAVES, queryClient, useEstado } from "@/api/consultas";
 import type { ApartadoPassageiro, BuscaEstado } from "@/api/tipos";
+import { alvoDoCarro } from "@/api/trayectos";
 import { BotaoAcao } from "@/componentes/BotaoAcao";
 import { CarroLado } from "@/componentes/CarroLado";
 import {
@@ -208,9 +209,16 @@ export default function P5() {
     if (!subiuId || !subiuDe || !buscaVista || salvoPara.current === subiuId)
       return;
     if (buscaVista.id !== subiuDe.busca_id) return;
+    // R12: o par (trayecto, sentido) do carro em que ela subiu, entre os alvos da busca
+    const alvo = alvoDoCarro(buscaVista.alvos ?? [], subiuDe.carro);
+    if (!alvo) return;
     salvoPara.current = subiuId;
     void salvarLoDeSiempre({
-      ponta: buscaVista.ponta,
+      trayecto_id: alvo.trayecto_id,
+      sentido: alvo.sentido,
+      ponta_origem: alvo.ponta_origem,
+      ponta_destino: alvo.ponta_destino,
+      pasa_por: alvo.pasa_por,
       lat: buscaVista.lat,
       lng: buscaVista.lng,
       esquina_nome: subiuDe.esquina_nome ?? buscaVista.esquina_nome,

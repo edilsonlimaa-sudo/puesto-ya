@@ -2,6 +2,8 @@
 // D-088: sem rua com nome no mapa, pede "¿En qué calle estás?" (obrigatório) e manda a rua
 // escrita como nome da esquina.
 // O pino é fixo no centro do mapa: quem se move é o mapa. A esquina da busca é o centro.
+// R12 (PY-347): recebe da P1 os `alvos` (1 a 3 pares trayecto + sentido) e cria a busca com
+// eles. Topo provisório "→ CENTRO · Zona Industrial ⇄ Centro"; a trilha Passageiro refaz (PY-353).
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
   router,
@@ -26,7 +28,8 @@ import { ErroSemSinal, ErroServidor } from "@/api/resposta";
 import { BotaoAcao } from "@/componentes/BotaoAcao";
 import { Faixa } from "@/componentes/Faixa";
 import { Icone } from "@/componentes/Icone";
-import { limparTexto, type Posicao } from "@/componentes/pasajero/p1";
+import { alvosDoParam } from "@/api/trayectos";
+import type { Posicao } from "@/componentes/pasajero/p1";
 import {
   avisoGps,
   CENTRO_PAIS,
@@ -74,8 +77,14 @@ async function buscarEsquina(p: Posicao): Promise<EsquinaServidor> {
 type Falha = FalhaBusca | "semSinal";
 
 export default function P2() {
-  const params = useLocalSearchParams<{ ponta?: string }>();
-  const ponta = limparTexto(params.ponta ?? "");
+  const params = useLocalSearchParams<{ alvos?: string }>();
+  const [alvos] = useState(() => alvosDoParam(params.alvos));
+  const primeiro = alvos[0] ?? null;
+  const topo = !primeiro
+    ? ""
+    : alvos.length === 1
+      ? tx.topoUm(primeiro.ponta_origem, primeiro.ponta_destino)
+      : tx.topoVarios(alvos.length);
   const focada = useIsFocused();
   const insets = useSafeAreaInsets();
 
@@ -159,14 +168,14 @@ export default function P2() {
   }
 
   async function esperarAqui() {
-    if (!pino || !ponta) return;
+    if (!pino || alvos.length === 0) return;
     setFalha(null);
     const ref = limparReferencia(referencia);
     const { rpc } = await import("@/api/rpc");
     let r;
     try {
       r = await rpc.criarBusca({
-        ponta,
+        alvos,
         lat: pino.lat,
         lng: pino.lng,
         esquinaNome: nomeServidor,
@@ -211,10 +220,11 @@ export default function P2() {
     router.push("/carros" as Href);
   }
 
-  // Sem ponta (aberta à mão): volta à P1.
+  // Sem alvo (aberta à mão ou parâmetro velho): volta à P1.
+  const semAlvo = alvos.length === 0;
   useEffect(() => {
-    if (!ponta) router.replace("/destino" as Href);
-  }, [ponta]);
+    if (semAlvo) router.replace("/destino" as Href);
+  }, [semAlvo]);
 
   const alturaMapa = Math.max(
     0,
@@ -279,9 +289,12 @@ export default function P2() {
       <View style={[s.topo, { top: insets.top + 6 }]}>
         <View style={s.letrero}>
           <Text style={s.letreroTexto} numberOfLines={1}>
-            {ponta.toUpperCase()}
+            {primeiro ? t.trayectos.destino(primeiro.ponta_destino) : ""}
           </Text>
         </View>
+        <Text style={s.topoResto} numberOfLines={1}>
+          {topo}
+        </Text>
         <Pressable
           testID="p2-cambiar"
           accessibilityRole="button"
@@ -410,7 +423,7 @@ export default function P2() {
               noPais ||
               movendo ||
               bloqueado ||
-              !ponta ||
+              alvos.length === 0 ||
               (pedeRua && !ruaEscrita)
             }
             estilo={s.acao}
@@ -477,6 +490,13 @@ const s = StyleSheet.create({
     fontWeight: "900",
     letterSpacing: -0.4,
     color: cor.preto,
+  },
+  topoResto: {
+    flex: 1,
+    marginLeft: 8,
+    fontSize: 15,
+    fontWeight: "600",
+    color: cor.cinza700,
   },
   cambiar: { paddingVertical: 12, paddingHorizontal: 10 },
   cambiarTexto: { fontSize: 17, fontWeight: "700", color: cor.azul },

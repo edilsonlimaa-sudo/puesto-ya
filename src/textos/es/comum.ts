@@ -205,6 +205,25 @@ export const c6 = {
     entendido: "Entendido",
   },
   sair: { titulo: "¿Cerrar sesión?", sim: "Sí", cancelar: "Cancelar" },
+  // ── Trayectos (D-090, D-093, D-094, D-095) ──
+  // Chofer: "Mis trayectos" (o "¿Dejar este trayecto?" está em t.chofer.ch1.dejar)
+  misTrayectos: {
+    titulo: "Mis trayectos",
+    dejar: "Dejar este trayecto",
+    vazio: "Todavía no tienes trayecto.",
+    agregarMi: "Agregar mi trayecto",
+    rodando: "Para dejar este trayecto, primero toca Dejar de rodar.",
+    entendido: "Entendido",
+    semSinal: "Sin señal. Intenta otra vez.",
+  },
+  // Passageira: "Trayectos que sigo", só no celular, sem interruptor de aviso na v1
+  trayectosQueSigo: {
+    titulo: "Trayectos que sigo",
+    dejarDeSeguir: "Dejar de seguir",
+    soloTelefono: "Los trayectos que sigues se guardan solo en tu teléfono.",
+    vazio:
+      "Todavía no sigues ningún trayecto. Toca ☆ en un trayecto para seguirlo.",
+  },
 };
 
 export const c7 = {

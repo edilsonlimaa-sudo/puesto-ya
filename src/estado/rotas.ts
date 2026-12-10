@@ -25,10 +25,14 @@ export type Rota =
   | "/preguntando" // P4
   | "/apartado" // P5
   | "/letrero" // CH1
+  | "/trayecto-nuevo" // CH1a (R12)
+  | "/trayecto-parecidos" // CH1b (R12)
   | "/rodando" // CH3
   | "/cuenta" // C6
   | "/cuenta/carro" // C4 editar
-  | "/cuenta/reportar"; // C7
+  | "/cuenta/reportar" // C7
+  | "/cuenta/mis-trayectos" // C6 › Mis trayectos (chofer, R12)
+  | "/cuenta/trayectos-que-sigo"; // C6 › Trayectos que sigo (passageira, R12)
 
 /** Faixa que a tela de destino mostra ao abrir (spec §1.4 item 6). */
 export type FaixaRota = "volviste" | "perdimos_senal";
@@ -124,7 +128,15 @@ export function rotaPara(e: EntradaRota): Destino {
 // Onde a pessoa pode estar enquanto a rotaPara aponta para `destino`.
 // Telas "forçadas" (P4, P5, CH3, C8, cadastro) só valem elas mesmas; das telas
 // raiz dá para andar pela pilha (P1 → P2 → P3) e abrir a conta (C6, C4, C7).
-const CONTA: Rota[] = ["/cuenta", "/cuenta/carro", "/cuenta/reportar"];
+const CONTA: Rota[] = [
+  "/cuenta",
+  "/cuenta/carro",
+  "/cuenta/reportar",
+  "/cuenta/mis-trayectos",
+  "/cuenta/trayectos-que-sigo",
+];
+// CH1a e CH1b: da CH1 ("Agregar…") e da C6 "Mis trayectos" ([Agregar mi trayecto]).
+const NOVO_TRAYECTO: Rota[] = ["/trayecto-nuevo", "/trayecto-parecidos"];
 // V1–V7: da faixa ([Ver qué] → V7 → [Enviar de nuevo]) e da conta (troca de carro e de foto).
 const VERIFICA: Rota[] = [
   "/verifica",
@@ -161,6 +173,7 @@ const PERMITIDAS: Partial<Record<Rota, Rota[]>> = {
   // CH1 "Falta permissão" e CH3 "Perdimos tu ubicación" abrem a C5 (spec CH1, CH3).
   "/letrero": [
     "/letrero",
+    ...NOVO_TRAYECTO,
     "/prepara",
     ...CONTA,
     ...VERIFICA,

@@ -1,7 +1,8 @@
 // O que a passageira guarda só no celular (D-015, D-019): nada disto vai ao servidor.
 // - Última esquina usada: a P2 abre nela quando não há GPS (spec P2, "Sem GPS").
-// - "¿Lo de siempre?" (PY-207): as 2 combinações mais recentes e diferentes; a regra
-//   fica na p1.ts (pura).
+// - "¿Lo de siempre?" (PY-207; R12): trayecto + sentido + esquina das 2 viagens mais
+//   recentes e diferentes; a regra fica em regrasTrayectos.ts (pura). A conferência de
+//   fusão (trayectosSeguidos.ts) troca o trayecto juntado pelo canônico.
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import {
@@ -9,7 +10,9 @@ import {
   lerListaLoDeSiempre,
   type LoDeSiempre,
   quitarLoDeSiempre,
-} from "@/componentes/pasajero/p1";
+} from "./regrasTrayectos";
+
+export type { LoDeSiempre } from "./regrasTrayectos";
 
 const CHAVE_ULTIMA_ESQUINA = "pasajero_ultima_esquina";
 
@@ -62,7 +65,7 @@ export async function lerLoDeSiempre(): Promise<LoDeSiempre[]> {
   }
 }
 
-async function gravar(lista: LoDeSiempre[]): Promise<void> {
+export async function gravarLoDeSiempre(lista: LoDeSiempre[]): Promise<void> {
   try {
     await AsyncStorage.setItem(DISCO_LO_DE_SIEMPRE, JSON.stringify(lista));
   } catch {
@@ -70,12 +73,12 @@ async function gravar(lista: LoDeSiempre[]): Promise<void> {
   }
 }
 
-/** Chamado quando o apartado chega a subiu_* (spec P5). */
+/** Chamado quando o apartado chega a subiu_* (spec P5): o par do carro em que ela subiu. */
 export async function salvarLoDeSiempre(item: LoDeSiempre): Promise<void> {
-  await gravar(incluirLoDeSiempre(await lerLoDeSiempre(), item));
+  await gravarLoDeSiempre(incluirLoDeSiempre(await lerLoDeSiempre(), item));
 }
 
 /** Toque longo → "Quitar" (spec P1). */
 export async function quitarDoLoDeSiempre(item: LoDeSiempre): Promise<void> {
-  await gravar(quitarLoDeSiempre(await lerLoDeSiempre(), item));
+  await gravarLoDeSiempre(quitarLoDeSiempre(await lerLoDeSiempre(), item));
 }

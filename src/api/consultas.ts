@@ -14,6 +14,8 @@ import { useLocal } from "@/estado/store";
 export const CHAVES = {
   estado: ["estado"] as const,
   config: ["config"] as const,
+  /** R12: os trayectos do chofer (CH1, CH1a/CH1b, CH3, C6 "Mis trayectos") */
+  meusTrayectos: ["chofer", "meusTrayectos"] as const,
 };
 
 export const queryClient = new QueryClient({
@@ -66,6 +68,24 @@ export function useConfig() {
       const r = await rpc.configApp();
       if (!r.ok) throw new Error(r.erro);
       return r;
+    },
+  });
+}
+
+/**
+ * R12 · os trayectos do chofer, do último usado para o mais antigo, SEM os ocultos pelo
+ * fundador (somem sem aviso, spec CH1). Quem cria, entra, sai ou roda invalida
+ * CHAVES.meusTrayectos.
+ */
+export function useMeusTrayectos(opcoes: { habilitado?: boolean } = {}) {
+  return useQuery({
+    queryKey: CHAVES.meusTrayectos,
+    enabled: opcoes.habilitado ?? true,
+    queryFn: async () => {
+      const { rpc } = await import("./rpc");
+      const r = await rpc.meusTrayectos();
+      if (!r.ok) throw new Error(r.erro);
+      return r.trayectos.filter((x) => !x.oculto);
     },
   });
 }

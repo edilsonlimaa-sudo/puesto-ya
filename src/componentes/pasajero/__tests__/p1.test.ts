@@ -1,13 +1,10 @@
+import type { TrayectoRodando } from "@/api/tipos";
 import { pasajero } from "@/textos/es/pasajero";
+import { trayectos } from "@/textos/es/trayectos";
 
 import {
-  estadoBusca,
   estadoGrade,
-  incluirLoDeSiempre,
-  lerListaLoDeSiempre,
-  type LoDeSiempre,
-  mesmoLoDeSiempre,
-  quitarLoDeSiempre,
+  filtrarTrayectos,
   limparTexto,
   MAX_TEXTO,
   type EntradaGrade,
@@ -17,9 +14,25 @@ const AQUI = { lat: 9.7393, lng: -63.2026, precisaoM: 10 };
 const base: EntradaGrade = {
   posicao: AQUI,
   online: true,
-  pontas: undefined,
+  trayectos: undefined,
   falha: null,
 };
+
+function tr(
+  destino: string,
+  carros: number,
+  origem = "Zona Industrial",
+  pasa_por: string | null = null,
+): TrayectoRodando {
+  return {
+    trayecto_id: `00000000-0000-0000-0000-${String(carros).padStart(12, "0")}`,
+    sentido: "b",
+    ponta_origem: origem,
+    ponta_destino: destino,
+    pasa_por,
+    carros,
+  };
+}
 
 describe("estadoGrade (P1)", () => {
   it("carrega enquanto o GPS lê ou a grade não chegou", () => {
@@ -35,11 +48,8 @@ describe("estadoGrade (P1)", () => {
 
   it("sem internet ganha de tudo, mesmo com grade velha", () => {
     expect(
-      estadoGrade({
-        ...base,
-        online: false,
-        pontas: [{ ponta: "Centro", carros: 3 }],
-      }).tipo,
+      estadoGrade({ ...base, online: false, trayectos: [tr("Centro", 3)] })
+        .tipo,
     ).toBe("semSinal");
   });
 
@@ -52,30 +62,23 @@ describe("estadoGrade (P1)", () => {
     const e = estadoGrade({
       ...base,
       falha: "semSinal",
-      pontas: [{ ponta: "UDO", carros: 5 }],
+      trayectos: [tr("UDO", 5)],
     });
-    expect(e).toEqual({
-      tipo: "comCarros",
-      pontas: [{ ponta: "UDO", carros: 5 }],
-    });
+    expect(e).toEqual({ tipo: "comCarros", trayectos: [tr("UDO", 5)] });
   });
 
   it("lista vazia → grade vazia (D-050)", () => {
-    expect(estadoGrade({ ...base, pontas: [] }).tipo).toBe("vazia");
+    expect(estadoGrade({ ...base, trayectos: [] }).tipo).toBe("vazia");
   });
 
-  it("nunca mostra ponta com 0 carros e corta em 8", () => {
-    const pontas = Array.from({ length: 10 }, (_, i) => ({
-      ponta: `P${i}`,
-      carros: 10 - i,
-    }));
-    pontas.push({ ponta: "Vazia", carros: 0 });
-    const e = estadoGrade({ ...base, pontas });
-    expect(e.tipo).toBe("comCarros");
-    if (e.tipo === "comCarros") {
-      expect(e.pontas).toHaveLength(8);
-      expect(e.pontas.map((p) => p.ponta)).not.toContain("Vazia");
-    }
+  it("nunca mostra trayecto com 0 carros", () => {
+    const e = estadoGrade({
+      ...base,
+      trayectos: [tr("Centro", 2), tr("Vazia", 0)],
+    });
+    expect(
+      e.tipo === "comCarros" && e.trayectos.map((x) => x.ponta_destino),
+    ).toEqual(["Centro"]);
   });
 });
 
@@ -89,99 +92,58 @@ describe("limparTexto", () => {
   });
 });
 
-describe("estadoBusca", () => {
-  it("campo vazio não mostra nada", () => {
-    expect(estadoBusca({ texto: "  ", pontas: ["Centro"] }).tipo).toBe(
-      "inativa",
-    );
+describe("filtrarTrayectos (só no celular, D-091)", () => {
+  const lista = [
+    tr("Centro", 3, "Zona Industrial", "Av. Bolívar, Hospital"),
+    tr("Los Guaritos", 2, "Centro"),
+    tr("UDO", 1, "Tipuro"),
+  ];
+  it("vazio devolve todos", () => {
+    expect(filtrarTrayectos(lista, "  ")).toHaveLength(3);
   });
-  it("sem resposta ainda: só o [Buscar]", () => {
-    expect(estadoBusca({ texto: "Juan", pontas: undefined })).toEqual({
-      tipo: "soBuscar",
-      texto: "Juan",
-    });
-  });
-  it("resposta vazia: texto sem sugestão", () => {
-    expect(estadoBusca({ texto: " Juanico ", pontas: [] })).toEqual({
-      tipo: "semSugestao",
-      texto: "Juanico",
-    });
-  });
-  it("com sugestões", () => {
-    expect(estadoBusca({ texto: "ce", pontas: ["Centro"] })).toEqual({
-      tipo: "sugestoes",
-      pontas: ["Centro"],
-    });
-  });
-});
-
-describe("textos da P1", () => {
-  it("singular e plural de carros", () => {
-    expect(pasajero.p1.carros(1)).toBe("1 carro");
-    expect(pasajero.p1.carros(3)).toBe("3 carros");
-  });
-  it("botão de buscar com o texto", () => {
-    expect(pasajero.p1.buscar("Juanico")).toBe('Buscar "Juanico"');
-  });
-});
-
-describe("¿Lo de siempre? (PY-207)", () => {
-  const item = (
-    ponta: string,
-    lat = 9.7393,
-    lng = -63.2026,
-    esquina_nome: string | null = "Av. Orinoco con Av. Juncal",
-  ): LoDeSiempre => ({ ponta, lat, lng, esquina_nome, referencia: null });
-
-  it("guarda as 2 mais recentes, a nova na frente", () => {
-    let l: LoDeSiempre[] = [];
-    l = incluirLoDeSiempre(l, item("Centro"));
-    l = incluirLoDeSiempre(l, item("UDO"));
-    l = incluirLoDeSiempre(l, item("Los Godos"));
-    expect(l.map((x) => x.ponta)).toEqual(["Los Godos", "UDO"]);
-  });
-  it("a mesma combinação não se repete: sobe para a frente", () => {
-    let l = [item("UDO"), item("Centro")];
-    // mesma ponta (outra caixa e acento) a ~20 m: é a mesma
-    l = incluirLoDeSiempre(l, item("céntro", 9.7394, -63.2027));
-    expect(l.map((x) => x.ponta)).toEqual(["céntro", "UDO"]);
-  });
-  it("mesma ponta em outra esquina, ou outra ponta na mesma esquina: diferentes", () => {
-    expect(
-      mesmoLoDeSiempre(item("Centro"), item("Centro", 9.7493, -63.2026)),
-    ).toBe(false);
-    expect(mesmoLoDeSiempre(item("Centro"), item("UDO"))).toBe(false);
-    const l = incluirLoDeSiempre(
-      [item("Centro")],
-      item("Centro", 9.7493, -63.2026),
-    );
-    expect(l).toHaveLength(2);
-  });
-  it("Quitar tira só aquela", () => {
-    const l = quitarLoDeSiempre([item("UDO"), item("Centro")], item("centro"));
-    expect(l.map((x) => x.ponta)).toEqual(["UDO"]);
-  });
-  it("lê do disco só itens válidos, no máximo 2", () => {
-    expect(lerListaLoDeSiempre(null)).toEqual([]);
-    expect(lerListaLoDeSiempre({})).toEqual([]);
-    expect(
-      lerListaLoDeSiempre([
-        { ponta: "", lat: 1, lng: 1 },
-        { ponta: "Centro", lat: "x", lng: 1 },
-        { ponta: "UDO", lat: 1, lng: 2 },
-        item("Centro"),
-        item("Los Godos"),
-      ]),
-    ).toEqual([
-      { ponta: "UDO", lat: 1, lng: 2, esquina_nome: null, referencia: null },
-      item("Centro"),
+  it("pedaço de palavra, sem acento nem caixa, nas pontas e no Pasa por", () => {
+    expect(filtrarTrayectos(lista, "hosp").map((x) => x.carros)).toEqual([3]);
+    expect(filtrarTrayectos(lista, "BOLIVAR").map((x) => x.carros)).toEqual([
+      3,
     ]);
+    expect(filtrarTrayectos(lista, "centro").map((x) => x.carros)).toEqual([
+      3, 2,
+    ]);
+    expect(filtrarTrayectos(lista, "Juanico")).toEqual([]);
   });
-  it("textos da spec", () => {
-    expect(pasajero.p1.loDeSiempre).toBe("¿Lo de siempre?");
-    expect(pasajero.p1.enEsquina("Av. Orinoco con Av. Juncal")).toBe(
-      "en Av. Orinoco con Av. Juncal",
+});
+
+describe("textos da P1 (R12)", () => {
+  it("título, subtítulo e campo do contrato", () => {
+    expect(pasajero.p1.titulo).toBe("¿Cuál te sirve?");
+    expect(pasajero.p1.subtitulo).toBe(
+      "Trayectos con carros cerca de ti ahora.",
     );
-    expect(pasajero.p1.quitar).toBe("Quitar");
+    expect(pasajero.p1.placeholder).toBe("Filtra: Centro, UDO, Hospital…");
+  });
+  it("cartão: → CENTRO, desde … · pasa por …, N carros", () => {
+    expect(trayectos.destino("Centro")).toBe("→ CENTRO");
+    expect(pasajero.p1.desde("Zona Industrial", "Av. Bolívar")).toBe(
+      "desde Zona Industrial · pasa por Av. Bolívar",
+    );
+    expect(pasajero.p1.desde("Zona Industrial", null)).toBe(
+      "desde Zona Industrial",
+    );
+    expect(trayectos.carros(1)).toBe("1 carro");
+    expect(trayectos.carros(3)).toBe("3 carros");
+  });
+  it("filtro vazio e o botão dos N trayectos", () => {
+    expect(pasajero.p1.filtroVazio("Hospital")).toBe(
+      "Ningún carro cerca dice «Hospital». Pregunta en la parada cuál letrero te sirve.",
+    );
+    expect(pasajero.p1.verLosN(2, "Centro")).toBe(
+      "Ver los 2 trayectos que van a Centro",
+    );
+  });
+  it("topo da P2", () => {
+    expect(pasajero.p2.topoUm("Zona Industrial", "Centro")).toBe(
+      "· Zona Industrial ⇄ Centro",
+    );
+    expect(pasajero.p2.topoVarios(3)).toBe("· 3 trayectos");
   });
 });

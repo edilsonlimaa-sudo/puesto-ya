@@ -25,6 +25,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CHAVES, queryClient, useEstado } from "@/api/consultas";
 import { ErroSemSinal, ErroServidor } from "@/api/resposta";
 import type { CarroLista } from "@/api/tipos";
+import { alvosParaParam } from "@/api/trayectos";
 import { BotaoAcao, useSemSinal } from "@/componentes/BotaoAcao";
 import { DialogoNaoAprovado } from "@/componentes/cadastro/DialogoNaoAprovado";
 import { Dialogo } from "@/componentes/Dialogo";
@@ -309,7 +310,7 @@ export default function P3() {
     if (!busca) return;
     router.dismissTo({
       pathname: "/esquina",
-      params: { ponta: busca.ponta },
+      params: { alvos: alvosParaParam(busca.alvos) },
     } as Href);
   }
 
@@ -320,7 +321,8 @@ export default function P3() {
   const idade = idadeDados(lista.dataUpdatedAt, agora);
   const revisado = revisadoHa(lista.dataUpdatedAt, agora);
   const outrosEm = inicioDosOutros(visiveis);
-  const ponta = busca?.ponta ?? "";
+  // R12: a P3 não muda; o título usa a ponta de destino do primeiro alvo da busca
+  const ponta = busca?.alvos[0]?.ponta_destino ?? "";
   const bloqueado = limiteAte !== null;
 
   // A esquina da busca vem do estado; o nome mostrado ("Cerca de …") é o que a P2
@@ -371,7 +373,7 @@ export default function P3() {
         <View style={s.topoLinha}>
           <View style={s.letrero}>
             <Text style={s.letreroTexto} numberOfLines={1}>
-              {(busca?.ponta ?? "").toUpperCase()}
+              {ponta.toUpperCase()}
             </Text>
           </View>
           <Pressable
