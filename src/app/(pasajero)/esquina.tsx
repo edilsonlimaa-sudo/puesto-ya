@@ -2,8 +2,9 @@
 // D-088: sem rua com nome no mapa, pede "¿En qué calle estás?" (obrigatório) e manda a rua
 // escrita como nome da esquina.
 // O pino é fixo no centro do mapa: quem se move é o mapa. A esquina da busca é o centro.
-// R12 (PY-347): recebe da P1 os `alvos` (1 a 3 pares trayecto + sentido) e cria a busca com
-// eles. Topo provisório "→ CENTRO · Zona Industrial ⇄ Centro"; a trilha Passageiro refaz (PY-353).
+// R12 (PY-347, PY-353): recebe da P1 os `alvos` (1 a 3 pares trayecto + sentido) e cria a
+// busca com eles. Topo (D-094): "→ CENTRO" em amarelo + "· Zona Industrial ⇄ Centro" (1 alvo)
+// ou "· 3 trayectos" (2 ou 3, todos para a mesma ponta) + [Cambiar] (volta à P1).
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
   router,
@@ -42,6 +43,7 @@ import {
   MAX_RUA,
   MAX_REFERENCIA,
   nomeEsquina,
+  topoP2,
   type EsquinaServidor,
   type FalhaBusca,
 } from "@/componentes/pasajero/p2";
@@ -79,12 +81,7 @@ type Falha = FalhaBusca | "semSinal";
 export default function P2() {
   const params = useLocalSearchParams<{ alvos?: string }>();
   const [alvos] = useState(() => alvosDoParam(params.alvos));
-  const primeiro = alvos[0] ?? null;
-  const topo = !primeiro
-    ? ""
-    : alvos.length === 1
-      ? tx.topoUm(primeiro.ponta_origem, primeiro.ponta_destino)
-      : tx.topoVarios(alvos.length);
+  const topo = topoP2(alvos);
   const focada = useIsFocused();
   const insets = useSafeAreaInsets();
 
@@ -289,11 +286,11 @@ export default function P2() {
       <View style={[s.topo, { top: insets.top + 6 }]}>
         <View style={s.letrero}>
           <Text style={s.letreroTexto} numberOfLines={1}>
-            {primeiro ? t.trayectos.destino(primeiro.ponta_destino) : ""}
+            {topo?.destino ?? ""}
           </Text>
         </View>
-        <Text style={s.topoResto} numberOfLines={1}>
-          {topo}
+        <Text style={s.topoResto} numberOfLines={2} testID="p2-topo">
+          {topo?.resto ?? ""}
         </Text>
         <Pressable
           testID="p2-cambiar"
@@ -482,11 +479,11 @@ const s = StyleSheet.create({
     borderRadius: 9,
     borderWidth: 1.5,
     borderColor: "#9C7C00", // --amarelo-linha do kit
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
     paddingVertical: 5,
   },
   letreroTexto: {
-    fontSize: 22,
+    fontSize: 19,
     fontWeight: "900",
     letterSpacing: -0.4,
     color: cor.preto,
@@ -494,11 +491,12 @@ const s = StyleSheet.create({
   topoResto: {
     flex: 1,
     marginLeft: 8,
-    fontSize: 15,
+    fontSize: 14,
+    lineHeight: 18,
     fontWeight: "600",
     color: cor.cinza700,
   },
-  cambiar: { paddingVertical: 12, paddingHorizontal: 10 },
+  cambiar: { paddingVertical: 12, paddingLeft: 8, paddingRight: 6 },
   cambiarTexto: { fontSize: 17, fontWeight: "700", color: cor.azul },
   folhaCaixa: { position: "absolute", left: 0, right: 0, bottom: 0 },
   folha: {
