@@ -12,6 +12,7 @@ import {
   Pressable,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -69,7 +70,8 @@ import { cor, espaco, raio } from "@/componentes/tema";
 import { agoraServidor } from "@/estado/relogio";
 import { useLocal } from "@/estado/store";
 import { useAvisos } from "@/servicos/caixaAvisos";
-import { Mapa, type MarcadorMapa } from "@/servicos/mapa";
+import { Mapa, type Enquadramento, type MarcadorMapa } from "@/servicos/mapa";
+import { useSeguirMapa } from "@/servicos/useSeguirMapa";
 import { usePosicoes } from "@/servicos/realtime";
 import { CHAVE_LO_DE_SIEMPRE, salvarLoDeSiempre } from "@/local/loDeSiempre";
 import { metros, placa } from "@/textos/formato";
@@ -77,6 +79,12 @@ import { t } from "@/textos/es";
 
 const tx = t.pasajero.p5;
 const NATIVO = Platform.OS !== "web";
+/** D-097: com menos mapa que isto (folha aberta), a câmera não persegue. */
+const MAPA_UTIL_MIN = 160;
+/** Só a vista antes do 1º enquadramento; depois manda o diretor de câmera. */
+const ZOOM_INICIAL_P5 = 15;
+/** Folga entre o mapa útil e a folha. */
+const FOLGA_MAPA = 16;
 
 function nomeCarro(ap: ApartadoPassageiro): string {
   return [ap.carro.modelo, ap.carro.cor].filter(Boolean).join(" ");
@@ -254,7 +262,8 @@ export default function P5() {
   // D-086: folha de duas alturas (abre resumida) e mapa que segue Tú e o carro até
   // o dedo mexer nele; o botão de centrar volta a seguir.
   const [abertaEscolha, setAbertaEscolha] = useState(false);
-  const [seguindo, setSeguindo] = useState(true);
+  const mapa = useSeguirMapa();
+  const { height: alturaTela } = useWindowDimensions();
   // Criado uma vez: o gesto guarda a escolha atual no próprio fechamento
   // (`atual`), lida e escrita só pelos handlers.
   const [folha] = useState(() => {
@@ -474,6 +483,8 @@ export default function P5() {
     ultimoPing,
     agoraServidor: agoraSrv,
   });
+  // D-097: cada mudança de estado (vindo, perto, llegó, sem sinal) volta a seguir
+  mapa.marcar(`${ap.id}|${ea}|${ap.estado}`);
   const marcoAqui = marco.id === ap.id ? marco.m : null;
   const novoMarco = atualizarQueda(marcoAqui, distancia, agoraSrv);
   if (marco.id !== ap.id || novoMarco !== marcoAqui)
@@ -525,20 +536,26 @@ export default function P5() {
     });
   if (embarque.posicao)
     marcadores.push({ id: "minha", coord: embarque.posicao, tipo: "gps" });
-  // D-086: o mapa ocupa a tela inteira e enquadra Tú, o carro e (embarque) ela,
-  // na área que a folha deixa livre; para de seguir quando o dedo mexe no mapa.
-  const enquadrar =
-    seguindo && esquina
+  // D-086/D-097: o mapa ocupa a tela inteira e enquadra Tú, o carro e (embarque)
+  // ela, na área que a folha deixa livre; o Tú fica parado no meio e o resto cabe
+  // por zoom (a conta já desconta o desenho e o rótulo de cada marcador). Para de
+  // seguir quando o dedo mexe; com a folha aberta (menos de 160 px de mapa) a
+  // câmera fica onde está, e volta a enquadrar quando a folha desce.
+  const margemMapa = {
+    topo: insets.top + 84,
+    base: alturaFolha + FOLGA_MAPA,
+    esquerda: 0,
+    direita: 0,
+  };
+  const livreOk =
+    alturaTela - margemMapa.topo - margemMapa.base >= MAPA_UTIL_MIN;
+  const enquadrar: Enquadramento | null =
+    mapa.seguindo && esquina && livreOk
       ? {
-          // D-097: o Tú fica parado no meio da área livre; o carro e ela cabem por zoom
           ids: ["tu", ap.id, "minha"],
           ancora: "tu",
-          margem: {
-            topo: insets.top + 84,
-            base: alturaFolha + 40,
-            esquerda: 48,
-            direita: 64,
-          },
+          margem: margemMapa,
+          marco: ea,
           // sem a posição do carro ainda: o zoom da distância, não o da rua
           zoomMax: coordCarro ? ZOOM_MAX_P5 : zoomApartado(distancia),
         }
@@ -595,10 +612,10 @@ export default function P5() {
         {esquina && (
           <Mapa
             centro={esquina}
-            zoom={zoomApartado(distancia)}
+            zoom={ZOOM_INICIAL_P5}
             marcadores={marcadores}
             enquadrar={enquadrar}
-            aoMoverInicio={() => setSeguindo(false)}
+            aoMoverInicio={mapa.pararDeSeguir}
             style={StyleSheet.absoluteFill}
           />
         )}
@@ -622,12 +639,12 @@ export default function P5() {
         </View>
       )}
 
-      {!seguindo && esquina && (
+      {!mapa.seguindo && esquina && (
         <Pressable
           testID="p5-centrar"
           accessibilityRole="button"
           accessibilityLabel={tx.centrarMapa}
-          onPress={() => setSeguindo(true)}
+          onPress={mapa.centrar}
           style={[s.centrar, { bottom: alturaFolha + 14 }]}
         >
           <Icone nome="centrar" tamanho={24} />

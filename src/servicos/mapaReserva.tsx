@@ -130,6 +130,8 @@ export function MapaReserva({
   // A tela pode mandar o mapa para outro lugar (ex.: voltar ao GPS): basta mudar
   // `centro` ou `zoom`.
   const aoMudarCentro = useEffectEvent(() => {
+    // com enquadramento, quem manda na câmera é o diretor (D-097)
+    if (enquadrar) return;
     const alvo = {
       centro: { lat: centro.lat, lng: centro.lng },
       zoom: limitar(zoom),

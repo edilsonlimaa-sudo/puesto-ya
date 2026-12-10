@@ -54,7 +54,6 @@ import {
   nomeCarro,
   proximoVencimento,
   revisadoHa,
-  zoomLista,
   type Cuantos,
   type FalhaApartar,
   type Lista,
@@ -63,17 +62,21 @@ import { cor, espaco, raio, texto } from "@/componentes/tema";
 import { contaLiberada } from "@/estado/verificacao";
 import { lerUltimaEsquina } from "@/local/loDeSiempre";
 import { registrarEvento } from "@/servicos/eventos";
-import { Mapa } from "@/servicos/mapa";
+import { Mapa, type Enquadramento } from "@/servicos/mapa";
 import { abrirAjustesApp, lerAvisos, pedirAvisos } from "@/servicos/permissoes";
+import { useSeguirMapa } from "@/servicos/useSeguirMapa";
 import { aDistancia, metros } from "@/textos/formato";
 import { t } from "@/textos/es";
 
 const tx = t.pasajero.p3;
 
-/** O mapa entra por baixo da folha (cantos arredondados). */
-const SOBREPOSICAO_FOLHA = 28;
-/** A folha nunca passa disto; o resto rola. */
-const FOLHA_MAX = 0.62;
+/** A folha nunca passa disto; o resto rola (D-097: o mapa precisa de espaço). */
+const FOLHA_MAX = 0.5;
+/** D-097: o mapa chega até aqui de perto (só o Tú) e não afasta além disto. */
+const ZOOM_MAX_P3 = 16;
+const ZOOM_MIN_P3 = 13;
+/** Folga entre o mapa útil e o que o cobre (cabeçalho, folha). */
+const FOLGA_MAPA = 8;
 const TICK_MS = 5_000;
 
 type Falha = FalhaApartar | "semSinal";
@@ -240,6 +243,9 @@ export default function P3() {
 
   const [tela, setTela] = useState({ largura: 0, altura: 0 });
   const [alturaFolha, setAlturaFolha] = useState(0);
+  const [fimTopo, setFimTopo] = useState(0);
+  // D-097: o mapa segue Tú e os carros até o dedo mexer; o centrar volta a seguir.
+  const mapa = useSeguirMapa();
 
   // Sem busca aberta (aberta à mão, ou a busca acabou): volta à P1.
   useEffect(() => {
@@ -340,12 +346,23 @@ export default function P3() {
     t.pasajero.p2.tu,
     metros,
   );
-  const zoom = zoomLista(visiveis);
-
-  const alturaMapa = Math.max(
-    0,
-    tela.altura - alturaFolha + SOBREPOSICAO_FOLHA,
-  );
+  // D-097: o Tú fica parado no meio da área livre (entre o cabeçalho e a folha) e os
+  // carros do mapa cabem por zoom; os que saíram (apagados) podem ficar fora.
+  const enquadrar: Enquadramento | null =
+    mapa.seguindo && esquinaPos && fimTopo > 0 && alturaFolha > 0
+      ? {
+          ids: marcadores.filter((m) => !m.apagado).map((m) => m.id),
+          ancora: "tu",
+          margem: {
+            topo: fimTopo + FOLGA_MAPA,
+            base: alturaFolha + FOLGA_MAPA,
+            esquerda: 0,
+            direita: 0,
+          },
+          zoomMax: ZOOM_MAX_P3,
+          zoomMin: ZOOM_MIN_P3,
+        }
+      : null;
 
   return (
     <View
@@ -357,19 +374,38 @@ export default function P3() {
         })
       }
     >
-      <View style={[s.mapa, { height: alturaMapa }]}>
-        {esquinaPos && alturaMapa > 0 && (
+      {/* D-097: mapa em tela cheia atrás da folha (como a P5); nunca muda de tamanho */}
+      <View style={StyleSheet.absoluteFill}>
+        {esquinaPos && (
           <Mapa
-            key={zoom}
             centro={esquinaPos}
-            zoom={zoom}
+            zoom={ZOOM_MAX_P3}
             marcadores={marcadores}
+            enquadrar={enquadrar}
+            aoMoverInicio={mapa.pararDeSeguir}
             style={StyleSheet.absoluteFill}
           />
         )}
       </View>
 
-      <View style={[s.topo, { top: insets.top + 6 }]}>
+      {!mapa.seguindo && esquinaPos && (
+        <Pressable
+          testID="p3-centrar"
+          accessibilityRole="button"
+          accessibilityLabel={t.pasajero.p5.centrarMapa}
+          onPress={mapa.centrar}
+          style={[s.centrar, { bottom: alturaFolha + 14 }]}
+        >
+          <Icone nome="centrar" tamanho={24} />
+        </Pressable>
+      )}
+
+      <View
+        style={[s.topo, { top: insets.top + 6 }]}
+        onLayout={(e) =>
+          setFimTopo(e.nativeEvent.layout.y + e.nativeEvent.layout.height)
+        }
+      >
         <View style={s.topoLinha}>
           <View style={s.letrero}>
             <Text style={s.letreroTexto} numberOfLines={1}>
@@ -594,7 +630,21 @@ export default function P3() {
 
 const s = StyleSheet.create({
   tela: { flex: 1, backgroundColor: "#ECEDEC" },
-  mapa: { position: "absolute", top: 0, left: 0, right: 0, overflow: "hidden" },
+  centrar: {
+    position: "absolute",
+    right: 16,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: cor.branco,
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: "#000",
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 4,
+  },
   topo: {
     position: "absolute",
     left: 16,

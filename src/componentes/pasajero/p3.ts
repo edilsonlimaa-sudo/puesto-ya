@@ -195,24 +195,6 @@ export function falhaApartar(r: Resposta<unknown>): FalhaApartar | null {
   }
 }
 
-/** Zoom do mapa da P3 pelo carro mais longe que está no mapa (raio de 5 km, D-075). */
-export const ZOOM_PERTO = 15;
-const ZOOM_POR_DISTANCIA: [number, number][] = [
-  [650, 15],
-  [1_300, 14],
-  [2_600, 13],
-];
-const ZOOM_MAIS_LONGE = 12;
-
-export function zoomLista(cs: Cartao[]): number {
-  const longe = Math.max(
-    0,
-    ...cs.slice(0, MAX_NO_MAPA).map((c) => c.carro.distancia_m),
-  );
-  for (const [ate, zoom] of ZOOM_POR_DISTANCIA) if (longe <= ate) return zoom;
-  return ZOOM_MAIS_LONGE;
-}
-
 export interface MarcadorP3 {
   id: string;
   coord: { lat: number; lng: number };

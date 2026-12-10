@@ -243,7 +243,8 @@ export default function P2() {
         {pino && alturaMapa > 0 && !mapaFalhou && (
           <>
             <Mapa
-              key={`${mapaKey}-${marcadorZoom}`}
+              // só o Reintentar recria o mapa; do país para a esquina ele desliza (D-097)
+              key={mapaKey}
               centro={pino}
               zoom={marcadorZoom}
               aoMoverInicio={() => setMovendo(true)}

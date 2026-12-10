@@ -70,6 +70,8 @@ export function MapaMapLibre({
 
   // A tela manda o mapa para outro lugar (ex.: voltar ao GPS) mudando `centro`/`zoom`.
   const aoMudarCentro = useEffectEvent(() => {
+    // com enquadramento, quem manda na câmera é o diretor (D-097)
+    if (enquadrar) return;
     const alvo = { centro: { lat: centro.lat, lng: centro.lng }, zoom };
     const v = vista.current;
     if (mesmoCentro(alvo.centro, v.centro) && alvo.zoom === v.zoom) return;

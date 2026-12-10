@@ -16,7 +16,6 @@ import {
   nomeCarro,
   proximoVencimento,
   revisadoHa,
-  zoomLista,
 } from "../p3";
 
 const carro = (
@@ -369,22 +368,6 @@ describe("mapa da P3", () => {
       },
     ]);
     expect(marcadoresLista(null, [], "Tú", String)).toEqual([]);
-  });
-  it("zoom pelo carro mais longe dos 3 do mapa (até 5 km)", () => {
-    expect(zoomLista(cartoes(l, T0))).toBe(14);
-    const z = (...ds: number[]) =>
-      zoomLista(
-        cartoes(
-          { carros: ds.map((d, i) => carro(`c${i}`, d)), saindo: [] },
-          T0,
-        ),
-      );
-    expect(z(600)).toBe(15);
-    expect(z(2000)).toBe(13);
-    expect(z(4500)).toBe(12);
-    // o 4º não entra no mapa nem no zoom
-    expect(z(300, 400, 500, 4500)).toBe(15);
-    expect(zoomLista([])).toBe(15);
   });
   it("só os 3 primeiros cartões vão para o mapa, mais o Tú", () => {
     const quatro = {
