@@ -1,9 +1,10 @@
 // CH1b · ¿Es uno de estos? (spec CH1b; D-090, D-094). Rota: /trayecto-parecidos.
-// PROVISÓRIA DO R12 (PY-347): funciona ponta a ponta, sem o desenho final. A trilha
-// Chofer refaz no PY-351. Recebe da CH1a `dados` (pontas, "Pasa por", posição) e `lista`
-// (os parecidos, ou só o do `ya_existe` com yaExiste=1). Do link do trayecto (PY-348):
-// `lista` com ele só e link=1 (sem [No, el mío es otro]).
-// [Es este] → entrar_trayecto → CH1. [No, el mío es otro] → criar_trayecto → CH1.
+// Recebe da CH1a `dados` (pontas, "Pasa por", posição) e `lista` (os parecidos, ou só o
+// do `ya_existe` com yaExiste=1). Do link do trayecto (PY-348): `lista` com ele só e
+// link=1 (sem [No, el mío es otro]).
+// [Es este] → entrar_trayecto → CH1 com ele marcado. [No, el mío es otro] →
+// criar_trayecto → CH1; recusa de texto, posição ou carro andando volta à CH1a.
+// Nunca quem criou nem quem roda nele: só "6 carros este mes" (D-094 item 2).
 import { router, useLocalSearchParams, type Href } from "expo-router";
 import { useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
@@ -18,6 +19,16 @@ import {
 import type { TrayectoParecido } from "@/api/tipos";
 import { BotaoAcao } from "@/componentes/BotaoAcao";
 import { BotaoVoltar } from "@/componentes/BotaoVoltar";
+import {
+  EtiquetaTrayecto,
+  LinhaPasaPor,
+} from "@/componentes/chofer/EtiquetaTrayecto";
+import {
+  avisarTrayectoNovo,
+  devolverFalhaCH1a,
+  falhaEhDaCH1a,
+} from "@/componentes/chofer/fluxoTrayecto";
+import { Icone } from "@/componentes/Icone";
 import { cor, espaco } from "@/componentes/tema";
 import { registrarEvento } from "@/servicos/eventos";
 import { t } from "@/textos/es";
@@ -41,20 +52,22 @@ function lerJson<T>(v: string | string[] | undefined): T | null {
   }
 }
 
-function frase(f: FalhaTrayecto): string {
+/** As recusas que ficam aqui (as de texto voltam à CH1a). */
+function frase(f: FalhaTrayecto): { texto: string; apoio?: string } {
   switch (f.tipo) {
     case "limite_trayectos":
-      return tx.limite;
+      return { texto: tx.limite };
     case "limite_dia":
-      return `${t.chofer.ch1a.limiteDia} ${t.chofer.ch1a.limiteDiaApoio}`;
-    case "texto_bloqueado":
-      return t.chofer.ch1a.bloqueado;
+      return {
+        texto: t.chofer.ch1a.limiteDia,
+        apoio: t.chofer.ch1a.limiteDiaApoio,
+      };
     case "em_movimento":
-      return t.chofer.ch1a.emMovimento;
+      return { texto: t.chofer.ch1a.emMovimento };
     case "indisponivel":
-      return t.trayectos.yaNoEsta;
+      return { texto: t.trayectos.yaNoEsta };
     default:
-      return t.geral.erroServidor;
+      return { texto: t.geral.erroServidor };
   }
 }
 
@@ -71,14 +84,19 @@ export default function CH1b() {
     () => lerJson<TrayectoParecido[]>(params.lista) ?? [],
   );
   const [yaExiste, setYaExiste] = useState(params.yaExiste === "1");
-  const [erro, setErro] = useState<string | null>(null);
+  const [erro, setErro] = useState<{ texto: string; apoio?: string } | null>(
+    null,
+  );
+  /** "Puedes tener hasta 3…": só resta [Volver] */
+  const [noLimite, setNoLimite] = useState(false);
 
   function voltar() {
     if (router.canGoBack()) router.back();
     else router.replace("/letrero" as Href);
   }
 
-  async function pronto() {
+  async function pronto(id: string | null) {
+    avisarTrayectoNovo(id);
     await queryClient.invalidateQueries({ queryKey: CHAVES.meusTrayectos });
     router.dismissTo("/letrero" as Href);
   }
@@ -88,22 +106,27 @@ export default function CH1b() {
     const { rpc } = await import("@/api/rpc");
     try {
       const r = await rpc.entrarTrayecto(x.id);
-      if (!r.ok) return setErro(frase(falhaTrayecto(r)));
+      if (!r.ok) {
+        const f = falhaTrayecto(r);
+        if (f.tipo === "limite_trayectos") setNoLimite(true);
+        return setErro(frase(f));
+      }
     } catch (e) {
-      return setErro(
-        e instanceof ErroSemSinal ? tx.semSinal : t.geral.erroServidor,
-      );
+      return setErro({
+        texto: e instanceof ErroSemSinal ? tx.semSinal : t.geral.erroServidor,
+      });
     }
     // o entrar_trayecto não sabe se veio do ya_existe (arq §11.1)
     if (yaExiste)
       void registrarEvento("trayecto_ya_existe_aceito", { trayecto_id: x.id });
-    await pronto();
+    await pronto(x.id);
   }
 
   async function elMioEsOtro() {
     if (!dados) return;
     setErro(null);
     const { rpc } = await import("@/api/rpc");
+    let id: string | null = null;
     try {
       const r = await rpc.criarTrayecto(dados);
       if (!r.ok) {
@@ -113,15 +136,24 @@ export default function CH1b() {
           setYaExiste(true);
           return;
         }
+        if (falhaEhDaCH1a(f)) {
+          // a frase e os campos para corrigir estão na CH1a
+          devolverFalhaCH1a(f);
+          return voltar();
+        }
+        if (f.tipo === "limite_trayectos") setNoLimite(true);
         return setErro(frase(f));
       }
+      id = r.trayecto?.id ?? null;
     } catch (e) {
-      return setErro(
-        e instanceof ErroSemSinal ? tx.semSinal : t.geral.erroServidor,
-      );
+      return setErro({
+        texto: e instanceof ErroSemSinal ? tx.semSinal : t.geral.erroServidor,
+      });
     }
-    await pronto();
+    await pronto(id);
   }
+
+  const soVolver = yaExiste || doLink || noLimite;
 
   return (
     <SafeAreaView style={s.tela} edges={["top", "bottom"]}>
@@ -130,28 +162,42 @@ export default function CH1b() {
         <Text style={s.titulo} accessibilityRole="header">
           {tx.titulo}
         </Text>
-        <Text style={s.apoio}>{yaExiste ? tx.yaExiste : tx.apoio}</Text>
+        {yaExiste ? (
+          <Text style={s.yaExiste} testID="ch1b-ya-existe">
+            {tx.yaExiste}
+          </Text>
+        ) : (
+          <Text style={s.apoio}>{tx.apoio}</Text>
+        )}
+
         {lista.map((x) => {
           const mes = tx.carrosMes(x.n_choferes_30d);
           return (
             <View key={x.id} style={s.cartao} testID={`ch1b-${x.id}`}>
-              <View style={s.etiqueta}>
-                <Text style={s.etiquetaTexto}>
-                  {t.trayectos.etiqueta(x.ponta_a, x.ponta_b)}
-                  {mes ? ` · ${mes}` : ""}
-                </Text>
-              </View>
-              {x.pasa_por ? (
-                <Text style={s.pasaPor}>{t.trayectos.pasaPor(x.pasa_por)}</Text>
-              ) : null}
+              <EtiquetaTrayecto trayecto={x} />
+              {(x.pasa_por || mes) && (
+                <View style={s.info}>
+                  <LinhaPasaPor pasaPor={x.pasa_por} />
+                  {mes ? <Text style={s.mes}>{mes}</Text> : null}
+                </View>
+              )}
               {x.meu ? (
-                <Text style={s.tuyo}>{tx.yaEsTuyo}</Text>
+                <View style={s.tuyo}>
+                  <Icone
+                    nome="check"
+                    cor={cor.amarelo}
+                    tamanho={22}
+                    traco={3}
+                  />
+                  <Text style={s.tuyoTexto}>{tx.yaEsTuyo}</Text>
+                </View>
               ) : (
                 <BotaoAcao
                   testID={`ch1b-es-este-${x.id}`}
                   titulo={tx.esEste}
                   variante="chofer"
                   escuro
+                  desligado={noLimite}
                   avisoSemSinal={tx.semSinal}
                   onPress={() => esEste(x)}
                 />
@@ -159,17 +205,21 @@ export default function CH1b() {
             </View>
           );
         })}
+
         {erro && (
-          <Text style={s.erro} accessibilityRole="alert">
-            {erro}
-          </Text>
+          <View style={s.erro} accessibilityRole="alert" testID="ch1b-erro">
+            <Text style={s.erroTexto}>{erro.texto}</Text>
+            {erro.apoio ? <Text style={s.erroApoio}>{erro.apoio}</Text> : null}
+          </View>
         )}
       </ScrollView>
+
       <View style={s.acao}>
-        {yaExiste || doLink ? (
+        {soVolver ? (
           <BotaoAcao
+            testID="ch1b-volver"
             titulo={tx.volver}
-            variante="contornoNoite"
+            variante="secundarioChofer"
             escuro
             local
             onPress={voltar}
@@ -192,25 +242,54 @@ export default function CH1b() {
 
 const s = StyleSheet.create({
   tela: { flex: 1, backgroundColor: cor.noite },
-  conteudo: { paddingHorizontal: espaco.margem, paddingTop: 12, gap: 12 },
-  titulo: { fontSize: 32, fontWeight: "700", color: cor.branco },
-  apoio: { fontSize: 17, color: cor.noiteTexto2 },
+  conteudo: {
+    paddingHorizontal: espaco.margem,
+    paddingTop: 12,
+    paddingBottom: 24,
+    gap: 14,
+  },
+  titulo: {
+    marginTop: 8,
+    fontSize: 36,
+    lineHeight: 39,
+    fontWeight: "700",
+    letterSpacing: -1.08,
+    color: cor.branco,
+  },
+  apoio: { fontSize: 18, lineHeight: 24, color: cor.noiteTexto2 },
+  yaExiste: {
+    fontSize: 22,
+    lineHeight: 28,
+    fontWeight: "700",
+    color: cor.amarelo,
+  },
   cartao: {
-    gap: 10,
-    padding: 14,
-    borderRadius: 18,
+    gap: 12,
+    padding: 16,
+    borderRadius: 22,
     backgroundColor: cor.noite2,
   },
-  etiqueta: {
-    alignSelf: "flex-start",
-    backgroundColor: cor.amarelo,
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+  info: { gap: 4 },
+  mes: { fontSize: 15, lineHeight: 20, fontWeight: "700", color: cor.branco },
+  tuyo: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    height: 48,
   },
-  etiquetaTexto: { fontSize: 18, fontWeight: "900", color: cor.preto },
-  pasaPor: { fontSize: 14, color: cor.noiteTexto2 },
-  tuyo: { fontSize: 16, fontWeight: "700", color: cor.amarelo },
-  erro: { fontSize: 16, fontWeight: "600", color: "#FF8A8F" },
+  tuyoTexto: { fontSize: 18, fontWeight: "800", color: cor.amarelo },
+  erro: {
+    gap: 6,
+    padding: 14,
+    borderRadius: 18,
+    backgroundColor: "rgba(200,32,43,0.16)",
+  },
+  erroTexto: {
+    fontSize: 17,
+    lineHeight: 23,
+    fontWeight: "600",
+    color: "#FFB3B7",
+  },
+  erroApoio: { fontSize: 16, lineHeight: 22, color: cor.branco },
   acao: { paddingHorizontal: espaco.margem, paddingBottom: 12, paddingTop: 8 },
 });
