@@ -30,7 +30,7 @@ CREATE FUNCTION pg_temp.dados(c text, tipo text) RETURNS jsonb LANGUAGE sql AS $
 CREATE TEMP TABLE p1 AS SELECT pg_temp.apartar(1, 1) AS id;
 SELECT testes.avancar(2);
 CREATE TEMP TABLE rec AS SELECT pg_temp.recibo(1, (SELECT id FROM p1)) AS r;
-SELECT is((SELECT r ->> 'estado' FROM rec), 'entregue', 'recibo dentro de 5 s: entregue');
+SELECT is((SELECT r ->> 'estado' FROM rec), 'entregue', 'recibo dentro de 30 s: entregue');
 SELECT is((SELECT expira_em - recibo_em FROM public.pedidos WHERE id = (SELECT id FROM p1)), interval '65 seconds',
   'prazo da resposta: recibo + 60 + 5 s (D-096)');
 SELECT is((SELECT dados ->> 'canal' FROM public.eventos WHERE ts >= now() AND tipo = 'pedido_entregue'), 'push', 'evento pedido_entregue');
@@ -49,10 +49,10 @@ SELECT is((SELECT pg_temp.dados('a1', 'B1') - 'chofer_id' - 'pedido_id'),
   '{"nome_chofer":"José","modelo":"Corsa","cor":"gris","placa":"AB123CD","ponta_origem":"Centro","ponta_destino":"Tipuro","viagens":0,"calificacao":null}'::jsonb,
   'B1 leva o carro, a placa, o letreiro e os sinais do chofer (sem frase)');
 
--- ── sem recibo em 5 s ──────────────────────────────────────────────────────
+-- ── sem recibo em 30 s (D-102) ─────────────────────────────────────────────
 CREATE TEMP TABLE p2 AS SELECT pg_temp.apartar(2, 2) AS id;
-SELECT testes.avancar(5.1);
-SELECT is(pg_temp.recibo(2, (SELECT id FROM p2)) ->> 'erro', 'vencido', 'recibo depois de 5 s: vencido');
+SELECT testes.avancar(30.1);
+SELECT is(pg_temp.recibo(2, (SELECT id FROM p2)) ->> 'erro', 'vencido', 'recibo depois de 30 s: vencido');
 SELECT is((SELECT estado FROM public.pedidos WHERE id = (SELECT id FROM p2)), 'sem_recibo', 'pedido sem_recibo');
 SELECT ok((SELECT sem_sinal_forcado FROM public.sessoes_rodar WHERE chofer_id = pg_temp.u('c2')),
   'sem recibo: chofer tratado como sem sinal');

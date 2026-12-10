@@ -26,19 +26,8 @@ SELECT is(testes.chamar(pg_temp.u('a3'), format('SELECT public.vienen_hacia_ti(%
             (SELECT b FROM bs WHERE n = 3))) #>> '{carros,0,chofer_id}', pg_temp.u('c3')::text,
   'modo proximo: o primeiro carro livre (sem quem tem pedido aberto)');
 
--- ── passo 1: sem recibo em 5 s ─────────────────────────────────────────────
-SELECT testes.avancar(4.9);
-SELECT interno.vencer_prazos();
-SELECT is(pg_temp.estado((SELECT id FROM p1)), 'criado', 'antes do prazo: nada');
-SELECT testes.avancar(0.2);
-SELECT interno.vencer_prazos();
-SELECT is(pg_temp.estado((SELECT id FROM p1)), 'sem_recibo', 'passou de 5 s sem recibo: sem_recibo');
-SELECT is(jsonb_build_array(pg_temp.n('c1', 'A3'), pg_temp.n('a1', 'B3b')), '[1, 1]'::jsonb, 'A3 e B3b');
-SELECT interno.vencer_prazos();
-SELECT is(pg_temp.n('a1', 'B3b'), 1, 'idempotente: a segunda volta não avisa de novo');
-
 -- ── passo 2: reapresentar aos 10 s do recibo ───────────────────────────────
-SELECT testes.avancar(5);   -- 10,1 s desde o recibo
+SELECT testes.avancar(10.1);
 SELECT interno.vencer_prazos();
 SELECT is((SELECT jsonb_build_array(count(*), bool_and((envelope -> 'dados' ->> 'repost') IS NOT NULL OR id = min_id))
              FROM public.fila_push, (SELECT min(id) min_id FROM public.fila_push WHERE tipo = 'A2' AND usuario_id = pg_temp.u('c2')) m
@@ -47,8 +36,19 @@ SELECT is((SELECT jsonb_build_array(count(*), bool_and((envelope -> 'dados' ->> 
 SELECT interno.vencer_prazos();
 SELECT is(pg_temp.n('c2', 'A2'), 2, 'reapresenta uma vez só');
 
+-- ── passo 1: sem recibo em 30 s (D-102) ────────────────────────────────────
+SELECT testes.avancar(19.8);  -- 29,9 s
+SELECT interno.vencer_prazos();
+SELECT is(pg_temp.estado((SELECT id FROM p1)), 'criado', 'antes do prazo: nada');
+SELECT testes.avancar(0.2);   -- 30,1 s
+SELECT interno.vencer_prazos();
+SELECT is(pg_temp.estado((SELECT id FROM p1)), 'sem_recibo', 'passou de 30 s sem recibo: sem_recibo');
+SELECT is(jsonb_build_array(pg_temp.n('c1', 'A3'), pg_temp.n('a1', 'B3b')), '[1, 1]'::jsonb, 'A3 e B3b');
+SELECT interno.vencer_prazos();
+SELECT is(pg_temp.n('a1', 'B3b'), 1, 'idempotente: a segunda volta não avisa de novo');
+
 -- ── passo 1 de novo: sem resposta em recibo + 65 s (D-096) ────────────────
-SELECT testes.avancar(54.8);  -- 64,9 s
+SELECT testes.avancar(34.8);  -- 64,9 s
 SELECT interno.vencer_prazos();
 SELECT is(pg_temp.estado((SELECT id FROM p2)), 'entregue', 'recibo + 64,9 s: ainda esperando');
 SELECT testes.avancar(0.2);  -- 65,1 s
@@ -71,7 +71,7 @@ BEGIN
   RETURN new;
 END $$;
 CREATE TRIGGER teste_falhar BEFORE UPDATE ON public.pedidos FOR EACH ROW EXECUTE FUNCTION public.teste_falhar();
-SELECT testes.avancar(6);
+SELECT testes.avancar(30.1);  -- passou do recibo (D-102)
 SELECT interno.vencer_prazos();
 SELECT is(jsonb_build_array(pg_temp.estado((SELECT id FROM p3)), pg_temp.estado((SELECT id FROM p4))),
   '["criado", "sem_recibo"]'::jsonb, 'o item que dá erro é pulado; o outro vence');
