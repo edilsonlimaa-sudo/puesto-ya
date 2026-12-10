@@ -45,7 +45,7 @@ import {
 import { PinoEsquina } from "@/componentes/pasajero/PinoEsquina";
 import { usePosicao } from "@/componentes/pasajero/usePosicao";
 import { cor, espaco, raio, texto } from "@/componentes/tema";
-import { lerUltimaEsquina, salvarUltimaEsquina } from "@/local/loDeSiempre";
+import { lerUltimaEsquina, salvarUltimaEsquina } from "@/local/ultimaEsquina";
 import { registrarEvento } from "@/servicos/eventos";
 import { Mapa } from "@/servicos/mapa";
 import { abrirAjustesApp, pedirLocalizacao } from "@/servicos/permissoes";

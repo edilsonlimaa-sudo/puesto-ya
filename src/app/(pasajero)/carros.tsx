@@ -59,7 +59,7 @@ import {
 } from "@/componentes/pasajero/p3";
 import { cor, espaco, raio, texto } from "@/componentes/tema";
 import { contaLiberada } from "@/estado/verificacao";
-import { lerUltimaEsquina } from "@/local/loDeSiempre";
+import { lerUltimaEsquina } from "@/local/ultimaEsquina";
 import { registrarEvento } from "@/servicos/eventos";
 import { Mapa, type Enquadramento } from "@/servicos/mapa";
 import { abrirAjustesApp, lerAvisos, pedirAvisos } from "@/servicos/permissoes";

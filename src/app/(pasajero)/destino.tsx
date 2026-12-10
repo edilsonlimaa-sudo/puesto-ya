@@ -1,8 +1,8 @@
 // P1 · ¿Para dónde vas? (spec P1; tela p1-para-donde.png; D-002, D-050, D-069).
-// "¿Lo de siempre?" (PY-207): só no celular; toque cria a busca e vai à P3.
+// Sem "¿Lo de siempre?" (D-099): volta quando houver uso real para desenhar.
 // E1 (PY-326; D-047): cartão de estrelas no rodapé, uma vez por viagem.
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { router, useIsFocused, type Href } from "expo-router";
+import { router, useIsFocused } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import {
   Pressable,
@@ -14,18 +14,15 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { CHAVES, queryClient } from "@/api/consultas";
 import { ErroSemSinal, ErroServidor } from "@/api/resposta";
 import type { EstrelasPendente, PontaRodando } from "@/api/tipos";
 import { BotaoAcao } from "@/componentes/BotaoAcao";
-import { Dialogo } from "@/componentes/Dialogo";
 import { Icone } from "@/componentes/Icone";
 import { Logo } from "@/componentes/Logo";
 import {
   estadoBusca,
   estadoGrade,
   limparTexto,
-  type LoDeSiempre,
   MAX_TEXTO,
   type OrigemDestino,
   type Posicao,
@@ -34,17 +31,10 @@ import {
   CartaoEstrelas,
   type CartaoEstrelasRef,
 } from "@/componentes/pasajero/CartaoEstrelas";
-import { falhaCriarBusca } from "@/componentes/pasajero/p2";
 import { usePosicao } from "@/componentes/pasajero/usePosicao";
 import { cor, espaco, raio, texto } from "@/componentes/tema";
 import { useLocal } from "@/estado/store";
 import { useDestino } from "@/estado/useDestino";
-import {
-  CHAVE_LO_DE_SIEMPRE,
-  lerLoDeSiempre,
-  quitarDoLoDeSiempre,
-  salvarUltimaEsquina,
-} from "@/local/loDeSiempre";
 import { registrarEvento } from "@/servicos/eventos";
 import { abrirAjustesApp, pedirLocalizacao } from "@/servicos/permissoes";
 import { t } from "@/textos/es";
@@ -157,65 +147,6 @@ export default function P1() {
     router.push({ pathname: "/esquina", params: { ponta: limpa } });
   }
 
-  // ── "¿Lo de siempre?" (PY-207): toque cria a busca e vai direto à P3 ──────
-  const loDeSiempre = useQuery({
-    queryKey: CHAVE_LO_DE_SIEMPRE,
-    queryFn: lerLoDeSiempre,
-    staleTime: Infinity,
-  });
-  const [quitando, setQuitando] = useState<LoDeSiempre | null>(null);
-  const [falhaLds, setFalhaLds] = useState<
-    "limite" | "semSinal" | "erro" | null
-  >(null);
-
-  async function usarLoDeSiempre(item: LoDeSiempre) {
-    setFalhaLds(null);
-    const { rpc } = await import("@/api/rpc");
-    let r;
-    try {
-      r = await rpc.criarBusca({
-        ponta: item.ponta,
-        lat: item.lat,
-        lng: item.lng,
-        esquinaNome: item.esquina_nome,
-        referencia: item.referencia,
-      });
-    } catch (e) {
-      setFalhaLds(e instanceof ErroSemSinal ? "semSinal" : "erro");
-      return;
-    }
-    const f = falhaCriarBusca(r);
-    if (f === "estadoMudou") {
-      // Tem pedido ou apartado aberto: a guarda leva à tela certa.
-      await queryClient.invalidateQueries({ queryKey: CHAVES.estado });
-      return;
-    }
-    if (f) {
-      setFalhaLds(f === "limite" ? "limite" : "erro");
-      return;
-    }
-    void registrarEvento("destino_escolhido", {
-      ponta: item.ponta,
-      origem: "lo_de_siempre",
-    });
-    void salvarUltimaEsquina({
-      lat: item.lat,
-      lng: item.lng,
-      nome: item.esquina_nome ?? t.pasajero.p2.semNome,
-    });
-    void queryClient.invalidateQueries({
-      queryKey: ["pasajero", "ultimaEsquina"],
-    });
-    await queryClient.invalidateQueries({ queryKey: CHAVES.estado });
-    router.push("/carros" as Href);
-  }
-
-  async function quitar(item: LoDeSiempre) {
-    setQuitando(null);
-    await quitarDoLoDeSiempre(item);
-    await queryClient.invalidateQueries({ queryKey: CHAVE_LO_DE_SIEMPRE });
-  }
-
   async function activarUbicacion() {
     const p = await pedirLocalizacao();
     if (p === "negada") await abrirAjustesApp();
@@ -273,32 +204,6 @@ export default function P1() {
           />
         </View>
 
-        {busca.tipo === "inativa" && !!loDeSiempre.data?.length && (
-          <>
-            <Text style={s.secao}>{tx.loDeSiempre}</Text>
-            <View style={s.linhaGrade} testID="p1-lo-de-siempre">
-              {loDeSiempre.data.map((item) => (
-                <CartaoLoDeSiempre
-                  key={`${item.ponta}-${item.lat}-${item.lng}`}
-                  item={item}
-                  onPress={() => usarLoDeSiempre(item)}
-                  onLongPress={() => setQuitando(item)}
-                />
-              ))}
-              {loDeSiempre.data.length === 1 && <View style={s.vago} />}
-            </View>
-            {falhaLds && (
-              <Text style={s.falhaLds} testID="p1-lds-falha">
-                {falhaLds === "limite"
-                  ? t.pasajero.p2.limite
-                  : falhaLds === "semSinal"
-                    ? t.geral.semSinal
-                    : t.geral.erroServidor}
-              </Text>
-            )}
-          </>
-        )}
-
         {busca.tipo === "inativa" ? (
           <>
             <Text style={s.secao}>{tx.rodandoAhora}</Text>
@@ -335,64 +240,7 @@ export default function P1() {
           />
         </View>
       )}
-
-      <Dialogo
-        visivel={quitando !== null}
-        titulo={quitando ? quitando.ponta.toUpperCase() : ""}
-        texto={
-          quitando?.esquina_nome
-            ? tx.enEsquina(quitando.esquina_nome)
-            : undefined
-        }
-        onFechar={() => setQuitando(null)}
-        botoes={[
-          {
-            titulo: tx.quitar,
-            onPress: () => quitando && quitar(quitando),
-            local: true,
-          },
-          { titulo: tx.volver, onPress: () => setQuitando(null), local: true },
-        ]}
-      />
     </SafeAreaView>
-  );
-}
-
-// ── "¿Lo de siempre?" ─────────────────────────────────────────────────────────
-
-function CartaoLoDeSiempre({
-  item,
-  onPress,
-  onLongPress,
-}: {
-  item: LoDeSiempre;
-  onPress: () => unknown;
-  onLongPress: () => void;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={
-        item.esquina_nome
-          ? `${item.ponta}, ${tx.enEsquina(item.esquina_nome)}`
-          : item.ponta
-      }
-      onPress={() => void onPress()}
-      onLongPress={onLongPress}
-      delayLongPress={450}
-      style={({ pressed }) => [s.lds, pressed && s.apertado]}
-    >
-      <View style={s.ldsLetrero}>
-        <Text style={s.ldsPonta} numberOfLines={2}>
-          {item.ponta.toUpperCase()}
-        </Text>
-      </View>
-      {item.esquina_nome ? (
-        <Text style={s.ldsEsquina} numberOfLines={2}>
-          {tx.enEsquina(item.esquina_nome)}
-        </Text>
-      ) : null}
-    </Pressable>
   );
 }
 
@@ -546,38 +394,6 @@ function Busca({
 }
 
 const s = StyleSheet.create({
-  lds: {
-    flex: 1,
-    backgroundColor: cor.branco,
-    borderRadius: 22,
-    borderWidth: 1.5,
-    borderColor: cor.cinza200,
-    paddingVertical: 14,
-    paddingHorizontal: 14,
-    gap: 10,
-  },
-  ldsLetrero: {
-    alignSelf: "flex-start",
-    maxWidth: "100%",
-    backgroundColor: cor.amarelo,
-    borderRadius: 8,
-    borderWidth: 1.5,
-    borderColor: "#9C7C00", // --amarelo-linha do kit
-    paddingHorizontal: 9,
-    paddingVertical: 2,
-  },
-  ldsPonta: {
-    fontSize: 20,
-    fontWeight: "900",
-    letterSpacing: -0.3,
-    color: cor.preto,
-  },
-  ldsEsquina: { fontSize: 15, lineHeight: 20, color: cor.cinza500 },
-  falhaLds: {
-    fontSize: 15,
-    color: cor.vermelho,
-    marginTop: espaco.s2,
-  },
   tela: { flex: 1, backgroundColor: cor.branco },
   e1: { position: "absolute", left: 12, right: 12, bottom: 12 },
   rolagem: {

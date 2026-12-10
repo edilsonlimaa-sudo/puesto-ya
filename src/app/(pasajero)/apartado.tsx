@@ -3,7 +3,7 @@
 // ping do chofer (usePosicoes); a tela segura o fim do apartado (regra da base, 309298d).
 // No embarque (D-077) a tela manda a posição dela ao chofer a cada 3 s (useEmbarque).
 import { router, useLocalSearchParams, type Href } from "expo-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Animated,
   LayoutAnimation,
@@ -18,7 +18,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { CHAVES, queryClient, useEstado } from "@/api/consultas";
-import type { ApartadoPassageiro, BuscaEstado } from "@/api/tipos";
+import type { ApartadoPassageiro } from "@/api/tipos";
 import { BotaoAcao } from "@/componentes/BotaoAcao";
 import { CarroLado } from "@/componentes/CarroLado";
 import {
@@ -73,7 +73,6 @@ import { useAvisos } from "@/servicos/caixaAvisos";
 import { Mapa, type Enquadramento, type MarcadorMapa } from "@/servicos/mapa";
 import { useSeguirMapa } from "@/servicos/useSeguirMapa";
 import { usePosicoes } from "@/servicos/realtime";
-import { CHAVE_LO_DE_SIEMPRE, salvarLoDeSiempre } from "@/local/loDeSiempre";
 import { metros, placa } from "@/textos/formato";
 import { t } from "@/textos/es";
 
@@ -155,9 +154,6 @@ export default function P5() {
   ) {
     setEsquina(esquinaAgora);
   }
-  // E a busca inteira, para o "¿Lo de siempre?" de quem sobe (PY-207).
-  const [buscaVista, setBuscaVista] = useState<BuscaEstado | null>(null);
-  if (busca && busca.id !== buscaVista?.id) setBuscaVista(busca);
 
   const [fimLocal, setFimLocal] = useState<ApartadoPassageiro | null>(null);
   const aviso = useAvisos((x) =>
@@ -207,26 +203,6 @@ export default function P5() {
     if (fim) void limparApartadoCache();
   }, [fim]);
 
-  // Subiu (pelo toque de qualquer lado): o celular guarda o "¿Lo de siempre?".
-  const subiuDe =
-    f.fase === "fim" && f.resultado.startsWith("subiu_") ? f.apartado : null;
-  const subiuId = subiuDe?.id ?? null;
-  const salvoPara = useRef<string | null>(null);
-  useEffect(() => {
-    if (!subiuId || !subiuDe || !buscaVista || salvoPara.current === subiuId)
-      return;
-    if (buscaVista.id !== subiuDe.busca_id) return;
-    salvoPara.current = subiuId;
-    void salvarLoDeSiempre({
-      ponta: buscaVista.ponta,
-      lat: buscaVista.lat,
-      lng: buscaVista.lng,
-      esquina_nome: subiuDe.esquina_nome ?? buscaVista.esquina_nome,
-      referencia: subiuDe.referencia ?? buscaVista.referencia,
-    }).then(() =>
-      queryClient.invalidateQueries({ queryKey: CHAVE_LO_DE_SIEMPRE }),
-    );
-  }, [subiuId, subiuDe, buscaVista]);
   useEffect(() => {
     if (!doServidor) return;
     void salvarApartadoCache({
