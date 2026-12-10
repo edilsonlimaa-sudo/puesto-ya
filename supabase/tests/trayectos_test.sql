@@ -1,6 +1,9 @@
 -- PY-338 · RPCs dos trayectos do chofer e trayecto_publico (arq §4.2, §12.1; D-090, D-094)
 BEGIN;
 SELECT plan(53);
+-- O banco local é compartilhado (seed, simulador, trilhas): os trayectos que já existem vão
+-- para longe (> 20 km), fora do alcance de ya_existe e parecidos (o ROLLBACK devolve).
+UPDATE public.trayectos SET zona_aprox = extensions.st_setsrid(extensions.st_makepoint(0, 0), 4326);
 
 CREATE FUNCTION pg_temp.u(n text) RETURNS uuid LANGUAGE sql AS $$
   SELECT ('00000000-0000-0000-0000-000000338' || lpad(n, 3, '0'))::uuid $$;

@@ -6,10 +6,11 @@
 //
 // Cada chofer é uma conta +58 414 555 90NN criada pela API de admin local e entra
 // com um JWT assinado com o segredo local (sem SMS, sem o limite de logins). Chama
-// as RPCs de verdade: salvar_perfil, salvar_carro, sair_a_rodar, ping (simulado),
+// as RPCs de verdade: salvar_perfil, salvar_carro, meus_trayectos, criar_trayecto /
+// entrar_trayecto (ya_existe), sair_a_rodar(trayecto_id, sentido…), ping (simulado),
 // atualizar_rodar (sentido ao virar no fim do traço; assentos de vez em quando)
 // e deixar_de_rodar no Ctrl+C. Responder pedidos (Sí/No/silêncio) entra com o PY-103.
-// Os letreiros são de teste: o app nunca conhece rotas.
+// Os trayectos são de teste (D-090: quem cria é o chofer; o app nunca conhece rotas).
 import { execSync } from "node:child_process";
 import { createHmac } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
@@ -111,11 +112,28 @@ const MODELOS = [
   "Caprice",
 ];
 const CORES = ["blanco", "gris", "azul", "rojo", "negro", "plateado"];
-/** Letreiro de teste para cada traço: [ponta no início, ponta no fim]. */
-const PONTAS: Record<string, [string, string]> = {
-  "centro-norte": ["Centro", "Los Guaritos"],
-  "centro-este": ["Centro", "Tipuro"],
-  "sur-centro": ["La Puente", "Centro"],
+/** Trayecto de teste: ponta no início do traço, ponta no fim e "Pasa por". */
+type Letreiro = [string, string, string | null];
+/**
+ * ~8 trayectos de teste sobre os 3 traços (PY-343). Alguns com "Pasa por"; "El Centro ⇄
+ * Los Guaritos" é a grafia duplicada de "Centro ⇄ Los Guaritos", para testar a fusão
+ * (painel.unir_trayectos, snippet K-6).
+ */
+const TRAYECTOS: Record<string, Letreiro[]> = {
+  "centro-norte": [
+    ["Centro", "Los Guaritos", "Av. Bolívar"],
+    ["El Centro", "Los Guaritos", null],
+    ["Centro", "Las Cocuizas", null],
+  ],
+  "centro-este": [
+    ["Centro", "Tipuro", "Av. Raúl Leoni"],
+    ["Terminal", "Tipuro", null],
+  ],
+  "sur-centro": [
+    ["La Puente", "Centro", null],
+    ["Zona Industrial", "Centro", "Av. Bicentenaria"],
+    ["La Puente", "Mercado Viejo", null],
+  ],
 };
 
 const sortear = <T>(xs: T[]): T => xs[Math.floor(Math.random() * xs.length)];
@@ -138,7 +156,7 @@ function carregarLinhas(): Linha[] {
       };
       return { ...j, pontos: j.pontos.map(([a, b]) => [a, b] as Ponto) };
     })
-    .filter((l) => PONTAS[l.id]);
+    .filter((l) => TRAYECTOS[l.id]);
 }
 
 // ── Chamadas ─────────────────────────────────────────────────────────────
@@ -195,6 +213,10 @@ interface Chofer {
   uid: string;
   token: string;
   linha: Linha;
+  letreiro: Letreiro;
+  /** trayecto (canônico) com que ele roda; o sentido "indo" é o do fim do traço */
+  trayectoId: string;
+  sentidoIndo: "a" | "b";
   total: number;
   velKmh: number;
   /** metros já andados no ciclo de ida e volta, no instante `em` */
@@ -213,7 +235,76 @@ function onde(c: Chofer, agora: number): { p: Ponto; indo: boolean } {
   return { p: pontoAoLongo(c.linha.pontos, indo ? no : ciclo - no), indo };
 }
 
-async function preparar(cfg: Local, i: number, linha: Linha): Promise<Chofer> {
+/** "Zona  Industrial " → "zona industrial", como o interno.normalizar. */
+function normalizar(t: string): string {
+  return t
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .trim()
+    .replace(/\s+/g, " ")
+    .toLowerCase();
+}
+
+interface TrayectoJson {
+  id: string;
+  ponta_a: string;
+  ponta_b: string;
+}
+
+/**
+ * O trayecto do letreiro deste chofer: o que ele já tem; senão cria; com `ya_existe`
+ * (outro chofer já criou, ou a grafia foi unida), entra no que existe. Devolve o id e o
+ * sentido de quem vai do início para o fim do traço.
+ */
+async function garantirTrayecto(
+  cfg: Local,
+  token: string,
+  linha: Linha,
+  [a, b, pasa]: Letreiro,
+): Promise<{ id: string; sentidoIndo: "a" | "b" }> {
+  const orientar = (t: TrayectoJson) => {
+    // na ordem inversa (ou unido invertido), "indo" é para a ponta_a
+    const inverso =
+      normalizar(t.ponta_a) === normalizar(b) ||
+      normalizar(t.ponta_b) === normalizar(a);
+    return { id: t.id, sentidoIndo: (inverso ? "a" : "b") as "a" | "b" };
+  };
+  const meus = ((await rpc(cfg, token, "meus_trayectos", {})).trayectos ??
+    []) as TrayectoJson[];
+  const par = [normalizar(a), normalizar(b)].sort().join("⇄");
+  const meu = meus.find(
+    (t) =>
+      [normalizar(t.ponta_a), normalizar(t.ponta_b)].sort().join("⇄") === par,
+  );
+  if (meu) return orientar(meu);
+  // o simulador usa um trayecto por chofer: abre vaga se sobrou algum de outra rodada
+  for (const t of meus.slice(2)) {
+    await rpc(cfg, token, "sair_trayecto", { p_id: t.id });
+  }
+  const [lat, lng] = linha.pontos[0];
+  const r = await rpc(cfg, token, "criar_trayecto", {
+    p_ponta_a: a,
+    p_ponta_b: b,
+    p_pasa_por: pasa,
+    p_lat: lat,
+    p_lng: lng,
+  });
+  if (r.ok === true) return orientar(r.trayecto as TrayectoJson);
+  if (r.erro === "ya_existe") {
+    const t = r.trayecto as TrayectoJson;
+    const e = await rpc(cfg, token, "entrar_trayecto", { p_id: t.id });
+    if (e.ok !== true) throw new Error(`entrar_trayecto: ${JSON.stringify(e)}`);
+    return orientar(e.trayecto as TrayectoJson);
+  }
+  throw new Error(`criar_trayecto ${a} ⇄ ${b}: ${JSON.stringify(r)}`);
+}
+
+async function preparar(
+  cfg: Local,
+  i: number,
+  linha: Linha,
+  letreiro: Letreiro,
+): Promise<Chofer> {
   const uid = uidFalso(i);
   const tel = telefoneFalso(i);
   const r = await admin(cfg, "POST", "users", {
@@ -252,6 +343,7 @@ async function preparar(cfg: Local, i: number, linha: Linha): Promise<Chofer> {
   });
   if (!ap.ok)
     throw new Error(`aprovar ${tel}: ${ap.status} ${await ap.text()}`);
+  const tr = await garantirTrayecto(cfg, token, linha, letreiro);
   const total = comprimentoM(linha.pontos);
   const agora = Date.now();
   return {
@@ -259,6 +351,9 @@ async function preparar(cfg: Local, i: number, linha: Linha): Promise<Chofer> {
     uid,
     token,
     linha,
+    letreiro,
+    trayectoId: tr.id,
+    sentidoIndo: tr.sentidoIndo,
     total,
     velKmh: 18 + Math.random() * 22,
     base: Math.random() * 2 * total,
@@ -271,11 +366,10 @@ async function preparar(cfg: Local, i: number, linha: Linha): Promise<Chofer> {
 
 async function sairARodar(cfg: Local, c: Chofer): Promise<void> {
   const { p, indo } = onde(c, Date.now());
-  const [a, b] = PONTAS[c.linha.id];
+  const volta = c.sentidoIndo === "a" ? "b" : "a";
   const r = await rpc(cfg, c.token, "sair_a_rodar", {
-    p_ponta_a: a,
-    p_ponta_b: b,
-    p_sentido: indo ? "b" : "a",
+    p_trayecto_id: c.trayectoId,
+    p_sentido: indo ? c.sentidoIndo : volta,
     p_livres: 1 + Math.floor(Math.random() * 4),
     p_lat: p[0],
     p_lng: p[1],
@@ -283,7 +377,7 @@ async function sairARodar(cfg: Local, c: Chofer): Promise<void> {
   if (r.ok !== true) throw new Error(`sair_a_rodar: ${JSON.stringify(r)}`);
   const s = (r.sessao ?? {}) as Json;
   // reabertura devolve a sessão que já existia: alinha o sentido com o movimento
-  c.indo = s.sentido === "b";
+  c.indo = s.sentido === c.sentidoIndo;
   if (c.indo !== indo) {
     await rpc(cfg, c.token, "atualizar_rodar", {
       p_op: "sentido",
@@ -298,7 +392,7 @@ async function pingar(cfg: Local, c: Chofer): Promise<void> {
   c.ultimoTs = agora;
   const { p, indo } = onde(c, agora);
 
-  // virou no fim do traço: o letreiro passa a apontar para a outra ponta
+  // virou no fim do traço: o sentido passa a apontar para a outra ponta
   if (c.indo !== null && indo !== c.indo) {
     await rpc(cfg, c.token, "atualizar_rodar", {
       p_op: "sentido",
@@ -364,12 +458,16 @@ async function main(): Promise<void> {
 
   const choferes: Chofer[] = [];
   for (let i = 1; i <= n; i++) {
-    const c = await preparar(cfg, i, linhas[(i - 1) % linhas.length]);
+    const linha = linhas[(i - 1) % linhas.length];
+    const doTraco = TRAYECTOS[linha.id];
+    const letreiro =
+      doTraco[Math.floor((i - 1) / linhas.length) % doTraco.length];
+    const c = await preparar(cfg, i, linha, letreiro);
     await sairARodar(cfg, c);
     choferes.push(c);
   }
   console.log(
-    `${n} choferes falsos rodando em ${linhas.map((l) => l.id).join(", ")}. Ctrl+C para parar.`,
+    `${n} choferes falsos rodando em ${new Set(choferes.map((c) => c.trayectoId)).size} trayectos (${linhas.map((l) => l.id).join(", ")}). Ctrl+C para parar.`,
   );
 
   let parando = false;

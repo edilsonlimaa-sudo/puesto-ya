@@ -5,17 +5,17 @@
 -- llegue_max_m e saida_apos_llegue_m entram pela migração da D-089.
 -- Sem os dois parâmetros [v1.1] da saída antecipada (D-060).
 insert into public.parametros (chave, valor, minimo, maximo, descricao) values
-  ('pedido_resposta_s',           20, null, null, 'Prazo do chofer para responder (D-028). Aceita sobrescrita por ponta'),
+  ('pedido_resposta_s',           20, null, null, 'Prazo do chofer para responder (D-028). Aceita sobrescrita por trayecto'),
   ('pedido_folga_s',               3, null, null, 'Folga da resposta (D-028)'),
   ('recibo_pedido_s',              5, null, null, 'Sem recibo do celular do chofer nesse prazo, o pedido cai (D-028; 8–10 se o spike 3 medir p95 > 4 s)'),
   ('silencios_para_sigues',        3, null, null, 'Silêncios seguidos até o "¿Sigues rodando?" (D-028)'),
-  ('velocidade_parado_kmh',        5, null, null, 'Abaixo disso o carro está parado; trava a edição do letreiro (D-028)'),
-  ('lista_raio_min_m',           150, null, null, 'Não se pede a carro mais perto que isso (D-028, D-036). Aceita sobrescrita por ponta'),
+  ('velocidade_parado_kmh',        5, null, null, 'Abaixo disso o carro está parado; trava a troca de trayecto (D-028, D-090)'),
+  ('lista_raio_min_m',           150, null, null, 'Não se pede a carro mais perto que isso (D-028, D-036). Aceita sobrescrita por trayecto'),
   ('ping_vivo_s',                 40, null, null, 'Sem ping há mais que isso, o carro sai da lista (D-036)'),
-  ('lista_raio_max_m',          5000, null, null, 'Raio da lista "Vienen hacia ti" (D-036). Aceita sobrescrita por ponta'),
-  ('aproximacao_m',               50, null, null, 'Queda mínima de distância para "se aproximando" (D-036). Aceita sobrescrita por ponta'),
+  ('lista_raio_max_m',          5000, null, null, 'Raio da lista "Vienen hacia ti" (D-036). Aceita sobrescrita por trayecto'),
+  ('aproximacao_m',               50, null, null, 'Queda mínima de distância para "se aproximando" (D-036). Aceita sobrescrita por trayecto'),
   ('aproximacao_pings',            3, null, null, 'Janela de pings da aproximação (D-036)'),
-  ('parado_na_lista_s',           60, null, null, 'Parado depois de se aproximar continua na lista (D-036). Aceita sobrescrita por ponta'),
+  ('parado_na_lista_s',           60, null, null, 'Parado depois de se aproximar continua na lista (D-036). Aceita sobrescrita por trayecto'),
   ('lista_max_carros',             8, null, null, 'Cartões na lista (D-036)'),
   ('arredondar_m',                50, null, null, 'Arredondamento da distância na tela (D-036)'),
   ('apartado_max_min',            30,    5,   30, 'Teto do apartado até o Llegué (D-048, D-075, D-089)');
@@ -75,6 +75,22 @@ insert into public.carros (chofer_id, modelo, cor, placa, puestos_total, declara
   ('10000000-0000-0000-0000-000000000011', 'Corsa', 'gris',   'AB123CD', 4, now()),
   ('10000000-0000-0000-0000-000000000012', 'Aveo',  'blanco', 'AC456DE', 4, now()),
   ('10000000-0000-0000-0000-000000000013', 'Fiesta','azul',   'AD789EF', 4, now());
+
+-- ── PY-343 · Trayectos dos choferes de teste (D-090) ─────────────────────────
+-- José tem dois (um com "Pasa por"), Luis um e Carlos nenhum (primeira vez da CH1).
+-- Criados há 2 dias: hoje cada um ainda pode criar 1 (limite do D-094).
+insert into public.trayectos (id, ponta_a, ponta_b, pasa_por, zona_aprox, criado_por, criado_em, ultimo_uso)
+values
+  ('30000000-0000-0000-0000-000000000001', 'Zona Industrial', 'Centro', 'Av. Bolívar',
+   extensions.st_setsrid(extensions.st_makepoint(-63.18, 9.75), 4326)::extensions.geography,
+   '10000000-0000-0000-0000-000000000011', now() - interval '2 days', now() - interval '2 days'),
+  ('30000000-0000-0000-0000-000000000002', 'Centro', 'Tipuro', null,
+   extensions.st_setsrid(extensions.st_makepoint(-63.18, 9.75), 4326)::extensions.geography,
+   '10000000-0000-0000-0000-000000000012', now() - interval '2 days', now() - interval '2 days');
+insert into public.trayecto_choferes (chofer_id, trayecto_id, ultima_vez) values
+  ('10000000-0000-0000-0000-000000000011', '30000000-0000-0000-0000-000000000001', now() - interval '1 day'),
+  ('10000000-0000-0000-0000-000000000011', '30000000-0000-0000-0000-000000000002', now() - interval '2 days'),
+  ('10000000-0000-0000-0000-000000000012', '30000000-0000-0000-0000-000000000002', now() - interval '2 days');
 
 -- ── PY-313 · Verificação no modo local ──────────────────────────────────────
 -- Contas de teste já aprovadas (o painel e as travas as tratam como verificadas).
