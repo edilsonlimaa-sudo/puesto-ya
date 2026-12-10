@@ -92,7 +92,7 @@ export function ordenarMarcadores(marcadores: MarcadorMapa[]): MarcadorMapa[] {
 }
 
 /** D-097: camadas do liberty que saem. As paradas de ônibus do OSM parecem paradas
- *  oficiais (o app não conhece paradas nem trayectos desenhados, D-090) e os prédios
+ *  oficiais (o app não conhece paradas nem rotas desenhadas, D-001) e os prédios
  *  3D custam no Android barato sem acrescentar nada num mapa sempre plano. */
 export const CAMADAS_FORA = ["poi_transit", "building-3d"] as const;
 
