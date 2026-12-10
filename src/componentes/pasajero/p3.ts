@@ -201,9 +201,14 @@ export interface MarcadorP3 {
   tipo: "voce" | "carro";
   rotulo: string;
   apagado?: boolean;
+  secundario?: boolean;
 }
 
-/** "Tú" na esquina e os 3 primeiros cartões com a distância (o que saiu, apagado). */
+/**
+ * "Tú" na esquina e os 3 primeiros cartões com a distância (o que saiu, apagado).
+ * D-097: o que vai em outra direção ou está parado é `secundario` (branco, menor, sem
+ * rótulo no mapa), para os que vêm se destacarem.
+ */
 export function marcadoresLista(
   esquina: { lat: number; lng: number } | null,
   cs: Cartao[],
@@ -215,7 +220,11 @@ export function marcadoresLista(
     coord: { lat: c.carro.lat, lng: c.carro.lng },
     tipo: "carro",
     rotulo: distancia(c.carro.distancia_m),
-    ...(c.tipo === "saindo" ? { apagado: true } : {}),
+    ...(c.tipo === "saindo"
+      ? { apagado: true }
+      : grupo(c) === 2
+        ? { secundario: true }
+        : {}),
   }));
   if (esquina) {
     ms.push({

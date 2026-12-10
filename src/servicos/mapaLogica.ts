@@ -50,8 +50,8 @@ export function mesmoCentro(a: Coordenada, b: Coordenada): boolean {
 export const CAIXA_MARCADOR = {
   voce: { largura: 160, altura: 88 },
   gps: { largura: 120, altura: 60 },
-  // largo para a etiqueta do letreiro da P5 ("ZONA INDUSTRIAL → CENTRO") caber numa linha
-  carro: { largura: 560, altura: 96 },
+  // cabe "Corsa gris" ou "1,2 km" à direita do carro (D-097); o resto vira "…"
+  carro: { largura: 300, altura: 96 },
 } as const satisfies Record<
   MarcadorMapa["tipo"],
   { largura: number; altura: number }
@@ -66,11 +66,20 @@ export function cantoDaCaixa(
   return { left: p.x - c.largura / 2, top: p.y - c.altura / 2 };
 }
 
-/** Ordem de desenho (como os z-index do kit): a bolinha do GPS embaixo de tudo,
- *  depois os carros apagados, os ativos e o pino "Tú" por cima. */
+/** Ordem de desenho (como os z-index do kit; D-097): a bolinha do GPS embaixo de
+ *  tudo, depois os carros apagados, os que vão para outro lado, os que vêm (do mais
+ *  longe ao mais perto) e o pino "Tú" por cima. */
 export function ordenarMarcadores(marcadores: MarcadorMapa[]): MarcadorMapa[] {
   const peso = (m: MarcadorMapa) =>
-    m.tipo === "gps" ? -1 : m.tipo === "voce" ? 2 : m.apagado ? 0 : 1;
+    m.tipo === "gps"
+      ? -1
+      : m.tipo === "voce"
+        ? 3
+        : m.apagado
+          ? 0
+          : m.secundario
+            ? 1
+            : 2;
   // D-097: entre os carros, o mais perto do Tú fica por cima (é o que ela espera)
   const tu = marcadores.find((m) => m.tipo === "voce")?.coord;
   const longe = (m: MarcadorMapa) =>

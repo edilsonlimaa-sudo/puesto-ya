@@ -131,6 +131,19 @@ describe("D-097: ordem e estilo", () => {
     ]);
   });
 
+  it("ordem: apagados, os que vão para outro lado, os que vêm, Tú", () => {
+    const tu: MarcadorMapa = { id: "tu", coord: MATURIN, tipo: "voce" };
+    const vem: MarcadorMapa = { id: "vem", coord: MATURIN, tipo: "carro" };
+    const outro: MarcadorMapa = { ...vem, id: "outro", secundario: true };
+    const saiu: MarcadorMapa = { ...vem, id: "saiu", apagado: true };
+    expect(ordenarMarcadores([tu, vem, outro, saiu]).map((m) => m.id)).toEqual([
+      "saiu",
+      "outro",
+      "vem",
+      "tu",
+    ]);
+  });
+
   it("tira as paradas de ônibus e os prédios 3D do liberty", () => {
     const estilo = {
       version: 8,

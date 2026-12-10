@@ -6,6 +6,7 @@ import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import { cor, raio } from "@/componentes/tema";
 
 import type { MarcadorMapa } from "./mapa";
+import { CARRO_DESENHO, CARRO_SECUNDARIO } from "./mapaCamera";
 import {
   ATRIBUICAO_OSM,
   CAIXA_MARCADOR,
@@ -46,20 +47,30 @@ export function MarcadorVisual({ m }: { m: MarcadorMapa }) {
       </View>
     );
   }
-  // carro com a distância; `apagado` (saiu da lista) fica cinza e meio transparente
+  // carro com a distância; `apagado` (saiu da lista) fica cinza e meio transparente;
+  // `secundario` (vai para outro lado, P3) fica branco, menor e sem rótulo
+  const sec = m.secundario && !m.apagado;
   return (
     <View
       style={[estilos.carroCaixa, m.apagado && estilos.apagado]}
       pointerEvents="none"
     >
       <View
-        style={[estilos.carroCorpo, m.apagado && estilos.carroCorpoApagado]}
+        style={[
+          estilos.carroCorpo,
+          sec && estilos.carroCorpoSecundario,
+          m.apagado && estilos.carroCorpoApagado,
+        ]}
       >
         <View
-          style={[estilos.carroVidro, m.apagado && estilos.carroVidroApagado]}
+          style={[
+            estilos.carroVidro,
+            sec && estilos.carroVidroSecundario,
+            m.apagado && estilos.carroVidroApagado,
+          ]}
         />
       </View>
-      {m.rotulo ? (
+      {m.rotulo && !sec ? (
         <View style={estilos.carroRotulo}>
           <Text
             numberOfLines={1}
@@ -95,8 +106,8 @@ const GPS_HALO = GPS_PONTO + 2 * 22; // box-shadow 0 0 0 22px
 const GPS_ROTULO_ALTURA = 20;
 const VOCE = CAIXA_MARCADOR.voce;
 const CARRO = CAIXA_MARCADOR.carro;
-const CARRO_LARGURA = 36;
-const CARRO_ALTURA = 20;
+const CARRO_LARGURA = CARRO_DESENHO.largura;
+const CARRO_ALTURA = CARRO_DESENHO.altura;
 const CARRO_TOPO = CARRO.altura / 2 - CARRO_ALTURA / 2;
 const CARRO_ESQUERDA = CARRO.largura / 2 - CARRO_LARGURA / 2;
 
@@ -231,9 +242,22 @@ const estilos = StyleSheet.create({
     borderWidth: 1.5,
   },
   carroVidroApagado: { backgroundColor: cor.cinza700 },
+  carroCorpoSecundario: {
+    left: CARRO.largura / 2 - CARRO_SECUNDARIO.largura / 2,
+    top: CARRO.altura / 2 - CARRO_SECUNDARIO.altura / 2,
+    width: CARRO_SECUNDARIO.largura,
+    height: CARRO_SECUNDARIO.altura,
+    borderRadius: 5,
+    backgroundColor: cor.branco,
+    borderColor: cor.cinza700,
+    borderWidth: 1.5,
+  },
+  carroVidroSecundario: { width: 10, height: 9, backgroundColor: cor.cinza500 },
   carroRotulo: {
     position: "absolute",
     left: CARRO_ESQUERDA + 26,
+    // não passa da caixa do marcador: o texto longo vira "…"
+    maxWidth: CARRO.largura - CARRO_ESQUERDA - 26,
     bottom: CARRO.altura - CARRO_TOPO + 2,
     backgroundColor: cor.branco,
     borderRadius: raio.pill,

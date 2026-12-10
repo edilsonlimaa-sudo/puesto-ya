@@ -6,6 +6,7 @@
 //   - aproximar é preguiçoso: só com ganho de meio nível em 2 leituras seguidas;
 //   - tremor e re-render não mexem a câmera; no máximo 1 movimento a cada 8–10 s.
 import type { MarcadorMapa } from "./mapa";
+import { CAIXA_MARCADOR } from "./mapaLogica";
 import {
   deMundo,
   paraMundo,
@@ -78,15 +79,20 @@ export function extensaoMarcador(m: MarcadorMapa): Extensao {
     const rotulo = m.rotulo ? 16 + larguraTexto(m.rotulo, 15) : 8;
     e = { esq: 8, dir: rotulo, cima: 10, baixo: 10 };
   } else {
-    const meiaL = CARRO_DESENHO.largura / 2;
-    const meiaA = CARRO_DESENHO.altura / 2;
-    const rotulo = m.rotulo
-      ? CARRO_DESENHO.rotuloX + 20 + larguraTexto(m.rotulo, 14)
-      : meiaL;
+    const corpo = m.secundario ? CARRO_SECUNDARIO : CARRO_DESENHO;
+    const meiaL = corpo.largura / 2;
+    const meiaA = corpo.altura / 2;
+    const rotulo =
+      m.rotulo && !m.secundario
+        ? Math.min(
+            CAIXA_MARCADOR.carro.largura / 2,
+            CARRO_DESENHO.rotuloX + 20 + larguraTexto(m.rotulo, 14),
+          )
+        : meiaL;
     e = {
       esq: meiaL,
       dir: Math.max(meiaL, rotulo),
-      cima: m.rotulo ? meiaA + 2 + 26 : meiaA,
+      cima: m.rotulo && !m.secundario ? meiaA + 2 + 26 : meiaA,
       baixo: meiaA,
     };
   }
@@ -100,6 +106,8 @@ export function extensaoMarcador(m: MarcadorMapa): Extensao {
 
 /** Desenho do carro (mapaVisuais.tsx): corpo e onde começa a pílula do rótulo. */
 export const CARRO_DESENHO = { largura: 36, altura: 20, rotuloX: 8 } as const;
+/** O carro que vai para outro lado (P3), menor e sem rótulo. */
+export const CARRO_SECUNDARIO = { largura: 28, altura: 16 } as const;
 
 function retanguloLivre(tela: Tela, m: Margem) {
   const l = m.esquerda;

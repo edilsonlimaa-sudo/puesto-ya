@@ -58,13 +58,20 @@ describe("extensaoMarcador", () => {
     const c = extensaoMarcador(CARRO_M);
     expect(c.dir).toBeGreaterThan(c.esq);
   });
-  it("rótulo mais longo ocupa mais", () => {
+  it("rótulo mais longo ocupa mais, até a borda da caixa (o resto vira …)", () => {
     const curto = extensaoMarcador(CARRO_M);
+    const medio = extensaoMarcador({ ...CARRO_M, rotulo: "Malibu rojo" });
     const longo = extensaoMarcador({
       ...CARRO_M,
       rotulo: "ZONA INDUSTRIAL → CENTRO",
     });
-    expect(longo.dir).toBeGreaterThan(curto.dir + 100);
+    expect(medio.dir).toBeGreaterThan(curto.dir + 30);
+    expect(longo.dir).toBe(150 + 8);
+  });
+
+  it("carro secundário (P3): menor e sem rótulo", () => {
+    const e = extensaoMarcador({ ...CARRO_M, secundario: true });
+    expect(e).toEqual({ esq: 22, dir: 22, cima: 16, baixo: 16 });
   });
 });
 

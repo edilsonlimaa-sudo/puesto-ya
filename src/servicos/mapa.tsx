@@ -44,6 +44,9 @@ export interface MarcadorMapa {
   rotulo?: string;
   /** carro que saiu da lista (cartão cinza) */
   apagado?: boolean;
+  /** D-097 (P3): carro que vai em outra direção ou está parado: branco, menor e sem
+   *  rótulo, para os que vêm se destacarem */
+  secundario?: boolean;
 }
 
 export interface PropsMapa {

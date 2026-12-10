@@ -369,6 +369,32 @@ describe("mapa da P3", () => {
     ]);
     expect(marcadoresLista(null, [], "Tú", String)).toEqual([]);
   });
+
+  it("D-097: o que vai para outro lado ou está parado é secundário; o que chega não", () => {
+    const lista = {
+      ...LISTA_VAZIA,
+      carros: [
+        carro("vem", 300),
+        carro("outra", 400, 2, "outra"),
+        carro("parado", 500, 2, "parado"),
+      ],
+    };
+    const ms = marcadoresLista(null, cartoes(lista, T0), "Tú", String);
+    expect(ms.map((m) => [m.id, m.secundario ?? false])).toEqual([
+      ["vem", false],
+      ["outra", true],
+      ["parado", true],
+    ]);
+    const chegando = carro("perto", 150, 2, "outra", true);
+    expect(
+      marcadoresLista(
+        null,
+        cartoes({ ...LISTA_VAZIA, carros: [chegando] }, T0),
+        "Tú",
+        String,
+      )[0].secundario,
+    ).toBeUndefined();
+  });
   it("só os 3 primeiros cartões vão para o mapa, mais o Tú", () => {
     const quatro = {
       carros: [
