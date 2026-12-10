@@ -52,8 +52,12 @@ export function MarcadorVisual({ m }: { m: MarcadorMapa }) {
       style={[estilos.carroCaixa, m.apagado && estilos.apagado]}
       pointerEvents="none"
     >
-      <View style={estilos.carroCorpo}>
-        <View style={estilos.carroVidro} />
+      <View
+        style={[estilos.carroCorpo, m.apagado && estilos.carroCorpoApagado]}
+      >
+        <View
+          style={[estilos.carroVidro, m.apagado && estilos.carroVidroApagado]}
+        />
       </View>
       {m.rotulo ? (
         <View style={estilos.carroRotulo}>
@@ -202,9 +206,15 @@ const estilos = StyleSheet.create({
     width: CARRO_LARGURA,
     height: CARRO_ALTURA,
     borderRadius: 6,
-    backgroundColor: cor.cinza300,
-    borderWidth: 1.5,
-    borderColor: cor.cinza700,
+    // D-097: amarelo de chofer com borda preta, legível no sol sobre o liberty
+    backgroundColor: cor.amarelo,
+    borderWidth: 2,
+    borderColor: cor.preto,
+    shadowColor: "#000",
+    shadowOpacity: 0.25,
+    shadowRadius: 3,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 3,
     justifyContent: "center",
     alignItems: "center",
   },
@@ -212,8 +222,15 @@ const estilos = StyleSheet.create({
     width: 14,
     height: 12,
     borderRadius: 3,
-    backgroundColor: cor.cinza700,
+    backgroundColor: cor.preto,
   },
+  // saiu da lista: cinza, para não parecer um carro que vem
+  carroCorpoApagado: {
+    backgroundColor: cor.cinza300,
+    borderColor: cor.cinza700,
+    borderWidth: 1.5,
+  },
+  carroVidroApagado: { backgroundColor: cor.cinza700 },
   carroRotulo: {
     position: "absolute",
     left: CARRO_ESQUERDA + 26,

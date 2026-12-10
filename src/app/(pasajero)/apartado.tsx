@@ -60,6 +60,7 @@ import {
   textoFim,
   tipoFim,
   ultimoPingMs,
+  rotuloCarroP5,
   zoomApartado,
   ZOOM_MAX_P5,
   deslocamentoFolha,
@@ -530,9 +531,7 @@ export default function P5() {
       coord: coordCarro,
       tipo: "carro",
       apagado: semSinal,
-      rotulo: semSinal
-        ? (d ?? undefined)
-        : `${ap.carro.ponta_origem.toUpperCase()} → ${ap.carro.ponta_destino.toUpperCase()}`,
+      rotulo: semSinal ? (d ?? undefined) : rotuloCarroP5(ap.carro),
     });
   if (embarque.posicao)
     marcadores.push({ id: "minha", coord: embarque.posicao, tipo: "gps" });

@@ -71,5 +71,28 @@ export function cantoDaCaixa(
 export function ordenarMarcadores(marcadores: MarcadorMapa[]): MarcadorMapa[] {
   const peso = (m: MarcadorMapa) =>
     m.tipo === "gps" ? -1 : m.tipo === "voce" ? 2 : m.apagado ? 0 : 1;
-  return [...marcadores].sort((a, b) => peso(a) - peso(b));
+  // D-097: entre os carros, o mais perto do Tú fica por cima (é o que ela espera)
+  const tu = marcadores.find((m) => m.tipo === "voce")?.coord;
+  const longe = (m: MarcadorMapa) =>
+    tu && m.tipo === "carro"
+      ? (m.coord.lat - tu.lat) ** 2 + (m.coord.lng - tu.lng) ** 2
+      : 0;
+  return [...marcadores].sort(
+    (a, b) => peso(a) - peso(b) || longe(b) - longe(a),
+  );
+}
+
+/** D-097: camadas do liberty que saem. As paradas de ônibus do OSM parecem paradas
+ *  oficiais (o app não conhece paradas nem trayectos desenhados, D-090) e os prédios
+ *  3D custam no Android barato sem acrescentar nada num mapa sempre plano. */
+export const CAMADAS_FORA = ["poi_transit", "building-3d"] as const;
+
+export function filtrarEstilo<T extends { layers: { id: string }[] }>(
+  estilo: T,
+): T {
+  const fora: readonly string[] = CAMADAS_FORA;
+  return {
+    ...estilo,
+    layers: estilo.layers.filter((l) => !fora.includes(l.id)),
+  };
 }

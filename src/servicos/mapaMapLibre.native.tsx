@@ -22,11 +22,11 @@ import {
 
 import { cor } from "@/componentes/tema";
 
+import { carregarEstilo, type EstiloMapa } from "./estiloMapa";
 import type { PropsMapa } from "./mapa";
 import type { Vista } from "./mapaCamera";
 import {
   deLngLat,
-  ESTILO_OPENFREEMAP,
   mesmoCentro,
   ordenarMarcadores,
   paraLngLat,
@@ -57,6 +57,17 @@ export function MapaMapLibre({
   const jaEnquadrou = useRef(false);
   const dedo = useRef(false);
   const avisouFalha = useRef(false);
+  // D-097: o liberty sem paradas de ônibus nem prédios 3D (ou a URL, se falhar)
+  const [estilo, setEstilo] = useState<EstiloMapa | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    void carregarEstilo().then((e) => {
+      if (vivo) setEstilo(e);
+    });
+    return () => {
+      vivo = false;
+    };
+  }, []);
 
   const irPara = (v: Vista, duracao: number) => {
     vista.current = v;
@@ -86,7 +97,8 @@ export function MapaMapLibre({
   useDiretorCamera({
     enquadrar,
     marcadores,
-    tela: tamanho,
+    // só depois de o mapa existir (o estilo chegou), para o 1º quadro valer
+    tela: estilo !== null ? tamanho : { largura: 0, altura: 0 },
     vistaAtual: () => (jaEnquadrou.current ? vista.current : null),
     mover: ({ vista: v, duracao }) => {
       jaEnquadrou.current = true;
@@ -127,39 +139,41 @@ export function MapaMapLibre({
         })
       }
     >
-      <MapLibreMap
-        style={StyleSheet.absoluteFill}
-        mapStyle={ESTILO_OPENFREEMAP}
-        // A atribuição completa do estilo (OpenFreeMap, OpenMapTiles) fica no "i";
-        // o "© OpenStreetMap contributors" fica sempre à vista (AtribuicaoOsm).
-        attribution
-        attributionPosition={{ bottom: 4, left: 4 }}
-        logo={false}
-        compass={false}
-        scaleBar={false}
-        touchRotate={false}
-        touchPitch={false}
-        onRegionWillChange={aoComecar}
-        onRegionDidChange={aoParar}
-        onDidFailLoadingMap={aoErro}
-      >
-        <Camera
-          ref={camera}
-          initialViewState={{ center: paraLngLat(centro), zoom }}
-          minZoom={ZOOM_MIN}
-          maxZoom={ZOOM_MAX}
-        />
-        {ordenarMarcadores(marcadores).map((m) => (
-          <Marker
-            key={m.id}
-            id={m.id}
-            lngLat={paraLngLat(m.coord)}
-            anchor="center"
-          >
-            <MarcadorVisual m={m} />
-          </Marker>
-        ))}
-      </MapLibreMap>
+      {estilo !== null && (
+        <MapLibreMap
+          style={StyleSheet.absoluteFill}
+          mapStyle={estilo}
+          // A atribuição completa do estilo (OpenFreeMap, OpenMapTiles) fica no "i";
+          // o "© OpenStreetMap contributors" fica sempre à vista (AtribuicaoOsm).
+          attribution
+          attributionPosition={{ bottom: 4, left: 4 }}
+          logo={false}
+          compass={false}
+          scaleBar={false}
+          touchRotate={false}
+          touchPitch={false}
+          onRegionWillChange={aoComecar}
+          onRegionDidChange={aoParar}
+          onDidFailLoadingMap={aoErro}
+        >
+          <Camera
+            ref={camera}
+            initialViewState={{ center: paraLngLat(centro), zoom }}
+            minZoom={ZOOM_MIN}
+            maxZoom={ZOOM_MAX}
+          />
+          {ordenarMarcadores(marcadores).map((m) => (
+            <Marker
+              key={m.id}
+              id={m.id}
+              lngLat={paraLngLat(m.coord)}
+              anchor="center"
+            >
+              <MarcadorVisual m={m} />
+            </Marker>
+          ))}
+        </MapLibreMap>
+      )}
       <AtribuicaoOsm />
     </View>
   );

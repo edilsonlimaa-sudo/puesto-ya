@@ -5,6 +5,7 @@ import {
   cantoDaCaixa,
   deLngLat,
   escolherImplementacao,
+  filtrarEstilo,
   ESTILO_OPENFREEMAP,
   mesmoCentro,
   ordenarMarcadores,
@@ -107,5 +108,35 @@ describe("mapaLogica", () => {
       left: 240 - largura / 2,
       top: 420 - altura / 2,
     });
+  });
+});
+
+describe("D-097: ordem e estilo", () => {
+  it("entre os carros, o mais perto do Tú fica por cima", () => {
+    const tu: MarcadorMapa = { id: "tu", coord: MATURIN, tipo: "voce" };
+    const perto: MarcadorMapa = {
+      id: "perto",
+      coord: { lat: MATURIN.lat + 0.001, lng: MATURIN.lng },
+      tipo: "carro",
+    };
+    const longe: MarcadorMapa = {
+      id: "longe",
+      coord: { lat: MATURIN.lat + 0.01, lng: MATURIN.lng },
+      tipo: "carro",
+    };
+    expect(ordenarMarcadores([perto, tu, longe]).map((m) => m.id)).toEqual([
+      "longe",
+      "perto",
+      "tu",
+    ]);
+  });
+
+  it("tira as paradas de ônibus e os prédios 3D do liberty", () => {
+    const estilo = {
+      version: 8,
+      layers: [{ id: "water" }, { id: "poi_transit" }, { id: "building-3d" }],
+    };
+    expect(filtrarEstilo(estilo).layers.map((l) => l.id)).toEqual(["water"]);
+    expect(filtrarEstilo(estilo).version).toBe(8);
   });
 });

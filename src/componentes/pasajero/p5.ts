@@ -2,6 +2,7 @@
 // Quando o apartado fecha, o estado_atual já não o traz: o fim vem da resposta da
 // ação da própria passageira (acao_apartado) ou do aviso B6–B10 do apartado.
 import type {
+  CarroDoChofer,
   ApartadoPassageiro,
   EnvelopeAviso,
   ResultadoApartado,
@@ -342,4 +343,15 @@ export function mostrarReportado(a: {
 export function deslocamentoFolha(aberta: boolean, dy: number): number {
   if (dy < 0) return Math.max(-24, dy / 4);
   return aberta ? Math.min(320, dy) : Math.min(24, dy / 4);
+}
+
+/** D-097: no mapa, o carro dela se reconhece pelo que se vê na rua ("Malibu rojo");
+ *  sem modelo, o letrero. */
+export function rotuloCarroP5(
+  c: Pick<CarroDoChofer, "modelo" | "cor" | "ponta_origem" | "ponta_destino">,
+): string {
+  const visto = [c.modelo, c.cor?.toLowerCase()].filter(Boolean).join(" ");
+  return c.modelo
+    ? visto
+    : `${c.ponta_origem.toUpperCase()} → ${c.ponta_destino.toUpperCase()}`;
 }

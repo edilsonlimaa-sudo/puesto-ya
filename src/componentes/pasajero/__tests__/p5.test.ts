@@ -27,6 +27,7 @@ import {
   deslocamentoFolha,
   folhaAberta,
   folhaDepoisDoArrasto,
+  rotuloCarroP5,
 } from "../p5";
 
 const ap = (over: Partial<ApartadoPassageiro> = {}): ApartadoPassageiro => ({
@@ -461,5 +462,20 @@ describe("folha e mapa da P5 (D-086)", () => {
     expect(deslocamentoFolha(false, 200)).toBe(24);
     expect(deslocamentoFolha(false, -400)).toBe(-24);
     expect(deslocamentoFolha(true, -40)).toBe(-10);
+  });
+});
+
+describe("rotuloCarroP5 (D-097)", () => {
+  const c = { ponta_origem: "Tipuro", ponta_destino: "Centro" };
+  it("modelo e cor, como se vê na rua", () => {
+    expect(rotuloCarroP5({ ...c, modelo: "Malibu", cor: "Rojo" })).toBe(
+      "Malibu rojo",
+    );
+    expect(rotuloCarroP5({ ...c, modelo: "Aveo", cor: null })).toBe("Aveo");
+  });
+  it("sem modelo, o letrero", () => {
+    expect(rotuloCarroP5({ ...c, modelo: null, cor: "rojo" })).toBe(
+      "TIPURO → CENTRO",
+    );
   });
 });
