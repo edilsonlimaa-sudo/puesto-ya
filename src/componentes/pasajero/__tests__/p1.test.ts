@@ -1,4 +1,4 @@
-import type { LetreiroRodando } from "@/api/tipos";
+import type { LetreiroRodando, Ruta } from "@/api/tipos";
 import { pasajero } from "@/textos/es/pasajero";
 
 import {
@@ -37,6 +37,14 @@ const CENTRO_ZI: LetreiroRodando = {
   carros: 1,
 };
 const TODOS = [VIBORAL, CENTRO_ZI, ZI_CENTRO];
+const ruta = (a: string, b: string): Ruta => ({
+  id: `${a}-${b}`,
+  ponta_a: a,
+  ponta_b: b,
+  rodando: 0,
+});
+const JUANICO = ruta("Juanico", "Centro");
+const RUTAS = [ruta("zona industrial", "CENTRO"), JUANICO];
 
 describe("estadoGrade (P1)", () => {
   it("carrega enquanto o GPS lê ou a lista não chegou", () => {
@@ -63,14 +71,53 @@ describe("estadoGrade (P1)", () => {
 
   it("falha numa atualização mantém a lista que já estava", () => {
     const e = estadoGrade({ ...base, falha: "semSinal", letreiros: TODOS });
-    expect(e).toEqual({ tipo: "comCarros", letreiros: TODOS });
+    expect(e).toEqual({ tipo: "comCarros", letreiros: TODOS, semCarro: [] });
   });
 
-  it("lista vazia → vazia (D-050), com ou sem texto no campo", () => {
-    expect(estadoGrade({ ...base, letreiros: [] }).tipo).toBe("vazia");
-    expect(estadoGrade({ ...base, letreiros: [], filtro: "cen" }).tipo).toBe(
-      "vazia",
-    );
+  it("D-103: sem carro perto → vazia com o catálogo (sem rutas: vazia sem lista)", () => {
+    expect(estadoGrade({ ...base, letreiros: [] })).toEqual({
+      tipo: "vazia",
+      semCarro: [],
+    });
+    expect(estadoGrade({ ...base, letreiros: [], rutas: RUTAS })).toEqual({
+      tipo: "vazia",
+      semCarro: RUTAS,
+    });
+  });
+
+  it("D-103: sem carro perto, o texto filtra o catálogo", () => {
+    expect(
+      estadoGrade({ ...base, letreiros: [], rutas: RUTAS, filtro: "juan" }),
+    ).toEqual({ tipo: "vazia", semCarro: [JUANICO] });
+    expect(
+      estadoGrade({ ...base, letreiros: [], rutas: RUTAS, filtro: "Boquerón" }),
+    ).toEqual({ tipo: "semResultado", texto: "Boquerón", letreiros: [] });
+  });
+
+  it("D-103: com texto, as rutas sem carro perto vêm depois dos letreiros", () => {
+    // Zona Industrial ⇄ Centro já roda perto: não se repete como "sem carro"
+    expect(
+      estadoGrade({
+        ...base,
+        letreiros: TODOS,
+        rutas: RUTAS,
+        filtro: "centro",
+      }),
+    ).toEqual({ tipo: "comCarros", letreiros: TODOS, semCarro: [JUANICO] });
+    expect(
+      estadoGrade({
+        ...base,
+        letreiros: TODOS,
+        rutas: RUTAS,
+        filtro: "juanico",
+      }),
+    ).toEqual({ tipo: "comCarros", letreiros: [], semCarro: [JUANICO] });
+    // sem texto, só o que roda perto
+    expect(estadoGrade({ ...base, letreiros: TODOS, rutas: RUTAS })).toEqual({
+      tipo: "comCarros",
+      letreiros: TODOS,
+      semCarro: [],
+    });
   });
 
   it(`nunca mostra letreiro com 0 carros e corta em ${MAX_LETREIROS}`, () => {
@@ -90,14 +137,14 @@ describe("estadoGrade (P1)", () => {
 
   it("D-101: o texto só filtra, na ordem do servidor", () => {
     expect(estadoGrade({ ...base, letreiros: TODOS, filtro: "indus" })).toEqual(
-      { tipo: "comCarros", letreiros: [CENTRO_ZI, ZI_CENTRO] },
+      { tipo: "comCarros", letreiros: [CENTRO_ZI, ZI_CENTRO], semCarro: [] },
     );
   });
 
-  it("D-101: nada casa → semResultado com o texto limpo", () => {
+  it("D-101: nada casa → semResultado com o texto limpo e os letreiros de perto", () => {
     expect(
       estadoGrade({ ...base, letreiros: TODOS, filtro: "  Juanico " }),
-    ).toEqual({ tipo: "semResultado", texto: "Juanico" });
+    ).toEqual({ tipo: "semResultado", texto: "Juanico", letreiros: TODOS });
   });
 });
 
@@ -159,8 +206,10 @@ describe("textos da P1", () => {
   });
   it("filtro sem resultado e leitura do letreiro", () => {
     expect(pasajero.p1.semResultado("Juanico")).toBe(
-      "Ningún letrero cerca dice «Juanico».",
+      "Ninguna ruta dice «Juanico».",
     );
+    expect(pasajero.p1.vazia).toBe("Ahora no hay carros cerca.");
+    expect(pasajero.p1.voyA("Centro")).toBe("Voy a Centro");
     expect(pasajero.p1.letreroAcessivel("Viboral", "Centro", "1 carro")).toBe(
       "De Viboral a Centro, 1 carro",
     );

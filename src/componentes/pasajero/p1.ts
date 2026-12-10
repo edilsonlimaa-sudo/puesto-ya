@@ -1,5 +1,5 @@
-// Lógica pura da P1 · ¿Para dónde vas? (spec P1; D-050, D-069, D-099, D-101).
-import type { LetreiroRodando } from "@/api/tipos";
+// Lógica pura da P1 · ¿Para dónde vas? (spec P1; D-050, D-069, D-099, D-101, D-103).
+import type { LetreiroRodando, Ruta } from "@/api/tipos";
 
 export interface Posicao {
   lat: number;
@@ -19,10 +19,13 @@ export type EstadoGrade =
   | { tipo: "semLocalizacao" }
   | { tipo: "semSinal" }
   | { tipo: "erro" }
-  | { tipo: "vazia" }
-  /** D-101: há carros perto, mas nenhum letreiro casa com o texto */
-  | { tipo: "semResultado"; texto: string }
-  | { tipo: "comCarros"; letreiros: LetreiroRodando[] };
+  /** nenhum carro perto: as rutas do catálogo para escolher e esperar (D-103) */
+  | { tipo: "vazia"; semCarro: Ruta[] }
+  /** nada casa com o texto, nem perto nem no catálogo: agregar a ruta e, se houver,
+   *  os letreiros que rodam perto (nunca um beco sem saída) */
+  | { tipo: "semResultado"; texto: string; letreiros: LetreiroRodando[] }
+  /** letreiros com carro perto; com texto, também as rutas sem carro que casam (D-103) */
+  | { tipo: "comCarros"; letreiros: LetreiroRodando[]; semCarro: Ruta[] };
 
 export interface EntradaGrade {
   posicao: LeituraPosicao;
@@ -34,6 +37,8 @@ export interface EntradaGrade {
   falha: "semSinal" | "erro" | null;
   /** D-101: o texto do campo, que só filtra a lista */
   filtro: string;
+  /** D-103: o catálogo de rutas (undefined enquanto carrega) */
+  rutas?: Ruta[];
 }
 
 /** Até 20 letreiros (o servidor já corta e ordena; aqui só a garantia). */
@@ -48,13 +53,41 @@ export function estadoGrade(e: EntradaGrade): EstadoGrade {
     return { tipo: "carregando" };
   }
   const todos = e.letreiros.filter((l) => l.carros > 0).slice(0, MAX_LETREIROS);
-  // sem carro perto, o texto não muda nada: é a lista vazia (D-050)
-  if (todos.length === 0) return { tipo: "vazia" };
+  // D-103: rutas do catálogo que não têm carro perto agora (as outras já estão na lista)
+  const catalogo = (e.rutas ?? []).filter((r) => !temCarroPerto(r, todos));
   const texto = limparTexto(e.filtro);
+  if (!texto)
+    return todos.length > 0
+      ? { tipo: "comCarros", letreiros: todos, semCarro: [] }
+      : { tipo: "vazia", semCarro: catalogo };
   const letreiros = todos.filter((l) => casaFiltro(l, texto));
-  return letreiros.length === 0
-    ? { tipo: "semResultado", texto }
-    : { tipo: "comCarros", letreiros };
+  const semCarro = catalogo.filter((r) => casaRuta(r, texto));
+  if (letreiros.length === 0 && semCarro.length === 0)
+    return { tipo: "semResultado", texto, letreiros: todos };
+  if (todos.length === 0) return { tipo: "vazia", semCarro };
+  return { tipo: "comCarros", letreiros, semCarro };
+}
+
+/** D-103: o filtro da P1 aplicado às duas pontas de uma ruta. */
+export function casaRuta(r: Pick<Ruta, "ponta_a" | "ponta_b">, texto: string) {
+  return casaFiltro(
+    { origem: r.ponta_a, destino: r.ponta_b, carros: 0 },
+    texto,
+  );
+}
+
+/** A ruta já aparece como letreiro com carro perto (em qualquer sentido)? */
+export function temCarroPerto(
+  r: Pick<Ruta, "ponta_a" | "ponta_b">,
+  letreiros: LetreiroRodando[],
+): boolean {
+  const a = normalizar(r.ponta_a);
+  const b = normalizar(r.ponta_b);
+  return letreiros.some((l) => {
+    const o = normalizar(l.origem);
+    const d = normalizar(l.destino);
+    return (o === a && d === b) || (o === b && d === a);
+  });
 }
 
 /** Limite do campo (o mesmo de uma ponta no servidor). */
@@ -96,5 +129,6 @@ export function letreiroTexto(
   return origem ? `${origem.toUpperCase()} → ${d}` : d;
 }
 
-/** destino_escolhido: "grade" sem texto no campo, "texto" com o filtro digitado. */
-export type OrigemDestino = "grade" | "texto";
+/** destino_escolhido: "grade" sem texto no campo, "texto" com o filtro digitado,
+ *  "ruta" numa ruta sem carro perto (D-103), "nova" numa ruta que ela agregou. */
+export type OrigemDestino = "grade" | "texto" | "ruta" | "nova";

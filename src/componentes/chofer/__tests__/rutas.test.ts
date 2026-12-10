@@ -2,7 +2,13 @@
 import type { EstadoAtual, Ruta } from "@/api/tipos";
 import { t } from "@/textos/es";
 
-import { casaRuta, estadoRutas, pontaDaBusca, rutaInicial } from "../rutas";
+import {
+  casaRuta,
+  estadoRutas,
+  linhasEsperando,
+  pontaDaBusca,
+  rutaInicial,
+} from "../rutas";
 
 const r = (a: string, b: string, rodando = 0): Ruta => ({
   id: `${a}-${b}`,
@@ -89,5 +95,25 @@ describe("pontaDaBusca e textos", () => {
     expect(tx.rodando(0)).toBe("Nadie rodando ahora");
     expect(tx.rodando(1)).toBe("1 chofer rodando");
     expect(tx.rodando(3)).toBe("3 choferes rodando");
+  });
+});
+
+describe("linhasEsperando (fase 2)", () => {
+  it("só os sentidos com gente, o maior primeiro", () => {
+    expect(
+      linhasEsperando({
+        ponta_a: "Juanico",
+        ponta_b: "Centro",
+        esperando_a: 1,
+        esperando_b: 3,
+      }),
+    ).toEqual([
+      { n: 3, hacia: "Centro" },
+      { n: 1, hacia: "Juanico" },
+    ]);
+    expect(linhasEsperando({ ponta_a: "A", ponta_b: "B" })).toEqual([]);
+    expect(t.chofer.ch1.esperando(1, "Centro")).toBe(
+      "1 esperando hacia Centro",
+    );
   });
 });

@@ -11,8 +11,6 @@ import {
 } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import {
-  Animated,
-  Easing,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -30,6 +28,7 @@ import { DialogoNaoAprovado } from "@/componentes/cadastro/DialogoNaoAprovado";
 import { Dialogo } from "@/componentes/Dialogo";
 import { Faixa } from "@/componentes/Faixa";
 import { Icone } from "@/componentes/Icone";
+import { Pulso } from "@/componentes/Pulso";
 import {
   CartaoCarro,
   CartaoEsqueleto,
@@ -80,47 +79,6 @@ const FOLGA_MAPA = 8;
 const TICK_MS = 5_000;
 
 type Falha = FalhaApartar | "semSinal";
-
-/** Pulso da lista vazia: a tela mostra que está procurando (D-075, "vazio vivo"). */
-function Pulso() {
-  const [v] = useState(() => new Animated.Value(0));
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.timing(v, {
-        toValue: 1,
-        duration: 1600,
-        easing: Easing.out(Easing.quad),
-        useNativeDriver: true,
-      }),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [v]);
-  return (
-    <View style={s.pulso}>
-      <Animated.View
-        style={[
-          s.pulsoOnda,
-          {
-            opacity: v.interpolate({
-              inputRange: [0, 1],
-              outputRange: [0.5, 0],
-            }),
-            transform: [
-              {
-                scale: v.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: [1, 2.6],
-                }),
-              },
-            ],
-          },
-        ]}
-      />
-      <View style={s.pulsoMiolo} />
-    </View>
-  );
-}
 
 function textoVolta(volta?: string, nome?: string): string | null {
   const quem = nome || t.pasajero.p4.oChofer;
@@ -751,25 +709,6 @@ const s = StyleSheet.create({
     fontWeight: "700",
     letterSpacing: -0.6,
     color: cor.preto,
-  },
-  pulso: {
-    width: 22,
-    height: 22,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  pulsoOnda: {
-    position: "absolute",
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: cor.azul,
-  },
-  pulsoMiolo: {
-    width: 14,
-    height: 14,
-    borderRadius: 7,
-    backgroundColor: cor.azul,
   },
   vaziaApoio: { ...texto.lead, color: cor.preto, marginTop: espaco.s3 },
   seActualiza: { ...texto.pequeno, color: cor.cinza500, marginTop: espaco.s2 },

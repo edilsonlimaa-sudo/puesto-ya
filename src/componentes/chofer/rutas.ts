@@ -59,3 +59,15 @@ export function rutaInicial(estado: EstadoAtual): RutaEscolhida | null {
 export function pontaDaBusca(texto: string): string {
   return texto.trim().replace(/\s+/g, " ").slice(0, 30);
 }
+
+/** D-103 fase 2: "2 esperando hacia Centro", o sentido com mais gente primeiro. */
+export function linhasEsperando(
+  r: Pick<Ruta, "ponta_a" | "ponta_b" | "esperando_a" | "esperando_b">,
+): { n: number; hacia: string }[] {
+  return [
+    { n: r.esperando_b ?? 0, hacia: r.ponta_b },
+    { n: r.esperando_a ?? 0, hacia: r.ponta_a },
+  ]
+    .filter((x) => x.n > 0)
+    .sort((x, y) => y.n - x.n);
+}

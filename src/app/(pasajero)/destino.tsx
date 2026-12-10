@@ -1,5 +1,7 @@
 // P1 · ¿Para dónde vas? (spec P1; D-002, D-050, D-069, D-101).
 // D-101: a lista mostra os letreiros, com direção, que rodam a ~2 km; o campo só filtra.
+// D-103: sem carro perto (ou buscando), as rutas do catálogo sem carro: ela escolhe o
+// sentido e espera na P3, e os choferes veem a demanda. "Agrégala" sem destaque.
 // Sem "¿Lo de siempre?" (D-099): volta quando houver uso real para desenhar.
 // E1 (PY-326; D-047): cartão de estrelas no rodapé, uma vez por viagem.
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
@@ -16,10 +18,11 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ErroSemSinal, ErroServidor } from "@/api/resposta";
-import type { EstrelasPendente, LetreiroRodando } from "@/api/tipos";
+import type { EstrelasPendente, LetreiroRodando, Ruta } from "@/api/tipos";
 import { BotaoAcao } from "@/componentes/BotaoAcao";
 import { Icone } from "@/componentes/Icone";
 import { Logo } from "@/componentes/Logo";
+import { Pulso } from "@/componentes/Pulso";
 import {
   estadoGrade,
   limparTexto,
@@ -27,6 +30,11 @@ import {
   type OrigemDestino,
   type Posicao,
 } from "@/componentes/pasajero/p1";
+import { NovaRuta } from "@/componentes/pasajero/NovaRuta";
+import {
+  RutasSemCarro,
+  type SentidoEscolhido,
+} from "@/componentes/pasajero/RutasSemCarro";
 import {
   CartaoEstrelas,
   type CartaoEstrelasRef,
@@ -48,6 +56,13 @@ const ATUALIZA_POSICAO_MS = 60_000;
 /** ~11 m: a posição muda um pouco a cada leitura e não deve trocar a consulta à toa. */
 function chave(p: Posicao | null): string | null {
   return p ? `${p.lat.toFixed(4)},${p.lng.toFixed(4)}` : null;
+}
+
+async function chamarRutas(): Promise<Ruta[]> {
+  const { rpc } = await import("@/api/rpc");
+  const r = await rpc.rutasCatalogo();
+  if (!r.ok) throw new ErroServidor(r.erro);
+  return r.rutas;
 }
 
 async function chamarLetreiros(p: Posicao): Promise<LetreiroRodando[]> {
@@ -86,6 +101,15 @@ export default function P1() {
 
   const [digitado, setDigitado] = useState("");
   const [focoCampo, setFocoCampo] = useState(false);
+  const [nova, setNova] = useState<string | null>(null); // texto inicial da ruta nova
+
+  const rutas = useQuery({
+    queryKey: ["pasajero", "rutasCatalogo"],
+    queryFn: chamarRutas,
+    enabled: focada,
+    staleTime: 60_000,
+    refetchInterval: focada ? 120_000 : false,
+  });
 
   const grade = useQuery({
     queryKey: ["pasajero", "letreirosRodando", chave(pos)],
@@ -105,6 +129,7 @@ export default function P1() {
         : "erro"
       : null,
     filtro: digitado,
+    rutas: rutas.data,
   });
 
   // D-101: a escolha leva o letreiro inteiro (a P3 lista só carros com ele)
@@ -116,6 +141,31 @@ export default function P1() {
       params: { ponta: l.destino, origem: l.origem },
     });
   }
+
+  // D-103: ruta sem carro perto (ou agregada por ela): vai à esquina como um letreiro
+  function escolherSentido(x: SentidoEscolhido, via: OrigemDestino) {
+    void registrarEvento("destino_escolhido", {
+      ponta: x.destino,
+      origem: via,
+    });
+    setNova(null);
+    router.push({
+      pathname: "/esquina",
+      params: { ponta: x.destino, origem: x.origem },
+    });
+  }
+
+  if (nova !== null)
+    return (
+      <SafeAreaView style={s.tela}>
+        <NovaRuta
+          pontaInicial={nova}
+          posicao={pos}
+          aoVoltar={() => setNova(null)}
+          aoEscolher={(x) => escolherSentido(x, "nova")}
+        />
+      </SafeAreaView>
+    );
 
   async function activarUbicacion() {
     const p = await pedirLocalizacao();
@@ -177,6 +227,8 @@ export default function P1() {
         <Grade
           estado={estado}
           aoEscolher={escolher}
+          aoEscolherSentido={(x) => escolherSentido(x, "ruta")}
+          aoAgregar={() => setNova(limparTexto(digitado))}
           aoActivar={activarUbicacion}
           aoReintentar={() => grade.refetch()}
         />
@@ -209,14 +261,67 @@ export default function P1() {
 
 // ── Grade "Rodando ahora" ─────────────────────────────────────────────────────
 
+/** Uma placa amarela por letreiro: "ZONA INDUSTRIAL → CENTRO" · "2 carros". */
+function Placas({
+  letreiros,
+  aoEscolher,
+  testID,
+}: {
+  letreiros: LetreiroRodando[];
+  aoEscolher: (l: LetreiroRodando) => void;
+  testID?: string;
+}) {
+  return (
+    <View style={s.grade} testID={testID}>
+      {letreiros.map((l) => (
+        <Pressable
+          key={`${l.origem}→${l.destino}`}
+          accessibilityRole="button"
+          accessibilityLabel={tx.letreroAcessivel(
+            l.origem,
+            l.destino,
+            tx.carros(l.carros),
+          )}
+          onPress={() => aoEscolher(l)}
+          style={({ pressed }) => [s.placa, pressed && s.apertado]}
+        >
+          <View style={s.filete} pointerEvents="none" />
+          <Text style={s.placaNome} numberOfLines={2}>
+            {l.origem.toUpperCase()} → {l.destino.toUpperCase()}
+          </Text>
+          <Text style={s.placaN}>{tx.carros(l.carros)}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+function Agregar({ aoAgregar }: { aoAgregar: () => void }) {
+  return (
+    <Pressable
+      testID="p1-agregar"
+      accessibilityRole="button"
+      onPress={aoAgregar}
+      hitSlop={8}
+      style={({ pressed }) => [s.agregar, pressed && { opacity: 0.6 }]}
+    >
+      <Text style={s.agregarTexto}>{tx.agregarLink}</Text>
+    </Pressable>
+  );
+}
+
 function Grade({
   estado,
   aoEscolher,
+  aoEscolherSentido,
+  aoAgregar,
   aoActivar,
   aoReintentar,
 }: {
   estado: ReturnType<typeof estadoGrade>;
   aoEscolher: (l: LetreiroRodando) => void;
+  aoEscolherSentido: (x: SentidoEscolhido) => void;
+  aoAgregar: () => void;
   aoActivar: () => unknown;
   aoReintentar: () => unknown;
 }) {
@@ -231,38 +336,70 @@ function Grade({
       );
     case "comCarros":
       return (
-        <View style={s.grade} testID="p1-grade">
-          {estado.letreiros.map((l) => (
-            <Pressable
-              key={`${l.origem}→${l.destino}`}
-              accessibilityRole="button"
-              accessibilityLabel={tx.letreroAcessivel(
-                l.origem,
-                l.destino,
-                tx.carros(l.carros),
-              )}
-              onPress={() => aoEscolher(l)}
-              style={({ pressed }) => [s.placa, pressed && s.apertado]}
-            >
-              <View style={s.filete} pointerEvents="none" />
-              <Text style={s.placaNome} numberOfLines={2}>
-                {l.origem.toUpperCase()} → {l.destino.toUpperCase()}
+        <View>
+          {estado.letreiros.length > 0 && (
+            <Placas
+              letreiros={estado.letreiros}
+              aoEscolher={aoEscolher}
+              testID="p1-grade"
+            />
+          )}
+          {estado.semCarro.length > 0 && (
+            <View>
+              <Text
+                style={[
+                  s.semCarroTitulo,
+                  estado.letreiros.length === 0 && { marginTop: 0 },
+                ]}
+              >
+                {tx.semCarroTitulo}
               </Text>
-              <Text style={s.placaN}>{tx.carros(l.carros)}</Text>
-            </Pressable>
-          ))}
+              <Text style={s.outros}>{tx.semCarroApoio}</Text>
+              <RutasSemCarro
+                rutas={estado.semCarro}
+                aoEscolher={aoEscolherSentido}
+              />
+            </View>
+          )}
         </View>
       );
     case "semResultado":
+      // nada casa, nem perto nem no catálogo: agregar e, se houver, os de perto
       return (
-        <View style={s.caixa} testID="p1-sem-resultado">
-          <Text style={s.caixaTexto}>{tx.semResultado(estado.texto)}</Text>
+        <View testID="p1-sem-resultado">
+          <Text style={s.semResultado}>{tx.semResultado(estado.texto)}</Text>
+          <Agregar aoAgregar={aoAgregar} />
+          {estado.letreiros.length > 0 && (
+            <>
+              <Text style={[s.outros, { marginTop: 18 }]}>
+                {tx.outrosCerca}
+              </Text>
+              <Placas letreiros={estado.letreiros} aoEscolher={aoEscolher} />
+            </>
+          )}
         </View>
       );
     case "vazia":
+      // D-103: sem carro perto, ela escolhe a ruta e espera; a lista se atualiza
+      // sozinha (o pulso diz isso) e os choferes veem quem está esperando
       return (
-        <View style={s.caixa} testID="p1-vazia">
-          <Text style={s.caixaTexto}>{tx.vazia}</Text>
+        <View testID="p1-vazia">
+          <View style={s.vaziaLinha}>
+            <Pulso />
+            <Text style={s.vazia}>{tx.vazia}</Text>
+          </View>
+          {estado.semCarro.length > 0 ? (
+            <>
+              <Text style={s.outros}>{tx.vaziaApoio}</Text>
+              <RutasSemCarro
+                rutas={estado.semCarro}
+                aoEscolher={aoEscolherSentido}
+              />
+            </>
+          ) : (
+            <Text style={s.outros}>{tx.vaziaSemRutas}</Text>
+          )}
+          <Agregar aoAgregar={aoAgregar} />
         </View>
       );
     case "semLocalizacao":
@@ -383,6 +520,29 @@ const s = StyleSheet.create({
   },
   placaN: { fontSize: 14, fontWeight: "600", color: "#4A3D00" },
   esqueleto: { backgroundColor: cor.cinza100 },
+  vaziaLinha: { flexDirection: "row", alignItems: "center", gap: 14 },
+  vazia: { ...texto.lead, fontWeight: "700", color: cor.preto, flex: 1 },
+  semCarroTitulo: {
+    fontSize: 17,
+    lineHeight: 20,
+    fontWeight: "700",
+    color: cor.preto,
+    marginTop: 26,
+  },
+  agregar: { alignSelf: "flex-start", marginTop: 14, paddingVertical: 4 },
+  agregarTexto: {
+    fontSize: 15,
+    fontWeight: "600",
+    color: cor.azul,
+    textDecorationLine: "underline",
+  },
+  semResultado: { ...texto.lead, fontWeight: "700", color: cor.preto },
+  outros: {
+    ...texto.corpo,
+    color: cor.cinza500,
+    marginTop: 4,
+    marginBottom: 12,
+  },
   apertado: { opacity: 0.8 },
   caixa: {
     backgroundColor: cor.cinza100,

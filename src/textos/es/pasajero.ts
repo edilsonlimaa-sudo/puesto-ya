@@ -3,7 +3,7 @@
 export const pasajero = {
   pago: "Le pagas al chofer como siempre.", // R4: o único texto sobre dinheiro
 
-  // P1 · ¿Para dónde vas? (spec P1; D-050, D-101)
+  // P1 · ¿Para dónde vas? (spec P1; D-050, D-101, D-103)
   p1: {
     titulo: "¿Para dónde vas?",
     placeholder: "Escribe lo que dice el letrero",
@@ -11,16 +11,43 @@ export const pasajero = {
     rodandoAhora: "Rodando ahora",
     carros: (n: number) => (n === 1 ? "1 carro" : `${n} carros`),
     rodape: "¿No sabes cuál letrero te sirve? Pregunta en la parada.",
-    vazia:
-      "Ahora no hay carros de Puesto Ya cerca de ti. Todavía somos pocos: si ves un por puesto, móntate como siempre.",
+    // D-103: sem carro perto, ela escolhe a ruta e espera (vira demanda para os choferes)
+    vazia: "Ahora no hay carros cerca.",
+    vaziaApoio:
+      "Elige tu ruta y espera. Los choferes ven cuánta gente está esperando.",
+    vaziaSemRutas: "Si ves un por puesto, móntate como siempre.",
+    semCarroTitulo: "Sin carros cerca ahora",
+    semCarroApoio:
+      "Elige una y espera. Los choferes ven que hay gente esperando.",
+    tocaParaEsperar: "Toca para esperar",
+    voyA: (ponta: string) => `Voy a ${ponta}`,
+    rutaAcessivel: (a: string, b: string) =>
+      `Ruta ${a} y ${b}, sin carros cerca`,
+    agregarLink: "¿No está tu ruta? Agrégala",
     semLocalizacao:
       "Activa tu ubicación para ver qué letreros están rodando cerca.",
     activarUbicacion: "Activar ubicación",
     // D-101: o campo só filtra os letreiros que rodan cerca (o rodapé já manda perguntar)
-    semResultado: (texto: string) => `Ningún letrero cerca dice «${texto}».`,
+    semResultado: (texto: string) => `Ninguna ruta dice «${texto}».`,
+    outrosCerca: "Estos sí están rodando cerca:",
     letreroAcessivel: (origem: string, destino: string, carros: string) =>
       `De ${origem} a ${destino}, ${carros}`,
     reintentar: "Reintentar",
+    // D-103: agregar ruta (sem destaque; o servidor confere como as do chofer)
+    nova: {
+      titulo: "Agrega tu ruta",
+      apoio: "Escribe las dos puntas, como en el letrero del por puesto.",
+      pontaA: "Una punta (ej.: Zona Industrial)",
+      pontaB: "La otra punta (ej.: Centro)",
+      botao: "Agregar ruta",
+      agregando: "Agregando…",
+      hacia: "¿Hacia dónde vas?",
+      iguais: "Escribe dos puntas distintas.",
+      longa: "Muy largo. Escríbelo corto, como en el letrero.",
+      bloqueado: "Ese nombre no se puede usar.",
+      limite: "Ya agregaste muchas rutas hoy. Intenta mañana.",
+      semSinal: "Sin señal. Intenta otra vez.",
+    },
   },
 
   // P2 · ¿En qué esquina esperas? (spec P2; D-051, D-058)
@@ -83,7 +110,8 @@ export const pasajero = {
     // Lista vazia viva (D-075): pulso + revisado há N s
     buscando: (ponta: string) => `Buscando carros para ${ponta}…`,
     vazia:
-      "Nadie con ese letrero está rodando cerca ahora. Apenas salga uno, aparece aquí.",
+      // D-103: a espera dela conta como demanda da ruta para os choferes
+      "Nadie con ese letrero está rodando cerca ahora. Los choferes ven que hay gente esperando. Apenas salga uno, aparece aquí.",
     vaziaApoio: "Si ves un por puesto, móntate como siempre.",
     revisado: (s: number) =>
       s < 5

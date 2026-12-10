@@ -15,6 +15,9 @@ export const chofer = {
         : n === 1
           ? "1 chofer rodando"
           : `${n} choferes rodando`,
+    // D-103 fase 2: gente esperando agora, por sentido (só contagem)
+    esperando: (n: number, hacia: string) =>
+      n === 1 ? `1 esperando hacia ${hacia}` : `${n} esperando hacia ${hacia}`,
     rutaAcessivel: (a: string, b: string, rodando: string) =>
       `Ruta ${a} y ${b}, ${rodando}`,
     carregando: "Buscando rutas…",

@@ -5,6 +5,8 @@
 //  · nova: as duas pontas, como no letreiro, com autocompletar; o servidor confere;
 //  · pronto: o letreiro (ruta + sentido), sentido, puestos libres, carro e
 //    [Salir a rodar]. Quem já rodou abre aqui, na última ruta ("Volta").
+// Fase 2: cada placa mostra quanta gente espera agora em cada sentido; as com gente
+// esperando vêm primeiro (ordem do servidor).
 // Até aprovar a verificação (D-080), [Salir a rodar] fica desligado e o toque explica por quê.
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
@@ -41,6 +43,7 @@ import {
 import { PlacaLetreiro } from "@/componentes/chofer/PlacaLetreiro";
 import {
   estadoRutas,
+  linhasEsperando,
   pontaDaBusca,
   type RutaEscolhida,
   rutaInicial,
@@ -323,6 +326,12 @@ function Placas({
           <Text style={s.placaNome} numberOfLines={2}>
             {r.ponta_a.toUpperCase()} ⇄ {r.ponta_b.toUpperCase()}
           </Text>
+          {linhasEsperando(r).map((x) => (
+            <View key={x.hacia} style={s.esperando}>
+              <Icone nome="user" cor={cor.branco} tamanho={14} />
+              <Text style={s.esperandoTexto}>{tx.esperando(x.n, x.hacia)}</Text>
+            </View>
+          ))}
           <Text style={[s.placaN, r.rodando === 0 && s.placaNVazia]}>
             {tx.rodando(r.rodando)}
           </Text>
@@ -878,6 +887,18 @@ const s = StyleSheet.create({
     color: cor.preto,
   },
   placaN: { fontSize: 14, fontWeight: "700", color: "#4A3D00" },
+  // demanda: selo escuro sobre a placa, o que mais chama a atenção do chofer
+  esperando: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    gap: 6,
+    height: 28,
+    paddingHorizontal: 10,
+    borderRadius: 999,
+    backgroundColor: cor.preto,
+  },
+  esperandoTexto: { fontSize: 14, fontWeight: "700", color: cor.branco },
   placaNVazia: { fontWeight: "500", color: "#7A6500" },
   esqueleto: { backgroundColor: cor.noite2 },
   forte: {

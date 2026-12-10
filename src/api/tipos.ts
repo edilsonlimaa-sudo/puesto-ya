@@ -413,6 +413,9 @@ export interface Ruta {
   ponta_a: string;
   ponta_b: string;
   rodando: number;
+  /** fase 2: gente esperando agora indo para ponta_a / ponta_b (só no catálogo) */
+  esperando_a?: number;
+  esperando_b?: number;
 }
 
 export interface LetreiroRodando {
