@@ -42,7 +42,9 @@ const tx = t.chofer.ch2;
 
 /** Parte da tela com o mapa (D-087); os botões ficam com ~30%. */
 const FRACAO_MAPA = 0.4;
-const MARGEM_MAPA = { topo: 44, base: 84, esquerda: 48, direita: 96 };
+// D-097: a barra em cima e o quadro "a 600 m" embaixo; os lados ficam livres (a conta
+// do enquadramento já desconta o desenho e o rótulo de cada marcador)
+const MARGEM_MAPA = { topo: 44, base: 84, esquerda: 0, direita: 0 };
 
 interface Props {
   pedido: PedidoChofer;

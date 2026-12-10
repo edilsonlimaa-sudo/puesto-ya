@@ -3,7 +3,7 @@ import {
   type Embarque,
   marcadoresCH3,
   situacaoEmbarque,
-  zoomCH3,
+  enquadramentoCH3,
 } from "../mapaChofer";
 
 const carro = { lat: 9.745, lng: -63.183 };
@@ -58,14 +58,22 @@ describe("mapa da CH3 (D-076)", () => {
     expect(ms.map((m) => m.id)).toEqual(["carro"]);
   });
 
-  it("zoom para caber o pino mais longe; sem pino, 15", () => {
-    const z = (lat: number) =>
-      zoomCH3(carro, marcadoresCH3(carro, [ap("a", { lat })], ""));
-    expect(zoomCH3(carro, marcadoresCH3(carro, [], ""))).toBe(15);
-    expect(z(9.749)).toBe(15); // ~440 m
-    expect(z(9.755)).toBe(14); // ~1,1 km
-    expect(z(9.765)).toBe(13); // ~2,2 km
-    expect(z(9.785)).toBe(12); // ~4,4 km
+  it("enquadra o carro e os pinos no ritmo do chofer; sem pino, zoom fixo 15", () => {
+    const so = enquadramentoCH3(marcadoresCH3(carro, [], ""));
+    expect(so).toMatchObject({
+      ids: ["carro"],
+      zoomMax: 15,
+      zoomMin: 15,
+      marco: "",
+    });
+    const com = enquadramentoCH3(
+      marcadoresCH3(carro, [ap("a", { lat: 9.749 })], ""),
+    );
+    expect(com.ids).toEqual(["carro", "a"]);
+    expect(com.zoomMax).toBe(17);
+    expect(com.zoomMin).toBeUndefined();
+    expect(com.ritmoMs).toBe(10_000);
+    expect(com.marco).toBe("a");
   });
 
   it("distância aproximada em metros", () => {
@@ -122,7 +130,7 @@ describe("embarque na CH3 (D-077)", () => {
       ["a", "voce", "María"],
       ["a-ela", "gps", "María en vivo"],
     ]);
-    expect(zoomCH3(carro, ms)).toBe(16); // tudo a ≤ 250 m
+    expect(enquadramentoCH3(ms).ids).toEqual(["carro", "a", "a-ela"]);
     expect(
       marcadoresCH3(carro, [ap("a", { estado: "fechado" })], "", ela).map(
         (m) => m.id,

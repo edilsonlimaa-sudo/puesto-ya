@@ -1,4 +1,4 @@
-// Mapa da CH3 (D-076): metade de cima, segue o carro a cada leitura do GPS, sem nada
+// Mapa da CH3 (D-076, D-097): metade de cima, câmera parada com o carro e o pino, sem nada
 // para tocar (quem dirige não mexe no mapa) e com o pino de quem apartou. No embarque
 // (D-077), também a bolinha dela: "María en vivo" ou "Última ubicación".
 import {
@@ -15,7 +15,7 @@ import { Mapa } from "@/servicos/mapa";
 import { usePosicaoCarro } from "@/servicos/servicoRodando";
 import { t } from "@/textos/es";
 
-import { marcadoresCH3, zoomCH3 } from "./mapaChofer";
+import { enquadramentoCH3, marcadoresCH3, ZOOM_SO_CARRO } from "./mapaChofer";
 import { useEmbarqueCH3 } from "./useEmbarqueCH3";
 
 const tx = t.chofer.ch3;
@@ -45,14 +45,15 @@ export function MapaCH3({
       };
   }
   const marcadores = marcadoresCH3(pos, apartados, tx.mapaPasajera, ela);
-  const zoom = zoomCH3(pos, marcadores);
   return (
     <View style={estilo} pointerEvents="none" testID="ch3-mapa">
+      {/* D-097: câmera parada com o carro e o pino; o carro anda até ela. O mapa
+          nunca é recriado; centro/zoom só valem antes do 1º enquadramento. */}
       <Mapa
-        key={zoom}
         centro={pos}
-        zoom={zoom}
+        zoom={ZOOM_SO_CARRO}
         marcadores={marcadores}
+        enquadrar={enquadramentoCH3(marcadores)}
         style={StyleSheet.absoluteFill}
       />
     </View>

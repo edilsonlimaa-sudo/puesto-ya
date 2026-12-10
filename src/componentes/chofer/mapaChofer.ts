@@ -1,7 +1,8 @@
-// Lógica pura do mapa da CH3 (D-076): o carro no centro, ao vivo e sem rastro, e o
+// Lógica pura do mapa da CH3 (D-076, D-097): o carro ao vivo e sem rastro, e o
 // pino de cada passageira que apartou. Sem React, para o Jest.
 import type { ApartadoChofer, PosicaoEmbarque } from "@/api/tipos";
-import type { MarcadorMapa } from "@/servicos/mapa";
+import type { Enquadramento, Margem, MarcadorMapa } from "@/servicos/mapa";
+import { RITMO_CHOFER_MS } from "@/servicos/mapaCamera";
 
 type Coord = { lat: number; lng: number };
 
@@ -65,26 +66,38 @@ export function marcadoresCH3(
   return [{ id: "carro", coord: carro, tipo: "carro" }, ...pinos, ...vivas];
 }
 
+/** Mapa da CH3 (D-097): o que fica coberto em cima (a etiqueta do letreiro). */
+export const MARGEM_CH3: Margem = {
+  topo: 66,
+  base: 8,
+  esquerda: 0,
+  direita: 0,
+};
+/** Sem ninguém esperando: o carro a ~±800 m, sem mudar de zoom. */
+export const ZOOM_SO_CARRO = 15;
+/** Com passageira: até o nível da rua, para os dois se acharem no embarque. */
+export const ZOOM_MAX_CH3 = 17;
+
 /**
- * Zoom para caber o pino mais longe com o carro no centro; sem pino, ~±800 m. No
- * embarque (tudo a ≤ 250 m) chega mais perto, para os dois se acharem.
+ * O que a câmera da CH3 enquadra (D-097): o carro e o pino (e a bolinha) de cada
+ * passageira, com a câmera parada e o carro andando até o pino; o diretor de câmera
+ * reenquadra só por degrau de distância ou quando alguém chega perto da borda, no
+ * ritmo do chofer (10 s). Sem ninguém, o carro com zoom fixo, recentrado na borda.
  */
-export function zoomCH3(
-  carro: Coord,
-  marcadores: Pick<MarcadorMapa, "tipo" | "coord">[],
-): number {
-  const longe = Math.max(
-    0,
-    ...marcadores
-      .filter((m) => m.tipo === "voce" || m.tipo === "gps")
-      .map((m) => distanciaM(carro, m.coord)),
-  );
-  const temPino = marcadores.some((m) => m.tipo === "voce" || m.tipo === "gps");
-  if (temPino && longe <= 250) return 16;
-  if (longe <= 650) return 15;
-  if (longe <= 1_300) return 14;
-  if (longe <= 2_600) return 13;
-  return 12;
+export function enquadramentoCH3(
+  marcadores: Pick<MarcadorMapa, "id" | "tipo">[],
+): Enquadramento {
+  const ids = marcadores.map((m) => m.id);
+  const soCarro = ids.length <= 1;
+  return {
+    ids,
+    margem: MARGEM_CH3,
+    zoomMax: soCarro ? ZOOM_SO_CARRO : ZOOM_MAX_CH3,
+    ...(soCarro ? { zoomMin: ZOOM_SO_CARRO } : {}),
+    ritmoMs: RITMO_CHOFER_MS,
+    // alguém apartou ou saiu: a câmera reenquadra já
+    marco: ids.filter((id) => id !== "carro").join(","),
+  };
 }
 
 /** Distância em metros (equiretangular: basta para escolher o zoom). */
