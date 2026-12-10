@@ -6,7 +6,7 @@ import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import { cor, raio } from "@/componentes/tema";
 
 import type { MarcadorMapa } from "./mapa";
-import { CARRO_DESENHO, CARRO_SECUNDARIO } from "./mapaCamera";
+import { CARRO_DESENHO, CARRO_FOCO, CARRO_SECUNDARIO } from "./mapaCamera";
 import {
   ATRIBUICAO_OSM,
   CAIXA_MARCADOR,
@@ -48,17 +48,24 @@ export function MarcadorVisual({ m }: { m: MarcadorMapa }) {
     );
   }
   // carro com a distância; `apagado` (saiu da lista) fica cinza e meio transparente;
-  // `secundario` (vai para outro lado, P3) fica branco, menor e sem rótulo
+  // `secundario` (vai para outro lado, P3) fica branco, menor e sem rótulo;
+  // `destaque` (D-100, foco na P3) fica maior, com anel branco e pílula preta, e
+  // mantém a cor da direção
+  const foco = m.destaque === true && !m.apagado;
   const sec = m.secundario && !m.apagado;
+  const rotulo = m.rotulo && (foco || !sec) ? m.rotulo : null;
   return (
     <View
       style={[estilos.carroCaixa, m.apagado && estilos.apagado]}
       pointerEvents="none"
     >
+      {foco && <View style={estilos.carroAnel} />}
       <View
         style={[
           estilos.carroCorpo,
           sec && estilos.carroCorpoSecundario,
+          foco && estilos.carroCorpoFoco,
+          foco && sec && estilos.carroCorpoFocoSecundario,
           m.apagado && estilos.carroCorpoApagado,
         ]}
       >
@@ -66,20 +73,22 @@ export function MarcadorVisual({ m }: { m: MarcadorMapa }) {
           style={[
             estilos.carroVidro,
             sec && estilos.carroVidroSecundario,
+            foco && estilos.carroVidroFoco,
             m.apagado && estilos.carroVidroApagado,
           ]}
         />
       </View>
-      {m.rotulo && !sec ? (
-        <View style={estilos.carroRotulo}>
+      {rotulo ? (
+        <View style={[estilos.carroRotulo, foco && estilos.carroRotuloFoco]}>
           <Text
             numberOfLines={1}
             style={[
               estilos.carroRotuloTexto,
+              foco && estilos.carroRotuloTextoFoco,
               m.apagado && estilos.carroRotuloApagado,
             ]}
           >
-            {m.rotulo}
+            {rotulo}
           </Text>
         </View>
       ) : null}
@@ -110,6 +119,9 @@ const CARRO_LARGURA = CARRO_DESENHO.largura;
 const CARRO_ALTURA = CARRO_DESENHO.altura;
 const CARRO_TOPO = CARRO.altura / 2 - CARRO_ALTURA / 2;
 const CARRO_ESQUERDA = CARRO.largura / 2 - CARRO_LARGURA / 2;
+// D-100: corpo maior com o anel branco em volta, centrados na caixa
+const FOCO_ANEL_L = CARRO_FOCO.largura + 2 * CARRO_FOCO.anel;
+const FOCO_ANEL_A = CARRO_FOCO.altura + 2 * CARRO_FOCO.anel;
 
 const estilos = StyleSheet.create({
   atribuicao: {
@@ -242,6 +254,33 @@ const estilos = StyleSheet.create({
     borderWidth: 1.5,
   },
   carroVidroApagado: { backgroundColor: cor.cinza700 },
+  carroAnel: {
+    position: "absolute",
+    left: CARRO.largura / 2 - FOCO_ANEL_L / 2,
+    top: CARRO.altura / 2 - FOCO_ANEL_A / 2,
+    width: FOCO_ANEL_L,
+    height: FOCO_ANEL_A,
+    borderRadius: 9,
+    backgroundColor: cor.branco,
+    shadowColor: "#000",
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 4,
+  },
+  carroCorpoFoco: {
+    left: CARRO.largura / 2 - CARRO_FOCO.largura / 2,
+    top: CARRO.altura / 2 - CARRO_FOCO.altura / 2,
+    width: CARRO_FOCO.largura,
+    height: CARRO_FOCO.altura,
+    borderRadius: 7,
+    borderWidth: 2,
+    borderColor: cor.preto,
+    elevation: 5,
+  },
+  // vai para outro lado e está em foco: continua branco (a cor é a direção)
+  carroCorpoFocoSecundario: { backgroundColor: cor.branco },
+  carroVidroFoco: { width: 17, height: 14 },
   carroCorpoSecundario: {
     left: CARRO.largura / 2 - CARRO_SECUNDARIO.largura / 2,
     top: CARRO.altura / 2 - CARRO_SECUNDARIO.altura / 2,
@@ -270,5 +309,16 @@ const estilos = StyleSheet.create({
     elevation: 2,
   },
   carroRotuloTexto: { color: cor.preto, fontWeight: "600", fontSize: 14 },
+  // D-100: a mesma pílula preta do cartão em foco, acima do corpo maior
+  carroRotuloFoco: {
+    bottom: CARRO.altura / 2 + FOCO_ANEL_A / 2 + 2,
+    backgroundColor: cor.preto,
+    elevation: 6,
+  },
+  carroRotuloTextoFoco: {
+    color: cor.branco,
+    fontWeight: "700",
+    fontSize: CARRO_FOCO.fonte,
+  },
   carroRotuloApagado: { color: cor.cinza500 },
 });

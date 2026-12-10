@@ -47,6 +47,9 @@ export interface MarcadorMapa {
   /** D-097 (P3): carro que vai em outra direção ou está parado: branco, menor e sem
    *  rótulo, para os que vêm se destacarem */
   secundario?: boolean;
+  /** D-100 (P3): carro em foco: maior, com anel branco e pílula preta, por cima dos
+   *  outros carros e embaixo do "Tú"; a cor continua a da direção */
+  destaque?: boolean;
 }
 
 export interface PropsMapa {

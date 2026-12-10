@@ -46,16 +46,19 @@ import {
   exibidos,
   FAIXA_VINDO_MS,
   falhaApartar,
+  focoValido,
   idadeDados,
   inicioDosOutros,
   LISTA_VAZIA,
   marcadoresLista,
   nomeCarro,
   proximoVencimento,
+  quadroP3,
   revisadoHa,
   type Cuantos,
   type FalhaApartar,
   type Lista,
+  ZOOM_MAX_P3,
 } from "@/componentes/pasajero/p3";
 import { cor, espaco, raio, texto } from "@/componentes/tema";
 import { contaLiberada } from "@/estado/verificacao";
@@ -71,9 +74,6 @@ const tx = t.pasajero.p3;
 
 /** A folha nunca passa disto; o resto rola (D-097: o mapa precisa de espaço). */
 const FOLHA_MAX = 0.5;
-/** D-097: o mapa chega até aqui de perto (só o Tú) e não afasta além disto. */
-const ZOOM_MAX_P3 = 16;
-const ZOOM_MIN_P3 = 13;
 /** Folga entre o mapa útil e o que o cobre (cabeçalho, folha). */
 const FOLGA_MAPA = 8;
 const TICK_MS = 5_000;
@@ -245,6 +245,8 @@ export default function P3() {
   const [fimTopo, setFimTopo] = useState(0);
   // D-097: o mapa segue Tú e os carros até o dedo mexer; o centrar volta a seguir.
   const mapa = useSeguirMapa("p3");
+  // D-100: o carro em foco (chofer_id), escolhido tocando no cartão
+  const [foco, setFoco] = useState<string | null>(null);
 
   // Sem busca aberta (aberta à mão, ou a busca acabou): volta à P1.
   useEffect(() => {
@@ -258,6 +260,7 @@ export default function P3() {
     listaRef.current = LISTA_VAZIA;
     jaViuRef.current = false;
     setVindo(null);
+    setFoco(null);
     setFalha(null);
     setCuantos(n);
   }
@@ -308,6 +311,21 @@ export default function P3() {
     await apartar(c);
   }
 
+  // D-100: tocar no cartão foca o carro (de novo: tira o foco) e o mapa volta a seguir
+  function tocarCartao(c: CarroLista, posicao: number) {
+    if (foco === c.chofer_id) {
+      setFoco(null);
+    } else {
+      setFoco(c.chofer_id);
+      void registrarEvento("carro_enfocado", { posicao, direcao: c.direcao });
+    }
+    mapa.centrar();
+  }
+  function centrar() {
+    setFoco(null);
+    mapa.centrar();
+  }
+
   function voltarDestino() {
     router.dismissTo("/destino" as Href);
   }
@@ -327,6 +345,9 @@ export default function P3() {
   const revisado = revisadoHa(lista.dataUpdatedAt, agora);
   const outrosEm = inicioDosOutros(visiveis);
   const ponta = busca?.ponta ?? "";
+  // D-100: o foco segue o chofer_id; o carro sumiu da lista → o foco termina
+  const focoAtual = focoValido(foco, visiveis);
+  if (foco && !focoAtual) setFoco(null);
   const bloqueado = limiteAte !== null;
 
   // A esquina da busca vem do estado; o nome mostrado ("Cerca de …") é o que a P2
@@ -343,16 +364,21 @@ export default function P3() {
     visiveis,
     t.pasajero.p2.tu,
     metros,
+    focoAtual?.id ?? null,
   );
   // apareceu o 1º carro (ou sumiu o último): volta a seguir; e é o estado do mapa_gesto
   mapa.marcar(visiveis.length > 0 ? "com_carros" : "sem_carros");
   // D-097: o Tú fica parado no meio da área livre (entre o cabeçalho e a folha) e os
   // carros do mapa cabem por zoom; os que saíram (apagados) podem ficar fora.
+  // D-100: com foco, só o Tú e o carro (marco: vai na hora); foco num carro saindo,
+  // sem quadro: a câmera fica parada até o cartão sumir.
+  const quadro = quadroP3(focoAtual, marcadores);
   const enquadrar: Enquadramento | null =
-    mapa.seguindo && esquinaPos && fimTopo > 0 && alturaFolha > 0
+    mapa.seguindo && quadro && esquinaPos && fimTopo > 0 && alturaFolha > 0
       ? {
-          ids: marcadores.filter((m) => !m.apagado).map((m) => m.id),
+          ids: quadro.ids,
           ancora: "tu",
+          marco: quadro.marco,
           margem: {
             topo: fimTopo + FOLGA_MAPA,
             base: alturaFolha + FOLGA_MAPA,
@@ -360,7 +386,7 @@ export default function P3() {
             direita: 0,
           },
           zoomMax: ZOOM_MAX_P3,
-          zoomMin: ZOOM_MIN_P3,
+          zoomMin: quadro.zoomMin,
         }
       : null;
 
@@ -388,12 +414,12 @@ export default function P3() {
         )}
       </View>
 
-      {!mapa.seguindo && esquinaPos && (
+      {(!mapa.seguindo || focoAtual) && esquinaPos && (
         <Pressable
           testID="p3-centrar"
           accessibilityRole="button"
           accessibilityLabel={t.pasajero.p5.centrarMapa}
-          onPress={mapa.centrar}
+          onPress={centrar}
           style={[s.centrar, { bottom: alturaFolha + 14 }]}
         >
           <Icone nome="centrar" tamanho={24} />
@@ -567,6 +593,8 @@ export default function P3() {
                     carro={c.carro}
                     desligado={bloqueado}
                     onApartar={() => tocarApartar(c.carro)}
+                    focado={focoAtual?.id === c.carro.chofer_id}
+                    onFocar={() => tocarCartao(c.carro, i)}
                   />
                 ) : (
                   <CartaoCarro

@@ -26,6 +26,7 @@ import { carregarEstilo, type EstiloMapa } from "./estiloMapa";
 import type { PropsMapa } from "./mapa";
 import type { Vista } from "./mapaCamera";
 import {
+  chaveMarcador,
   deLngLat,
   mesmoCentro,
   ordenarMarcadores,
@@ -164,7 +165,9 @@ export function MapaMapLibre({
           />
           {ordenarMarcadores(marcadores).map((m) => (
             <Marker
-              key={m.id}
+              // D-100: o Marker não tem zIndex e o Android não reordena as views; a
+              // key nova remonta o carro em foco por último e o "Tú" depois dele
+              key={chaveMarcador(m, marcadores)}
               id={m.id}
               lngLat={paraLngLat(m.coord)}
               anchor="center"

@@ -9,13 +9,17 @@ import {
   estadoLista,
   exibidos,
   falhaApartar,
+  focoValido,
   idadeDados,
   inicioDosOutros,
   LISTA_VAZIA,
   marcadoresLista,
   nomeCarro,
   proximoVencimento,
+  quadroP3,
   revisadoHa,
+  ZOOM_MIN_FOCO,
+  ZOOM_MIN_P3,
 } from "../p3";
 
 const carro = (
@@ -412,5 +416,78 @@ describe("mapa da P3", () => {
       String,
     );
     expect(ms.map((m) => m.id)).toEqual(["a", "b", "c", "tu"]);
+  });
+});
+
+describe("foco no cartão (D-100)", () => {
+  const cinco = {
+    carros: [
+      carro("a", 300),
+      carro("b", 400),
+      carro("c", 500),
+      carro("d", 600, 2, "outra"),
+    ],
+    saindo: [
+      { carro: carro("x", 700), motivo: "lotou" as const, ate: T0 + 5_000 },
+    ],
+  };
+  const cs = cartoes(cinco, T0);
+  const esquina = { lat: 1, lng: 1 };
+
+  it("o carro em foco entra no mapa mesmo fora dos 3 primeiros e é o único com rótulo", () => {
+    const ms = marcadoresLista(esquina, cs, "Tú", (m) => `${m} m`, "d");
+    expect(ms.map((m) => m.id)).toEqual(["a", "b", "c", "d", "tu"]);
+    const d = ms.find((m) => m.id === "d")!;
+    expect(d).toMatchObject({
+      destaque: true,
+      secundario: true,
+      rotulo: "600 m",
+    });
+    expect(
+      ms.filter((m) => m.tipo === "carro" && m.rotulo).map((m) => m.id),
+    ).toEqual(["d"]);
+    expect(ms.find((m) => m.id === "tu")!.rotulo).toBe("Tú");
+  });
+
+  it("sem foco, nada muda: 3 carros com rótulo e sem destaque", () => {
+    const ms = marcadoresLista(esquina, cs, "Tú", String);
+    expect(ms.map((m) => m.id)).toEqual(["a", "b", "c", "tu"]);
+    expect(ms.some((m) => m.destaque)).toBe(false);
+    expect(ms.filter((m) => m.rotulo).length).toBe(4);
+  });
+
+  it("carro em foco que virou cinza: fica no mapa apagado, sem destaque", () => {
+    const ms = marcadoresLista(esquina, cs, "Tú", String, "x");
+    const x = ms.find((m) => m.id === "x")!;
+    expect(x.apagado).toBe(true);
+    expect(x.destaque).toBeUndefined();
+  });
+
+  it("focoValido segue o chofer_id: some da lista → null; cartão cinza → saindo", () => {
+    expect(focoValido(null, cs)).toBeNull();
+    expect(focoValido("zzz", cs)).toBeNull();
+    expect(focoValido("d", cs)).toEqual({ id: "d", saindo: false });
+    expect(focoValido("x", cs)).toEqual({ id: "x", saindo: true });
+    // a lista se reordena e o foco continua no mesmo carro
+    const outra = cartoes(
+      { ...cinco, carros: [...cinco.carros].reverse() },
+      T0,
+    );
+    expect(focoValido("d", outra)).toEqual({ id: "d", saindo: false });
+  });
+
+  it("quadroP3: sem foco, os carros ativos; com foco, Tú + carro e zoom 12; saindo, parado", () => {
+    const ms = marcadoresLista(esquina, cs, "Tú", String);
+    expect(quadroP3(null, ms)).toEqual({
+      ids: ["a", "b", "c", "tu"],
+      marco: "",
+      zoomMin: ZOOM_MIN_P3,
+    });
+    expect(quadroP3({ id: "d", saindo: false }, ms)).toEqual({
+      ids: ["d", "tu"],
+      marco: "foco:d",
+      zoomMin: ZOOM_MIN_FOCO,
+    });
+    expect(quadroP3({ id: "x", saindo: true }, ms)).toBeNull();
   });
 });

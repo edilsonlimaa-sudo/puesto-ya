@@ -15,8 +15,14 @@ export const CARTAO_CINZA_MS = 5_000;
 export const DADOS_VELHOS_MS = 20_000;
 /** Até 8 cartões (D-075). O servidor já corta; aqui é só a garantia. */
 export const MAX_CARROS = 8;
-/** O mapa mostra "Tú" e só os 3 primeiros cartões (D-075, Rodada 9). */
+/** O mapa mostra "Tú" e só os 3 primeiros cartões (D-075, Rodada 9); o carro em foco
+ *  entra mesmo fora deles (D-100). */
 export const MAX_NO_MAPA = 3;
+/** D-097: o mapa chega até aqui de perto e não afasta além do mínimo. */
+export const ZOOM_MAX_P3 = 16;
+export const ZOOM_MIN_P3 = 13;
+/** D-100: com um carro em foco, afasta até 12 para caber um carro a 4–5 km. */
+export const ZOOM_MIN_FOCO = 12;
 /** A faixa "¡Un carro viene hacia ti!" fica isto na tela. */
 export const FAIXA_VINDO_MS = 8_000;
 export const CUANTOS = [1, 2, 3] as const;
@@ -202,30 +208,42 @@ export interface MarcadorP3 {
   rotulo: string;
   apagado?: boolean;
   secundario?: boolean;
+  /** D-100: o carro em foco (maior, pílula preta, por cima dos outros carros) */
+  destaque?: boolean;
 }
 
 /**
  * "Tú" na esquina e os 3 primeiros cartões com a distância (o que saiu, apagado).
  * D-097: o que vai em outra direção ou está parado é `secundario` (branco, menor, sem
  * rótulo no mapa), para os que vêm se destacarem.
+ * D-100: com um carro em foco, ele entra no mapa mesmo fora dos 3 primeiros, ganha
+ * `destaque` e é o único com rótulo (a pílula com a distância).
  */
 export function marcadoresLista(
   esquina: { lat: number; lng: number } | null,
   cs: Cartao[],
   rotuloTu: string,
   distancia: (m: number) => string,
+  foco: string | null = null,
 ): MarcadorP3[] {
-  const ms: MarcadorP3[] = cs.slice(0, MAX_NO_MAPA).map((c) => ({
-    id: c.carro.chofer_id,
-    coord: { lat: c.carro.lat, lng: c.carro.lng },
-    tipo: "carro",
-    rotulo: distancia(c.carro.distancia_m),
-    ...(c.tipo === "saindo"
-      ? { apagado: true }
-      : grupo(c) === 2
-        ? { secundario: true }
-        : {}),
-  }));
+  const noMapa = cs.slice(0, MAX_NO_MAPA);
+  const doFoco = foco ? cs.find((c) => c.carro.chofer_id === foco) : undefined;
+  if (doFoco && !noMapa.includes(doFoco)) noMapa.push(doFoco);
+  const ms: MarcadorP3[] = noMapa.map((c) => {
+    const focado = c === doFoco && c.tipo === "carro";
+    return {
+      id: c.carro.chofer_id,
+      coord: { lat: c.carro.lat, lng: c.carro.lng },
+      tipo: "carro",
+      rotulo: foco && !focado ? "" : distancia(c.carro.distancia_m),
+      ...(c.tipo === "saindo"
+        ? { apagado: true }
+        : grupo(c) === 2
+          ? { secundario: true }
+          : {}),
+      ...(focado ? { destaque: true } : {}),
+    };
+  });
   if (esquina) {
     ms.push({
       id: "tu",
@@ -235,4 +253,48 @@ export function marcadoresLista(
     });
   }
   return ms;
+}
+
+// ── Foco no cartão (D-100) ───────────────────────────────────────────────────
+
+export interface FocoP3 {
+  id: string;
+  /** o carro virou cartão cinza: a câmera fica parada até o cartão sumir */
+  saindo: boolean;
+}
+
+/** O foco que ainda vale nesta lista; null se o carro sumiu dela. Segue o `chofer_id`,
+ *  não a posição: a lista se reordena sem mudar o foco. */
+export function focoValido(foco: string | null, cs: Cartao[]): FocoP3 | null {
+  if (!foco) return null;
+  const c = cs.find((x) => x.carro.chofer_id === foco);
+  return c ? { id: foco, saindo: c.tipo === "saindo" } : null;
+}
+
+export interface QuadroP3 {
+  ids: string[];
+  /** muda → a câmera vai na hora (movimento de marco, sem esperar o ritmo de 8 s) */
+  marco: string;
+  zoomMin: number;
+}
+
+/** O que a câmera da P3 precisa enquadrar. Sem foco: o Tú e os carros do mapa (os que
+ *  saíram podem ficar fora). Com foco: só o Tú e o carro. Foco num carro saindo: null,
+ *  e a câmera fica parada enquanto ela lê o motivo. */
+export function quadroP3(
+  foco: FocoP3 | null,
+  marcadores: MarcadorP3[],
+): QuadroP3 | null {
+  if (foco?.saindo) return null;
+  if (foco)
+    return {
+      ids: [foco.id, "tu"],
+      marco: `foco:${foco.id}`,
+      zoomMin: ZOOM_MIN_FOCO,
+    };
+  return {
+    ids: marcadores.filter((m) => !m.apagado).map((m) => m.id),
+    marco: "",
+    zoomMin: ZOOM_MIN_P3,
+  };
 }

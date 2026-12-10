@@ -3,6 +3,7 @@ import {
   ATRIBUICAO_OSM,
   CAIXA_MARCADOR,
   cantoDaCaixa,
+  chaveMarcador,
   deLngLat,
   escolherImplementacao,
   filtrarEstilo,
@@ -151,5 +152,45 @@ describe("D-097: ordem e estilo", () => {
     };
     expect(filtrarEstilo(estilo).layers.map((l) => l.id)).toEqual(["water"]);
     expect(filtrarEstilo(estilo).version).toBe(8);
+  });
+});
+
+describe("carro em foco (D-100)", () => {
+  const c = (id: string, extra: Partial<MarcadorMapa> = {}): MarcadorMapa => ({
+    id,
+    coord: MATURIN,
+    tipo: "carro",
+    ...extra,
+  });
+  const tu: MarcadorMapa = { id: "tu", coord: MATURIN, tipo: "voce" };
+
+  it("o carro em foco fica acima dos outros carros e embaixo do Tú", () => {
+    const entrada = [
+      tu,
+      c("foco", { destaque: true, secundario: true }),
+      c("vem"),
+      c("outra", { secundario: true }),
+      c("saiu", { apagado: true }),
+    ];
+    expect(ordenarMarcadores(entrada).map((m) => m.id)).toEqual([
+      "saiu",
+      "outra",
+      "vem",
+      "foco",
+      "tu",
+    ]);
+  });
+
+  it("no nativo, o foco troca a key do carro e a do Tú (remontam por cima)", () => {
+    const foco = c("a", { destaque: true });
+    const todos = [foco, c("b"), tu];
+    expect(chaveMarcador(foco, todos)).toBe("a*");
+    expect(chaveMarcador(todos[1], todos)).toBe("b");
+    expect(chaveMarcador(tu, todos)).toBe("tu:a");
+    expect(chaveMarcador(tu, [c("a"), tu])).toBe("tu");
+    // apagado não conta como foco
+    const cinza = c("a", { destaque: true, apagado: true });
+    expect(chaveMarcador(cinza, [cinza, tu])).toBe("a");
+    expect(chaveMarcador(tu, [cinza, tu])).toBe("tu");
   });
 });

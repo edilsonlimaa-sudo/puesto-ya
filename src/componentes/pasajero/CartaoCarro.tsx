@@ -3,11 +3,13 @@
 // Sinais de confiança: "★ 4,8" ao lado do carro (D-047, só com 5+ notas) e "32 viajes en
 // Puesto Ya" embaixo (D-083); não mudam a ordem. Sem foto e sem
 // nome do chofer (D-081).
-import { StyleSheet, Text, View } from "react-native";
+// D-100: tocar no cartão (fora do [Apartar]) põe o carro em foco no mapa; o cartão em
+// foco ganha borda preta e a distância numa pílula preta, igual à do mapa.
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import type { CarroLista } from "@/api/tipos";
 import { BotaoAcao } from "@/componentes/BotaoAcao";
-import { aDistancia } from "@/textos/formato";
+import { aDistancia, metros } from "@/textos/formato";
 import { t } from "@/textos/es";
 
 import { cor } from "../tema";
@@ -103,20 +105,37 @@ export function CartaoCarro({
   motivo,
   onApartar,
   desligado,
+  focado,
+  onFocar,
 }: {
   carro: CarroLista;
   /** texto do cartão cinza; sem ele, o cartão tem [Apartar] */
   motivo?: string;
   onApartar?: () => unknown;
   desligado?: boolean;
+  /** D-100: este carro está em foco no mapa */
+  focado?: boolean;
+  /** D-100: toque no cartão (o [Apartar] continua com o toque dele) */
+  onFocar?: () => void;
 }) {
   const saindo = motivo !== undefined;
   // a menos de 150 m não dá para apartar: ela sai a sacar la mano (D-030, D-075)
   const llegando = !saindo && carro.perto;
   const estrelas = estrelasCarro(carro);
+  const emFoco = !!focado && !saindo;
   return (
-    <View
-      style={[s.cartao, saindo && s.cartaoSaindo, llegando && s.cartaoLlegando]}
+    <Pressable
+      // o cartão inteiro não vira um item só no TalkBack: o [Apartar] continua alcançável
+      accessible={false}
+      disabled={saindo || !onFocar}
+      onPress={onFocar}
+      style={[
+        s.cartao,
+        saindo && s.cartaoSaindo,
+        llegando && s.cartaoLlegando,
+        // só a cor e a espessura com o padding compensado: a altura não muda
+        emFoco && s.cartaoFoco,
+      ]}
       testID={`p3-carro-${carro.chofer_id}`}
     >
       <View style={[s.linha, saindo && s.apagado]}>
@@ -125,7 +144,16 @@ export function CartaoCarro({
           destino={carro.ponta_destino}
           apagado={saindo}
         />
-        <Text style={s.distancia}>{aDistancia(carro.distancia_m)}</Text>
+        {emFoco ? (
+          <View style={s.distanciaFoco} testID={`p3-foco-${carro.chofer_id}`}>
+            {/* o mesmo texto da pílula do mapa ("500 m") */}
+            <Text style={s.distanciaFocoTexto}>
+              {metros(carro.distancia_m)}
+            </Text>
+          </View>
+        ) : (
+          <Text style={s.distancia}>{aDistancia(carro.distancia_m)}</Text>
+        )}
       </View>
       {!saindo && !llegando && (
         <View style={s.linhaDirecao}>
@@ -166,7 +194,7 @@ export function CartaoCarro({
           {tx.llegando}
         </Text>
       )}
-    </View>
+    </Pressable>
   );
 }
 
@@ -200,6 +228,26 @@ const s = StyleSheet.create({
   },
   cartaoSaindo: { backgroundColor: cor.cinza100, borderColor: cor.cinza100 },
   cartaoLlegando: { borderColor: cor.verde },
+  // D-100: borda de 3 px com o padding 1,5 px menor; a folha não muda de altura
+  cartaoFoco: {
+    borderColor: cor.preto,
+    borderWidth: 3,
+    paddingVertical: 9.5,
+    paddingLeft: 12.5,
+    paddingRight: 10.5,
+  },
+  distanciaFoco: {
+    backgroundColor: cor.preto,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 2,
+  },
+  distanciaFocoTexto: {
+    fontSize: 17,
+    lineHeight: 22,
+    fontWeight: "700",
+    color: cor.branco,
+  },
   linhaDirecao: { marginTop: 6 },
   direcao: { flexDirection: "row", alignItems: "center", gap: 6 },
   direcaoPonto: {

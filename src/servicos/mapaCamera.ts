@@ -79,20 +79,30 @@ export function extensaoMarcador(m: MarcadorMapa): Extensao {
     const rotulo = m.rotulo ? 16 + larguraTexto(m.rotulo, 15) : 8;
     e = { esq: 8, dir: rotulo, cima: 10, baixo: 10 };
   } else {
-    const corpo = m.secundario ? CARRO_SECUNDARIO : CARRO_DESENHO;
+    // D-100: o carro em foco é maior (com o anel) e tem a pílula mesmo se secundário
+    const foco = m.destaque === true && !m.apagado;
+    const corpo = foco
+      ? {
+          largura: CARRO_FOCO.largura + 2 * CARRO_FOCO.anel,
+          altura: CARRO_FOCO.altura + 2 * CARRO_FOCO.anel,
+        }
+      : m.secundario
+        ? CARRO_SECUNDARIO
+        : CARRO_DESENHO;
     const meiaL = corpo.largura / 2;
     const meiaA = corpo.altura / 2;
-    const rotulo =
-      m.rotulo && !m.secundario
-        ? Math.min(
-            CAIXA_MARCADOR.carro.largura / 2,
-            CARRO_DESENHO.rotuloX + 20 + larguraTexto(m.rotulo, 14),
-          )
-        : meiaL;
+    const comRotulo = !!m.rotulo && (foco || !m.secundario);
+    const fonte = foco ? CARRO_FOCO.fonte : 14;
+    const rotulo = comRotulo
+      ? Math.min(
+          CAIXA_MARCADOR.carro.largura / 2,
+          CARRO_DESENHO.rotuloX + 20 + larguraTexto(m.rotulo!, fonte),
+        )
+      : meiaL;
     e = {
       esq: meiaL,
       dir: Math.max(meiaL, rotulo),
-      cima: m.rotulo && !m.secundario ? meiaA + 2 + 26 : meiaA,
+      cima: comRotulo ? meiaA + 2 + (foco ? 28 : 26) : meiaA,
       baixo: meiaA,
     };
   }
@@ -108,6 +118,13 @@ export function extensaoMarcador(m: MarcadorMapa): Extensao {
 export const CARRO_DESENHO = { largura: 36, altura: 20, rotuloX: 8 } as const;
 /** O carro que vai para outro lado (P3), menor e sem rótulo. */
 export const CARRO_SECUNDARIO = { largura: 28, altura: 16 } as const;
+/** D-100: o carro em foco na P3: corpo maior, anel branco em volta, pílula de 15 px. */
+export const CARRO_FOCO = {
+  largura: 44,
+  altura: 24,
+  anel: 3,
+  fonte: 15,
+} as const;
 
 function retanguloLivre(tela: Tela, m: Margem) {
   const l = m.esquerda;

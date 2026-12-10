@@ -73,6 +73,21 @@ describe("extensaoMarcador", () => {
     const e = extensaoMarcador({ ...CARRO_M, secundario: true });
     expect(e).toEqual({ esq: 22, dir: 22, cima: 16, baixo: 16 });
   });
+
+  it("D-100: carro em foco é maior e tem pílula, mesmo se secundário", () => {
+    const normal = extensaoMarcador(CARRO_M);
+    const foco = extensaoMarcador({ ...CARRO_M, destaque: true });
+    expect(foco.esq).toBeGreaterThan(normal.esq);
+    expect(foco.baixo).toBeGreaterThan(normal.baixo);
+    expect(foco.cima).toBeGreaterThan(normal.cima);
+    expect(foco.dir).toBeGreaterThanOrEqual(normal.dir);
+    const sec = extensaoMarcador({
+      ...CARRO_M,
+      secundario: true,
+      destaque: true,
+    });
+    expect(sec).toEqual(foco);
+  });
 });
 
 describe("enquadrarCaixas", () => {

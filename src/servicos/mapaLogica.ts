@@ -68,7 +68,7 @@ export function cantoDaCaixa(
 
 /** Ordem de desenho (como os z-index do kit; D-097): a bolinha do GPS embaixo de
  *  tudo, depois os carros apagados, os que vão para outro lado, os que vêm (do mais
- *  longe ao mais perto) e o pino "Tú" por cima. */
+ *  longe ao mais perto), o carro em foco (D-100) e o pino "Tú" por cima. */
 export function ordenarMarcadores(marcadores: MarcadorMapa[]): MarcadorMapa[] {
   const peso = (m: MarcadorMapa) =>
     m.tipo === "gps"
@@ -77,9 +77,11 @@ export function ordenarMarcadores(marcadores: MarcadorMapa[]): MarcadorMapa[] {
         ? 3
         : m.apagado
           ? 0
-          : m.secundario
-            ? 1
-            : 2;
+          : m.destaque
+            ? 2.5
+            : m.secundario
+              ? 1
+              : 2;
   // D-097: entre os carros, o mais perto do Tú fica por cima (é o que ela espera)
   const tu = marcadores.find((m) => m.tipo === "voce")?.coord;
   const longe = (m: MarcadorMapa) =>
@@ -89,6 +91,20 @@ export function ordenarMarcadores(marcadores: MarcadorMapa[]): MarcadorMapa[] {
   return [...marcadores].sort(
     (a, b) => peso(a) - peso(b) || longe(b) - longe(a),
   );
+}
+
+/** Key do marcador no MapLibre nativo (D-100): o Marker não tem zIndex e o Android não
+ *  reordena as views já montadas. O carro em foco ganha key nova (remonta por último,
+ *  acima dos outros carros) e o "Tú" também, para continuar por cima dele. */
+export function chaveMarcador(
+  m: MarcadorMapa,
+  todos: readonly MarcadorMapa[],
+): string {
+  if (m.tipo === "voce") {
+    const foco = todos.find((x) => x.destaque && !x.apagado)?.id;
+    return foco ? `${m.id}:${foco}` : m.id;
+  }
+  return m.destaque && !m.apagado ? `${m.id}*` : m.id;
 }
 
 /** D-097: camadas do liberty que saem. As paradas de ônibus do OSM parecem paradas
