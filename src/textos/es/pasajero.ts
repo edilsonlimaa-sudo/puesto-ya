@@ -3,7 +3,7 @@
 export const pasajero = {
   pago: "Le pagas al chofer como siempre.", // R4: o único texto sobre dinheiro
 
-  // P1 · ¿Para dónde vas? (spec P1; D-050)
+  // P1 · ¿Para dónde vas? (spec P1; D-050, D-101)
   p1: {
     titulo: "¿Para dónde vas?",
     placeholder: "Escribe lo que dice el letrero",
@@ -16,8 +16,10 @@ export const pasajero = {
     semLocalizacao:
       "Activa tu ubicación para ver qué letreros están rodando cerca.",
     activarUbicacion: "Activar ubicación",
-    semSugestao: "Nadie ha usado ese letrero hace poco. Puedes buscarlo igual.",
-    buscar: (texto: string) => `Buscar "${texto}"`,
+    // D-101: o campo só filtra os letreiros que rodan cerca (o rodapé já manda perguntar)
+    semResultado: (texto: string) => `Ningún letrero cerca dice «${texto}».`,
+    letreroAcessivel: (origem: string, destino: string, carros: string) =>
+      `De ${origem} a ${destino}, ${carros}`,
     reintentar: "Reintentar",
   },
 

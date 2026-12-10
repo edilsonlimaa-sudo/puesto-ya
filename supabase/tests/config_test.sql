@@ -19,7 +19,7 @@ SELECT is(interno.agora(), '2026-12-05 12:00:00+00'::timestamptz, 'agora obedece
 
 -- Parâmetros da spec §5.1 carregados pelo seed
 SELECT is((SELECT valor FROM public.parametros WHERE chave = 'apartado_max_min'), 30::numeric, 'teto padrão 30 min (D-075)');
-SELECT is((SELECT count(*) FROM public.parametros), 22::bigint, '22 parâmetros (17 da v1 + 4 da D-075 + verificacao_obrigatoria da D-080 + estrelas_min_notas da D-083 − 3 da tolerância + 2 do Llegué da D-089)');
+SELECT is((SELECT count(*) FROM public.parametros), 23::bigint, '23 parâmetros (17 da v1 + 4 da D-075 + verificacao_obrigatoria da D-080 + estrelas_min_notas da D-083 − 3 da tolerância + 2 do Llegué da D-089 + grade_raio_m da D-101)');
 
 -- O check recusa teto fora de 5–30 (D-048, D-075)
 SELECT throws_ok(

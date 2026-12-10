@@ -240,6 +240,8 @@ export interface ApartadoChofer {
 export interface BuscaEstado {
   id: string;
   ponta: string;
+  /** D-101: a outra ponta do letreiro escolhido (null nas buscas antigas) */
+  origem?: string | null;
   esquina_nome: string | null;
   referencia: string | null;
   /** a esquina marcada (já na grade de ~55 m): a P3 centra o mapa nela */
@@ -404,8 +406,10 @@ export interface EventoCliente {
 }
 
 // ── Passageiro ───────────────────────────────────────────────────────────────
-export interface PontaRodando {
-  ponta: string;
+/** D-101 · lista da P1: um letreiro no sentido em que os carros vão agora. */
+export interface LetreiroRodando {
+  origem: string;
+  destino: string;
   carros: number;
 }
 

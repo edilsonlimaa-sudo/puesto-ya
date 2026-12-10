@@ -1,5 +1,5 @@
-// Lógica pura da P1 · ¿Para dónde vas? (spec P1; D-050, D-069, D-099).
-import type { PontaRodando } from "@/api/tipos";
+// Lógica pura da P1 · ¿Para dónde vas? (spec P1; D-050, D-069, D-099, D-101).
+import type { LetreiroRodando } from "@/api/tipos";
 
 export interface Posicao {
   lat: number;
@@ -20,36 +20,44 @@ export type EstadoGrade =
   | { tipo: "semSinal" }
   | { tipo: "erro" }
   | { tipo: "vazia" }
-  | { tipo: "comCarros"; pontas: PontaRodando[] };
+  /** D-101: há carros perto, mas nenhum letreiro casa com o texto */
+  | { tipo: "semResultado"; texto: string }
+  | { tipo: "comCarros"; letreiros: LetreiroRodando[] };
 
 export interface EntradaGrade {
   posicao: LeituraPosicao;
   /** null enquanto o NetInfo não respondeu */
   online: boolean | null;
-  /** última resposta boa do rodando_ahora (fica na tela se uma atualização falhar) */
-  pontas: PontaRodando[] | undefined;
+  /** última resposta boa do letreiros_rodando (fica na tela se uma atualização falhar) */
+  letreiros: LetreiroRodando[] | undefined;
   /** a última chamada falhou: "semSinal" (rede) ou "erro" (servidor) */
   falha: "semSinal" | "erro" | null;
+  /** D-101: o texto do campo, que só filtra a lista */
+  filtro: string;
 }
 
-/** Até 8 pontas (o servidor já corta e ordena; aqui só a garantia). */
-export const MAX_PONTAS = 8;
+/** Até 20 letreiros (o servidor já corta e ordena; aqui só a garantia). */
+export const MAX_LETREIROS = 20;
 
 export function estadoGrade(e: EntradaGrade): EstadoGrade {
   if (e.online === false) return { tipo: "semSinal" };
   if (e.posicao === "carregando") return { tipo: "carregando" };
   if (e.posicao === null) return { tipo: "semLocalizacao" };
-  if (e.pontas === undefined) {
+  if (e.letreiros === undefined) {
     if (e.falha) return { tipo: e.falha };
     return { tipo: "carregando" };
   }
-  const pontas = e.pontas.filter((p) => p.carros > 0).slice(0, MAX_PONTAS);
-  return pontas.length === 0
-    ? { tipo: "vazia" }
-    : { tipo: "comCarros", pontas };
+  const todos = e.letreiros.filter((l) => l.carros > 0).slice(0, MAX_LETREIROS);
+  // sem carro perto, o texto não muda nada: é a lista vazia (D-050)
+  if (todos.length === 0) return { tipo: "vazia" };
+  const texto = limparTexto(e.filtro);
+  const letreiros = todos.filter((l) => casaFiltro(l, texto));
+  return letreiros.length === 0
+    ? { tipo: "semResultado", texto }
+    : { tipo: "comCarros", letreiros };
 }
 
-/** Limite do servidor para o texto do autocompletar e da ponta (sugerir_pontas). */
+/** Limite do campo (o mesmo de uma ponta no servidor). */
 export const MAX_TEXTO = 30;
 
 /** Tira espaços das pontas e junta os repetidos: "  zona   industrial " → "zona industrial". */
@@ -57,25 +65,36 @@ export function limparTexto(v: string): string {
   return v.replace(/\s+/g, " ").trim().slice(0, MAX_TEXTO);
 }
 
-export type EstadoBusca =
-  | { tipo: "inativa" }
-  | { tipo: "sugestoes"; pontas: string[] }
-  | { tipo: "semSugestao"; texto: string }
-  /** sem resposta ainda, sem posição ou com erro: só o [Buscar "…"] */
-  | { tipo: "soBuscar"; texto: string };
-
-export interface EntradaBusca {
-  texto: string;
-  /** resposta do sugerir_pontas para este texto; undefined se ainda não chegou ou falhou */
-  pontas: string[] | undefined;
+/** Sem acento, sem maiúscula, espaços juntados: "  Maturín  Centro" → "maturin centro". */
+export function normalizar(v: string): string {
+  return v
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
-export function estadoBusca(e: EntradaBusca): EstadoBusca {
-  const texto = limparTexto(e.texto);
-  if (!texto) return { tipo: "inativa" };
-  if (e.pontas === undefined) return { tipo: "soBuscar", texto };
-  if (e.pontas.length === 0) return { tipo: "semSugestao", texto };
-  return { tipo: "sugestoes", pontas: e.pontas };
+/**
+ * D-101: o texto casa com o início de qualquer palavra de uma das duas pontas
+ * ("indus" → "Zona Industrial"; "zona ind" → "Zona Industrial"; "tro" não acha "Centro").
+ */
+export function casaFiltro(l: LetreiroRodando, texto: string): boolean {
+  const q = normalizar(texto);
+  if (!q) return true;
+  return [l.origem, l.destino].some((p) =>
+    ` ${normalizar(p)}`.includes(` ${q}`),
+  );
 }
 
+/** D-101: "ZONA INDUSTRIAL → CENTRO"; sem origem (busca antiga), só "CENTRO". */
+export function letreiroTexto(
+  origem: string | null | undefined,
+  destino: string,
+): string {
+  const d = destino.toUpperCase();
+  return origem ? `${origem.toUpperCase()} → ${d}` : d;
+}
+
+/** destino_escolhido: "grade" sem texto no campo, "texto" com o filtro digitado. */
 export type OrigemDestino = "grade" | "texto";

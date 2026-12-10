@@ -1,10 +1,14 @@
+import type { LetreiroRodando } from "@/api/tipos";
 import { pasajero } from "@/textos/es/pasajero";
 
 import {
-  estadoBusca,
+  casaFiltro,
   estadoGrade,
+  letreiroTexto,
   limparTexto,
+  MAX_LETREIROS,
   MAX_TEXTO,
+  normalizar,
   type EntradaGrade,
 } from "../p1";
 
@@ -12,12 +16,30 @@ const AQUI = { lat: 9.7393, lng: -63.2026, precisaoM: 10 };
 const base: EntradaGrade = {
   posicao: AQUI,
   online: true,
-  pontas: undefined,
+  letreiros: undefined,
   falha: null,
+  filtro: "",
 };
 
+const ZI_CENTRO: LetreiroRodando = {
+  origem: "Zona Industrial",
+  destino: "Centro",
+  carros: 2,
+};
+const VIBORAL: LetreiroRodando = {
+  origem: "Viboral",
+  destino: "Centro",
+  carros: 1,
+};
+const CENTRO_ZI: LetreiroRodando = {
+  origem: "Centro",
+  destino: "Zona Industrial",
+  carros: 1,
+};
+const TODOS = [VIBORAL, CENTRO_ZI, ZI_CENTRO];
+
 describe("estadoGrade (P1)", () => {
-  it("carrega enquanto o GPS lê ou a grade não chegou", () => {
+  it("carrega enquanto o GPS lê ou a lista não chegou", () => {
     expect(estadoGrade({ ...base, posicao: "carregando" }).tipo).toBe(
       "carregando",
     );
@@ -28,85 +50,105 @@ describe("estadoGrade (P1)", () => {
     expect(estadoGrade({ ...base, posicao: null }).tipo).toBe("semLocalizacao");
   });
 
-  it("sem internet ganha de tudo, mesmo com grade velha", () => {
-    expect(
-      estadoGrade({
-        ...base,
-        online: false,
-        pontas: [{ ponta: "Centro", carros: 3 }],
-      }).tipo,
-    ).toBe("semSinal");
+  it("sem internet ganha de tudo, mesmo com lista velha", () => {
+    expect(estadoGrade({ ...base, online: false, letreiros: TODOS }).tipo).toBe(
+      "semSinal",
+    );
   });
 
-  it("falha sem grade anterior: sem sinal ou erro do servidor", () => {
+  it("falha sem lista anterior: sem sinal ou erro do servidor", () => {
     expect(estadoGrade({ ...base, falha: "semSinal" }).tipo).toBe("semSinal");
     expect(estadoGrade({ ...base, falha: "erro" }).tipo).toBe("erro");
   });
 
-  it("falha numa atualização mantém a grade que já estava", () => {
-    const e = estadoGrade({
-      ...base,
-      falha: "semSinal",
-      pontas: [{ ponta: "UDO", carros: 5 }],
-    });
-    expect(e).toEqual({
-      tipo: "comCarros",
-      pontas: [{ ponta: "UDO", carros: 5 }],
-    });
+  it("falha numa atualização mantém a lista que já estava", () => {
+    const e = estadoGrade({ ...base, falha: "semSinal", letreiros: TODOS });
+    expect(e).toEqual({ tipo: "comCarros", letreiros: TODOS });
   });
 
-  it("lista vazia → grade vazia (D-050)", () => {
-    expect(estadoGrade({ ...base, pontas: [] }).tipo).toBe("vazia");
+  it("lista vazia → vazia (D-050), com ou sem texto no campo", () => {
+    expect(estadoGrade({ ...base, letreiros: [] }).tipo).toBe("vazia");
+    expect(estadoGrade({ ...base, letreiros: [], filtro: "cen" }).tipo).toBe(
+      "vazia",
+    );
   });
 
-  it("nunca mostra ponta com 0 carros e corta em 8", () => {
-    const pontas = Array.from({ length: 10 }, (_, i) => ({
-      ponta: `P${i}`,
-      carros: 10 - i,
+  it(`nunca mostra letreiro com 0 carros e corta em ${MAX_LETREIROS}`, () => {
+    const muitos = Array.from({ length: 25 }, (_, i) => ({
+      origem: `O${i}`,
+      destino: `D${i}`,
+      carros: 1,
     }));
-    pontas.push({ ponta: "Vazia", carros: 0 });
-    const e = estadoGrade({ ...base, pontas });
+    muitos.unshift({ origem: "Vazio", destino: "Nada", carros: 0 });
+    const e = estadoGrade({ ...base, letreiros: muitos });
     expect(e.tipo).toBe("comCarros");
     if (e.tipo === "comCarros") {
-      expect(e.pontas).toHaveLength(8);
-      expect(e.pontas.map((p) => p.ponta)).not.toContain("Vazia");
+      expect(e.letreiros).toHaveLength(MAX_LETREIROS);
+      expect(e.letreiros.map((l) => l.origem)).not.toContain("Vazio");
     }
+  });
+
+  it("D-101: o texto só filtra, na ordem do servidor", () => {
+    expect(estadoGrade({ ...base, letreiros: TODOS, filtro: "indus" })).toEqual(
+      { tipo: "comCarros", letreiros: [CENTRO_ZI, ZI_CENTRO] },
+    );
+  });
+
+  it("D-101: nada casa → semResultado com o texto limpo", () => {
+    expect(
+      estadoGrade({ ...base, letreiros: TODOS, filtro: "  Juanico " }),
+    ).toEqual({ tipo: "semResultado", texto: "Juanico" });
   });
 });
 
-describe("limparTexto", () => {
-  it("tira e junta espaços", () => {
+describe("casaFiltro (D-101)", () => {
+  it("campo vazio casa com tudo", () => {
+    expect(casaFiltro(ZI_CENTRO, "")).toBe(true);
+    expect(casaFiltro(ZI_CENTRO, "   ")).toBe(true);
+  });
+  it("início de qualquer palavra das duas pontas", () => {
+    expect(casaFiltro(ZI_CENTRO, "zona")).toBe(true);
+    expect(casaFiltro(ZI_CENTRO, "Indus")).toBe(true);
+    expect(casaFiltro(ZI_CENTRO, "cen")).toBe(true);
+    expect(casaFiltro(ZI_CENTRO, "zona ind")).toBe(true);
+  });
+  it("meio de palavra não casa", () => {
+    expect(casaFiltro(ZI_CENTRO, "tro")).toBe(false);
+    expect(casaFiltro(VIBORAL, "zona")).toBe(false);
+  });
+  it("sem acento nem maiúscula, nos dois lados", () => {
+    expect(
+      casaFiltro(
+        { origem: "Maturín", destino: "Tipuro", carros: 1 },
+        "MATURIN",
+      ),
+    ).toBe(true);
+    expect(casaFiltro(ZI_CENTRO, "céntro")).toBe(true);
+  });
+});
+
+describe("textos limpos", () => {
+  it("limparTexto tira e junta espaços", () => {
     expect(limparTexto("  zona   industrial ")).toBe("zona industrial");
     expect(limparTexto("   ")).toBe("");
   });
-  it(`corta em ${MAX_TEXTO}`, () => {
+  it(`limparTexto corta em ${MAX_TEXTO}`, () => {
     expect(limparTexto("x".repeat(40))).toHaveLength(MAX_TEXTO);
+  });
+  it("normalizar tira acento, maiúscula e espaço sobrando", () => {
+    expect(normalizar("  Maturín   Centro ")).toBe("maturin centro");
   });
 });
 
-describe("estadoBusca", () => {
-  it("campo vazio não mostra nada", () => {
-    expect(estadoBusca({ texto: "  ", pontas: ["Centro"] }).tipo).toBe(
-      "inativa",
+describe("letreiroTexto (D-101)", () => {
+  it("origem → destino em maiúsculas", () => {
+    expect(letreiroTexto("Zona Industrial", "Centro")).toBe(
+      "ZONA INDUSTRIAL → CENTRO",
     );
   });
-  it("sem resposta ainda: só o [Buscar]", () => {
-    expect(estadoBusca({ texto: "Juan", pontas: undefined })).toEqual({
-      tipo: "soBuscar",
-      texto: "Juan",
-    });
-  });
-  it("resposta vazia: texto sem sugestão", () => {
-    expect(estadoBusca({ texto: " Juanico ", pontas: [] })).toEqual({
-      tipo: "semSugestao",
-      texto: "Juanico",
-    });
-  });
-  it("com sugestões", () => {
-    expect(estadoBusca({ texto: "ce", pontas: ["Centro"] })).toEqual({
-      tipo: "sugestoes",
-      pontas: ["Centro"],
-    });
+  it("busca antiga, sem origem: só o destino", () => {
+    expect(letreiroTexto(null, "Centro")).toBe("CENTRO");
+    expect(letreiroTexto(undefined, "Centro")).toBe("CENTRO");
   });
 });
 
@@ -115,7 +157,12 @@ describe("textos da P1", () => {
     expect(pasajero.p1.carros(1)).toBe("1 carro");
     expect(pasajero.p1.carros(3)).toBe("3 carros");
   });
-  it("botão de buscar com o texto", () => {
-    expect(pasajero.p1.buscar("Juanico")).toBe('Buscar "Juanico"');
+  it("filtro sem resultado e leitura do letreiro", () => {
+    expect(pasajero.p1.semResultado("Juanico")).toBe(
+      "Ningún letrero cerca dice «Juanico».",
+    );
+    expect(pasajero.p1.letreroAcessivel("Viboral", "Centro", "1 carro")).toBe(
+      "De Viboral a Centro, 1 carro",
+    );
   });
 });

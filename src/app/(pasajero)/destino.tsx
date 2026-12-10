@@ -1,9 +1,10 @@
-// P1 · ¿Para dónde vas? (spec P1; tela p1-para-donde.png; D-002, D-050, D-069).
+// P1 · ¿Para dónde vas? (spec P1; D-002, D-050, D-069, D-101).
+// D-101: a lista mostra os letreiros, com direção, que rodam a ~2 km; o campo só filtra.
 // Sem "¿Lo de siempre?" (D-099): volta quando houver uso real para desenhar.
 // E1 (PY-326; D-047): cartão de estrelas no rodapé, uma vez por viagem.
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { router, useIsFocused } from "expo-router";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import {
   Pressable,
   ScrollView,
@@ -15,12 +16,11 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ErroSemSinal, ErroServidor } from "@/api/resposta";
-import type { EstrelasPendente, PontaRodando } from "@/api/tipos";
+import type { EstrelasPendente, LetreiroRodando } from "@/api/tipos";
 import { BotaoAcao } from "@/componentes/BotaoAcao";
 import { Icone } from "@/componentes/Icone";
 import { Logo } from "@/componentes/Logo";
 import {
-  estadoBusca,
   estadoGrade,
   limparTexto,
   MAX_TEXTO,
@@ -41,41 +41,20 @@ import { t } from "@/textos/es";
 
 const tx = t.pasajero.p1;
 
-/** Spec "Pronto quando": a ponta de um chofer novo aparece em ≤ 40 s (ping 10 s + isto). */
+/** Spec "Pronto quando": o letreiro de um chofer novo aparece em ≤ 40 s (ping 10 s + isto). */
 const ATUALIZA_GRADE_MS = 15_000;
 const ATUALIZA_POSICAO_MS = 60_000;
-const ESPERA_DIGITAR_MS = 250;
 
 /** ~11 m: a posição muda um pouco a cada leitura e não deve trocar a consulta à toa. */
 function chave(p: Posicao | null): string | null {
   return p ? `${p.lat.toFixed(4)},${p.lng.toFixed(4)}` : null;
 }
 
-function useAtrasado<T>(valor: T, ms: number): T {
-  const [atrasado, setAtrasado] = useState(valor);
-  useEffect(() => {
-    const id = setTimeout(() => setAtrasado(valor), ms);
-    return () => clearTimeout(id);
-  }, [valor, ms]);
-  return atrasado;
-}
-
-async function chamarRodandoAhora(p: Posicao): Promise<PontaRodando[]> {
+async function chamarLetreiros(p: Posicao): Promise<LetreiroRodando[]> {
   const { rpc } = await import("@/api/rpc");
-  const r = await rpc.rodandoAhora(p);
+  const r = await rpc.letreirosRodando(p);
   if (!r.ok) throw new ErroServidor(r.erro);
-  return r.pontas;
-}
-
-async function chamarSugerir(
-  textoBusca: string,
-  p: Posicao | null,
-): Promise<string[]> {
-  const { rpc } = await import("@/api/rpc");
-  // Sem posição, o servidor sugere as pontas da cidade toda.
-  const r = await rpc.sugerirPontas({ texto: textoBusca, ...p });
-  if (!r.ok) throw new ErroServidor(r.erro);
-  return r.pontas;
+  return r.letreiros;
 }
 
 export default function P1() {
@@ -107,44 +86,35 @@ export default function P1() {
 
   const [digitado, setDigitado] = useState("");
   const [focoCampo, setFocoCampo] = useState(false);
-  const textoBusca = useAtrasado(limparTexto(digitado), ESPERA_DIGITAR_MS);
 
   const grade = useQuery({
-    queryKey: ["pasajero", "rodandoAhora", chave(pos)],
-    queryFn: () => chamarRodandoAhora(pos!),
+    queryKey: ["pasajero", "letreirosRodando", chave(pos)],
+    queryFn: () => chamarLetreiros(pos!),
     enabled: focada && pos !== null,
     refetchInterval: focada ? ATUALIZA_GRADE_MS : false,
-    placeholderData: keepPreviousData,
-  });
-
-  const sugestoes = useQuery({
-    queryKey: ["pasajero", "sugerirPontas", textoBusca, chave(pos)],
-    queryFn: () => chamarSugerir(textoBusca, pos),
-    enabled: focada && posicao !== "carregando" && textoBusca !== "",
-    staleTime: 60_000,
     placeholderData: keepPreviousData,
   });
 
   const estado = estadoGrade({
     posicao,
     online,
-    pontas: grade.data,
+    letreiros: grade.data,
     falha: grade.isError
       ? grade.error instanceof ErroSemSinal
         ? "semSinal"
         : "erro"
       : null,
-  });
-  const busca = estadoBusca({
-    texto: digitado,
-    pontas: sugestoes.isError ? undefined : sugestoes.data,
+    filtro: digitado,
   });
 
-  function escolher(ponta: string, origem: OrigemDestino) {
-    const limpa = limparTexto(ponta);
-    if (!limpa) return;
-    void registrarEvento("destino_escolhido", { ponta: limpa, origem });
-    router.push({ pathname: "/esquina", params: { ponta: limpa } });
+  // D-101: a escolha leva o letreiro inteiro (a P3 lista só carros com ele)
+  function escolher(l: LetreiroRodando) {
+    const origem: OrigemDestino = limparTexto(digitado) ? "texto" : "grade";
+    void registrarEvento("destino_escolhido", { ponta: l.destino, origem });
+    router.push({
+      pathname: "/esquina",
+      params: { ponta: l.destino, origem: l.origem },
+    });
   }
 
   async function activarUbicacion() {
@@ -200,23 +170,16 @@ export default function P1() {
             autoCapitalize="words"
             autoCorrect={false}
             returnKeyType="search"
-            onSubmitEditing={() => escolher(digitado, "texto")}
           />
         </View>
 
-        {busca.tipo === "inativa" ? (
-          <>
-            <Text style={s.secao}>{tx.rodandoAhora}</Text>
-            <Grade
-              estado={estado}
-              aoEscolher={(p) => escolher(p, "grade")}
-              aoActivar={activarUbicacion}
-              aoReintentar={() => grade.refetch()}
-            />
-          </>
-        ) : (
-          <Busca estado={busca} aoEscolher={(p) => escolher(p, "texto")} />
-        )}
+        <Text style={s.secao}>{tx.rodandoAhora}</Text>
+        <Grade
+          estado={estado}
+          aoEscolher={escolher}
+          aoActivar={activarUbicacion}
+          aoReintentar={() => grade.refetch()}
+        />
 
         <Text style={s.rodape}>{tx.rodape}</Text>
       </ScrollView>
@@ -253,40 +216,48 @@ function Grade({
   aoReintentar,
 }: {
   estado: ReturnType<typeof estadoGrade>;
-  aoEscolher: (ponta: string) => void;
+  aoEscolher: (l: LetreiroRodando) => void;
   aoActivar: () => unknown;
   aoReintentar: () => unknown;
 }) {
   switch (estado.tipo) {
     case "carregando":
       return (
-        <Pares
-          itens={[1, 2, 3, 4, 5, 6]}
-          render={(i) => <View key={i} style={[s.placa, s.esqueleto]} />}
-          testID="p1-esqueleto"
-        />
+        <View style={s.grade} testID="p1-esqueleto">
+          {[1, 2, 3, 4].map((i) => (
+            <View key={i} style={[s.placa, s.esqueleto]} />
+          ))}
+        </View>
       );
     case "comCarros":
       return (
-        <Pares
-          itens={estado.pontas}
-          testID="p1-grade"
-          render={(p) => (
+        <View style={s.grade} testID="p1-grade">
+          {estado.letreiros.map((l) => (
             <Pressable
-              key={p.ponta}
+              key={`${l.origem}→${l.destino}`}
               accessibilityRole="button"
-              accessibilityLabel={`${p.ponta}, ${tx.carros(p.carros)}`}
-              onPress={() => aoEscolher(p.ponta)}
+              accessibilityLabel={tx.letreroAcessivel(
+                l.origem,
+                l.destino,
+                tx.carros(l.carros),
+              )}
+              onPress={() => aoEscolher(l)}
               style={({ pressed }) => [s.placa, pressed && s.apertado]}
             >
               <View style={s.filete} pointerEvents="none" />
               <Text style={s.placaNome} numberOfLines={2}>
-                {p.ponta.toUpperCase()}
+                {l.origem.toUpperCase()} → {l.destino.toUpperCase()}
               </Text>
-              <Text style={s.placaN}>{tx.carros(p.carros)}</Text>
+              <Text style={s.placaN}>{tx.carros(l.carros)}</Text>
             </Pressable>
-          )}
-        />
+          ))}
+        </View>
+      );
+    case "semResultado":
+      return (
+        <View style={s.caixa} testID="p1-sem-resultado">
+          <Text style={s.caixaTexto}>{tx.semResultado(estado.texto)}</Text>
+        </View>
       );
     case "vazia":
       return (
@@ -324,73 +295,6 @@ function Grade({
         </View>
       );
   }
-}
-
-/** Duas colunas; a última fica sozinha à esquerda quando o número é ímpar. */
-function Pares<T>({
-  itens,
-  render,
-  testID,
-}: {
-  itens: T[];
-  render: (item: T) => React.ReactNode;
-  testID?: string;
-}) {
-  const linhas: T[][] = [];
-  for (let i = 0; i < itens.length; i += 2) linhas.push(itens.slice(i, i + 2));
-  return (
-    <View style={s.grade} testID={testID}>
-      {linhas.map((par, i) => (
-        <View key={i} style={s.linhaGrade}>
-          {par.map(render)}
-          {par.length === 1 && <View style={s.vago} />}
-        </View>
-      ))}
-    </View>
-  );
-}
-
-// ── Autocompletar ─────────────────────────────────────────────────────────────
-
-function Busca({
-  estado,
-  aoEscolher,
-}: {
-  estado: ReturnType<typeof estadoBusca>;
-  aoEscolher: (ponta: string) => void;
-}) {
-  if (estado.tipo === "inativa") return null;
-  if (estado.tipo === "sugestoes") {
-    return (
-      <View style={s.sugestoes} testID="p1-sugestoes">
-        {estado.pontas.map((p) => (
-          <Pressable
-            key={p}
-            accessibilityRole="button"
-            onPress={() => aoEscolher(p)}
-            style={({ pressed }) => [s.sugestao, pressed && s.apertado]}
-          >
-            <View style={s.letrero}>
-              <Text style={s.letreroTexto}>{p.toUpperCase()}</Text>
-            </View>
-          </Pressable>
-        ))}
-      </View>
-    );
-  }
-  return (
-    <View style={s.semSugestao} testID={`p1-${estado.tipo}`}>
-      {estado.tipo === "semSugestao" && (
-        <Text style={s.caixaTexto}>{tx.semSugestao}</Text>
-      )}
-      <BotaoAcao
-        testID="p1-buscar"
-        titulo={tx.buscar(estado.texto)}
-        onPress={() => aoEscolher(estado.texto)}
-        local
-      />
-    </View>
-  );
 }
 
 const s = StyleSheet.create({
@@ -449,11 +353,10 @@ const s = StyleSheet.create({
     marginBottom: 10,
   },
   grade: { gap: 10 },
-  linhaGrade: { flexDirection: "row", gap: 10 },
-  vago: { flex: 1 },
+  // D-101: uma placa por linha, o letreiro inteiro ("ZONA INDUSTRIAL → CENTRO")
   placa: {
-    flex: 1,
-    height: 94,
+    minHeight: 78,
+    gap: 6,
     borderRadius: 18,
     backgroundColor: cor.amarelo,
     paddingTop: 12,
@@ -472,8 +375,8 @@ const s = StyleSheet.create({
     borderRadius: 14,
   },
   placaNome: {
-    fontSize: 24,
-    lineHeight: 24,
+    fontSize: 20,
+    lineHeight: 23,
     fontWeight: "900",
     letterSpacing: -0.6,
     color: cor.preto,
@@ -488,28 +391,6 @@ const s = StyleSheet.create({
     gap: espaco.s4,
   },
   caixaTexto: { ...texto.corpo, color: cor.cinza700 },
-  sugestoes: { marginTop: espaco.s4 },
-  sugestao: {
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: cor.cinza200,
-    alignItems: "flex-start",
-  },
-  letrero: {
-    backgroundColor: cor.amarelo,
-    borderRadius: 9,
-    borderWidth: 1.5,
-    borderColor: "#9C7C00",
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-  },
-  letreroTexto: {
-    fontSize: 20,
-    fontWeight: "900",
-    letterSpacing: -0.4,
-    color: cor.preto,
-  },
-  semSugestao: { marginTop: espaco.s5, gap: espaco.s4 },
   rodape: {
     ...texto.pequeno,
     color: cor.cinza500,

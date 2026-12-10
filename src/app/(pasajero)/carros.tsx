@@ -60,6 +60,7 @@ import {
   type Lista,
   ZOOM_MAX_P3,
 } from "@/componentes/pasajero/p3";
+import { letreiroTexto } from "@/componentes/pasajero/p1";
 import { cor, espaco, raio, texto } from "@/componentes/tema";
 import { contaLiberada } from "@/estado/verificacao";
 import { lerUltimaEsquina } from "@/local/ultimaEsquina";
@@ -333,7 +334,7 @@ export default function P3() {
     if (!busca) return;
     router.dismissTo({
       pathname: "/esquina",
-      params: { ponta: busca.ponta },
+      params: { ponta: busca.ponta, origem: busca.origem ?? "" },
     } as Href);
   }
 
@@ -435,7 +436,7 @@ export default function P3() {
         <View style={s.topoLinha}>
           <View style={s.letrero}>
             <Text style={s.letreroTexto} numberOfLines={1}>
-              {(busca?.ponta ?? "").toUpperCase()}
+              {letreiroTexto(busca?.origem, busca?.ponta ?? "")}
             </Text>
           </View>
           <Pressable

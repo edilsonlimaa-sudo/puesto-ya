@@ -245,6 +245,8 @@ export type Database = {
           esquina_exata: unknown;
           esquina_nome: string | null;
           id: string;
+          origem: string | null;
+          origem_norm: string | null;
           passageiro_id: string | null;
           ponta: string;
           ponta_norm: string;
@@ -261,6 +263,8 @@ export type Database = {
           esquina_exata?: unknown;
           esquina_nome?: string | null;
           id?: string;
+          origem?: string | null;
+          origem_norm?: string | null;
           passageiro_id?: string | null;
           ponta: string;
           ponta_norm: string;
@@ -276,6 +280,8 @@ export type Database = {
           esquina_exata?: unknown;
           esquina_nome?: string | null;
           id?: string;
+          origem?: string | null;
+          origem_norm?: string | null;
           passageiro_id?: string | null;
           ponta?: string;
           ponta_norm?: string;
@@ -746,6 +752,8 @@ export type Database = {
           atualizado_em: string;
           chofer_id: string;
           geo: unknown;
+          grade_lat: number | null;
+          grade_lng: number | null;
           m1_em: string | null;
           m1_geo: unknown;
           m2_em: string | null;
@@ -765,6 +773,8 @@ export type Database = {
           atualizado_em: string;
           chofer_id: string;
           geo: unknown;
+          grade_lat?: number | null;
+          grade_lng?: number | null;
           m1_em?: string | null;
           m1_geo?: unknown;
           m2_em?: string | null;
@@ -783,6 +793,8 @@ export type Database = {
           atualizado_em?: string;
           chofer_id?: string;
           geo?: unknown;
+          grade_lat?: number | null;
+          grade_lng?: number | null;
           m1_em?: string | null;
           m1_geo?: unknown;
           m2_em?: string | null;
@@ -1180,6 +1192,7 @@ export type Database = {
           p_esquina_nome?: string;
           p_lat: number;
           p_lng: number;
+          p_origem?: string;
           p_ponta: string;
           p_referencia?: string;
         };
@@ -1211,6 +1224,10 @@ export type Database = {
       };
       fotos_para_apagar: { Args: { p_limite?: number }; Returns: Json };
       iniciar_verificacao: { Args: { p_tipo: string }; Returns: Json };
+      letreiros_rodando: {
+        Args: { p_lat: number; p_lng: number };
+        Returns: Json;
+      };
       llegue: { Args: { p_apartado: string }; Returns: Json };
       marcar_fotos_apagadas: { Args: { p_caminhos: string[] }; Returns: Json };
       marcar_push: {

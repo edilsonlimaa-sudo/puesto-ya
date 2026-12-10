@@ -25,7 +25,7 @@ import type {
   OperacaoRodar,
   Papel,
   PedidoPassageiro,
-  PontaRodando,
+  LetreiroRodando,
   RespostaAvaliar,
   RespostaRodar,
   Resposta,
@@ -171,15 +171,17 @@ export const rpc = {
     }),
 
   // ── Passageiro ────────────────────────────────────────────────────────────
-  /** PY-064 */
-  rodandoAhora: (a: { lat: number; lng: number }) =>
-    chamar<{ pontas: PontaRodando[] }>("rodando_ahora", {
+  /** D-101: a lista da P1 (letreiros com direção a ~2 km) */
+  letreirosRodando: (a: { lat: number; lng: number }) =>
+    chamar<{ letreiros: LetreiroRodando[] }>("letreiros_rodando", {
       p_lat: a.lat,
       p_lng: a.lng,
     }),
   /** PY-082 */
   criarBusca: (a: {
     ponta: string;
+    /** D-101: a outra ponta do letreiro escolhido */
+    origem: string | null;
     lat: number;
     lng: number;
     esquinaNome: string | null;
@@ -191,6 +193,7 @@ export const rpc = {
       p_lng: a.lng,
       p_esquina_nome: a.esquinaNome,
       p_referencia: a.referencia,
+      p_origem: a.origem,
     }),
   /** PY-085 */
   vienenHaciaTi: (a: {

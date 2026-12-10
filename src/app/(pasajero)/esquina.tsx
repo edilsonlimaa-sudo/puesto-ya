@@ -26,7 +26,11 @@ import { ErroSemSinal, ErroServidor } from "@/api/resposta";
 import { BotaoAcao } from "@/componentes/BotaoAcao";
 import { Faixa } from "@/componentes/Faixa";
 import { Icone } from "@/componentes/Icone";
-import { limparTexto, type Posicao } from "@/componentes/pasajero/p1";
+import {
+  letreiroTexto,
+  limparTexto,
+  type Posicao,
+} from "@/componentes/pasajero/p1";
 import {
   avisoGps,
   CENTRO_PAIS,
@@ -74,8 +78,10 @@ async function buscarEsquina(p: Posicao): Promise<EsquinaServidor> {
 type Falha = FalhaBusca | "semSinal";
 
 export default function P2() {
-  const params = useLocalSearchParams<{ ponta?: string }>();
+  const params = useLocalSearchParams<{ ponta?: string; origem?: string }>();
   const ponta = limparTexto(params.ponta ?? "");
+  // D-101: a outra ponta do letreiro escolhido na P1 (sem ela, só o destino)
+  const origem = limparTexto(params.origem ?? "") || null;
   const focada = useIsFocused();
   const insets = useSafeAreaInsets();
 
@@ -167,6 +173,7 @@ export default function P2() {
     try {
       r = await rpc.criarBusca({
         ponta,
+        origem,
         lat: pino.lat,
         lng: pino.lng,
         esquinaNome: nomeServidor,
@@ -280,7 +287,7 @@ export default function P2() {
       <View style={[s.topo, { top: insets.top + 6 }]}>
         <View style={s.letrero}>
           <Text style={s.letreroTexto} numberOfLines={1}>
-            {ponta.toUpperCase()}
+            {letreiroTexto(origem, ponta)}
           </Text>
         </View>
         <Pressable
