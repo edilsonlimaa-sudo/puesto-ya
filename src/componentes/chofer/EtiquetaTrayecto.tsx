@@ -83,6 +83,7 @@ export function CartaoTrayecto({
   aoSegurar,
   desligado,
   pequena,
+  fundo,
   testID,
   children,
 }: {
@@ -92,6 +93,8 @@ export function CartaoTrayecto({
   aoSegurar?: () => void;
   desligado?: boolean;
   pequena?: boolean;
+  /** fundo do cartão (na folha da CH3, que já é noite2) */
+  fundo?: string;
   testID?: string;
   /** embaixo do "Pasa por" (o [Compartir] do marcado) */
   children?: ReactNode;
@@ -106,6 +109,7 @@ export function CartaoTrayecto({
       delayLongPress={450}
       style={({ pressed }) => [
         s.cartao,
+        fundo ? { backgroundColor: fundo, borderColor: fundo } : null,
         marcado && s.cartaoOn,
         pressed && { opacity: 0.85 },
       ]}
