@@ -82,56 +82,35 @@ select distinct on (least(s.ponta_a_norm, s.ponta_b_norm), greatest(s.ponta_a_no
  order by least(s.ponta_a_norm, s.ponta_b_norm), greatest(s.ponta_a_norm, s.ponta_b_norm), s.iniciou_em desc
 on conflict (canon_1, canon_2) do nothing;
 
--- ── rutas_cerca ───────────────────────────────────────────────────────────
--- Início do chofer (D-103): rutas a ≤ 20 km (onde nasceram ou onde rodaram nos últimos
--- 14 dias), primeiro as com mais choferes rodando agora, depois as mais usadas.
--- Sem posição: todas, pela mesma ordem. Até 50; a busca filtra no aparelho.
-create function public.rutas_cerca(p_lat double precision default null,
-                                   p_lng double precision default null) returns jsonb
+-- ── rutas_catalogo ────────────────────────────────────────────────────────
+-- Início do chofer (D-103): o catálogo inteiro, sem raio (o passageiro é quem vê só o
+-- que roda perto). Ordem estável: as mais usadas nos últimos 14 dias, depois o nome.
+-- `rodando` = outros choferes rodando nela agora. A busca filtra no aparelho.
+create function public.rutas_catalogo() returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare
   v_uid uuid := interno.exigir(null);
   v_agora timestamptz := interno.agora();
-  v_ponto extensions.geography;
 begin
-  if p_lat is not null and p_lng is not null then
-    if p_lat not between -90 and 90 or p_lng not between -180 and 180 then
-      return interno.erro('invalido', '{"campo":"posicao"}');
-    end if;
-    v_ponto := extensions.st_setsrid(extensions.st_makepoint(p_lng, p_lat), 4326)::extensions.geography;
-  end if;
-
   return interno.ok(jsonb_build_object('rutas', coalesce((
-    select jsonb_agg(interno.ruta_json(x.r, x.rodando) order by x.rodando desc, x.usos desc, (x.r).ponta_a)
+    select jsonb_agg(interno.ruta_json(x.r, x.rodando) order by x.usos desc, (x.r).ponta_a, (x.r).ponta_b)
       from (
         select r as r,
                (select count(*)::int
                   from public.sessoes_rodar s
-                  join public.posicoes_chofer p on p.sessao_id = s.id
                  where s.estado = 'rodando'
                    and s.chofer_id is distinct from v_uid
                    and least(s.ponta_a_norm, s.ponta_b_norm) = r.canon_1
                    and greatest(s.ponta_a_norm, s.ponta_b_norm) = r.canon_2
-                   and s.ultimo_ping_em > v_agora - make_interval(secs => interno.param('ping_vivo_s'))
-                   and (v_ponto is null or extensions.st_dwithin(p.geo, v_ponto, 20000))) as rodando,
+                   and s.ultimo_ping_em > v_agora - make_interval(secs => interno.param('ping_vivo_s'))) as rodando,
                (select count(*)::int
                   from public.sessoes_rodar s
                  where least(s.ponta_a_norm, s.ponta_b_norm) = r.canon_1
                    and greatest(s.ponta_a_norm, s.ponta_b_norm) = r.canon_2
-                   and s.iniciou_em >= v_agora - interval '14 days'
-                   and (v_ponto is null or extensions.st_dwithin(s.inicio_aprox, v_ponto, 20000))) as usos
-          from public.rutas r
-         where v_ponto is null
-            or extensions.st_dwithin(r.local_aprox, v_ponto, 20000)
-            or exists (select 1 from public.sessoes_rodar s
-                        where least(s.ponta_a_norm, s.ponta_b_norm) = r.canon_1
-                          and greatest(s.ponta_a_norm, s.ponta_b_norm) = r.canon_2
-                          and s.iniciou_em >= v_agora - interval '14 days'
-                          and extensions.st_dwithin(s.inicio_aprox, v_ponto, 20000))
-         order by 2 desc, 3 desc, r.ponta_a
-         limit 50) x), '[]'::jsonb)));
+                   and s.iniciou_em >= v_agora - interval '14 days') as usos
+          from public.rutas r) x), '[]'::jsonb)));
 end $$;
-grant execute on function public.rutas_cerca(double precision, double precision) to authenticated;
+grant execute on function public.rutas_catalogo() to authenticated;
 
 -- ── criar_ruta ────────────────────────────────────────────────────────────
 -- "¿No está tu ruta? Agrégala" (D-103). Chofer ou passageiro. Mesmas regras das pontas

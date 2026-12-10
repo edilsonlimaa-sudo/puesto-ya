@@ -1,7 +1,7 @@
 // CH1 · Início do chofer por ruta (D-103), no molde da P1 do passageiro.
 // Três passos na mesma tela:
-//  · lista: "¿Qué ruta vas a rodar?", busca e as rutas perto (as com choferes rodando
-//    primeiro); rodapé "¿No está tu ruta? Agrégala" (cadastro sem destaque);
+//  · lista: "¿Qué ruta vas a rodar?", busca e o catálogo de rutas, sem raio (as mais
+//    usadas primeiro); rodapé "¿No está tu ruta? Agrégala" (cadastro sem destaque);
 //  · nova: as duas pontas, como no letreiro, com autocompletar; o servidor confere;
 //  · pronto: o letreiro (ruta + sentido), sentido, puestos libres, carro e
 //    [Salir a rodar]. Quem já rodou abre aqui, na última ruta ("Volta").
@@ -67,7 +67,7 @@ const ATUALIZA_RUTAS_MS = 30_000;
 type Estado = NonNullable<ReturnType<typeof useEstado>["data"]>;
 type Passo = "lista" | "nova" | "pronto";
 
-/** Posição para ordenar as rutas e o autocompletar: só se já há permissão ou simulação. */
+/** Posição para o autocompletar e o lugar da ruta nova: só se já há permissão ou simulação. */
 async function posicaoParaLista() {
   const perm = await lerLocalizacao();
   const temPermissao = perm === "precisa" || perm === "aproximada";
@@ -157,8 +157,6 @@ function Inicio({ estado }: { estado: Estado }) {
     );
   return (
     <Lista
-      posicao={posicao.data ?? null}
-      posicaoPronta={!posicao.isPending}
       faixa={faixa}
       aoEscolher={(r) => escolher({ pontaA: r.ponta_a, pontaB: r.ponta_b })}
       aoAgregar={(texto) => {
@@ -172,14 +170,10 @@ function Inicio({ estado }: { estado: Estado }) {
 // ── lista ─────────────────────────────────────────────────────────────────────
 
 function Lista({
-  posicao,
-  posicaoPronta,
   faixa,
   aoEscolher,
   aoAgregar,
 }: {
-  posicao: { lat: number; lng: number } | null;
-  posicaoPronta: boolean;
   faixa: ReactNode;
   aoEscolher: (r: Ruta) => void;
   aoAgregar: (texto: string) => void;
@@ -187,17 +181,12 @@ function Lista({
   const [digitado, setDigitado] = useState("");
   const [foco, setFoco] = useState(false);
   const rutas = useQuery({
-    queryKey: [
-      "chofer",
-      "rutasCerca",
-      posicao ? `${posicao.lat.toFixed(3)},${posicao.lng.toFixed(3)}` : null,
-    ],
-    enabled: posicaoPronta,
+    queryKey: ["chofer", "rutasCatalogo"],
     refetchInterval: ATUALIZA_RUTAS_MS,
     placeholderData: keepPreviousData,
     queryFn: async () => {
       const { rpc } = await import("@/api/rpc");
-      const r = await rpc.rutasCerca({ lat: posicao?.lat, lng: posicao?.lng });
+      const r = await rpc.rutasCatalogo();
       if (!r.ok) throw new ErroServidor(r.erro);
       return r.rutas;
     },
@@ -246,7 +235,7 @@ function Lista({
           />
         </View>
 
-        <Text style={s.secao}>{tx.rutasCerca}</Text>
+        <Text style={s.secao}>{tx.rutas}</Text>
         {estado.tipo === "carregando" && (
           <View style={s.grade} testID="ch1-esqueleto">
             {[1, 2, 3, 4].map((i) => (
@@ -491,7 +480,7 @@ function Nova({
     }
     if (r.ok) {
       void queryClient.invalidateQueries({
-        queryKey: ["chofer", "rutasCerca"],
+        queryKey: ["chofer", "rutasCatalogo"],
       });
       aoCriar({ pontaA: r.ruta.ponta_a, pontaB: r.ruta.ponta_b });
       return;

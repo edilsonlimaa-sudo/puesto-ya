@@ -173,12 +173,8 @@ export const rpc = {
 
   // ── Passageiro ────────────────────────────────────────────────────────────
   /** D-101: a lista da P1 (letreiros com direção a ~2 km) */
-  /** D-103: início do chofer */
-  rutasCerca: (a: { lat?: number | null; lng?: number | null }) =>
-    chamar<{ rutas: Ruta[] }>("rutas_cerca", {
-      p_lat: a.lat ?? null,
-      p_lng: a.lng ?? null,
-    }),
+  /** D-103: início do chofer — o catálogo inteiro, sem raio */
+  rutasCatalogo: () => chamar<{ rutas: Ruta[] }>("rutas_catalogo", {}),
   /** D-103: "¿No está tu ruta? Agrégala" (devolve a que já existe, se houver) */
   criarRuta: (a: {
     pontaA: string;

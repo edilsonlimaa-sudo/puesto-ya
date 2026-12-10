@@ -64,23 +64,26 @@ SELECT is((SELECT ponta_a || ' ⇄ ' || ponta_b FROM public.rutas WHERE canon_1 
   'Tipuro ⇄ Centro', 'sair a rodar com pontas novas cria a ruta');
 SELECT is((SELECT count(*) FROM public.rutas), 3::bigint, 'sair a rodar numa ruta que existe não duplica');
 
--- ── rutas_cerca ────────────────────────────────────────────────────────────
--- uma ruta nascida a ~55 km não aparece
+-- ── rutas_catalogo ─────────────────────────────────────────────────────────
+-- uma ruta nascida a ~55 km também aparece: o chofer vê o catálogo inteiro
 SELECT pg_temp.criar('00000000-0000-0000-0000-0000000103a1', 'Caripito', 'Centro', 10.25);
+-- Tipuro usada duas vezes nos últimos 14 dias; Viboral uma
+SELECT pg_temp.rodar('00000000-0000-0000-0000-0000000103c1', 'Tipuro', 'Centro', 9.70);
 
-CREATE FUNCTION pg_temp.cerca(uid uuid) RETURNS jsonb LANGUAGE sql AS $$
+CREATE FUNCTION pg_temp.catalogo(uid uuid) RETURNS jsonb LANGUAGE sql AS $$
   SELECT jsonb_agg(r - 'id' ORDER BY n) FROM jsonb_array_elements(
-    testes.chamar(uid, 'SELECT public.rutas_cerca(9.75, -63.18)') -> 'rutas') WITH ORDINALITY AS x(r, n) $$;
+    testes.chamar(uid, 'SELECT public.rutas_catalogo()') -> 'rutas') WITH ORDINALITY AS x(r, n) $$;
 
-SELECT is(pg_temp.cerca('00000000-0000-0000-0000-0000000103a1'),
-  '[{"ponta_a":"Tipuro","ponta_b":"Centro","rodando":1},
+SELECT is(pg_temp.catalogo('00000000-0000-0000-0000-0000000103a1'),
+  '[{"ponta_a":"Tipuro","ponta_b":"Centro","rodando":2},
     {"ponta_a":"Viboral","ponta_b":"Centro","rodando":1},
+    {"ponta_a":"Caripito","ponta_b":"Centro","rodando":0},
     {"ponta_a":"Zona Industrial","ponta_b":"Centro","rodando":0}]'::jsonb,
-  'rodando primeiro; empate pelo nome; longe de 20 km não entra');
-SELECT is(pg_temp.cerca('00000000-0000-0000-0000-0000000103c2') -> 0 ->> 'ponta_a',
-  'Viboral', 'o chofer não conta o próprio carro');
-SELECT is(jsonb_array_length(testes.chamar('00000000-0000-0000-0000-0000000103a1',
-  'SELECT public.rutas_cerca()') -> 'rutas'), 4, 'sem posição: todas');
+  'todas, sem raio; as mais usadas em 14 dias primeiro, depois o nome');
+SELECT is(pg_temp.catalogo('00000000-0000-0000-0000-0000000103c2') -> 0 -> 'rodando',
+  '1'::jsonb, 'o chofer não conta o próprio carro');
+SELECT is(testes.chamar('00000000-0000-0000-0000-0000000103c2',
+  'SELECT public.rutas_catalogo()') #>> '{rutas,0,ponta_a}', 'Tipuro', 'a ordem não muda com quem pergunta');
 
 SELECT * FROM finish();
 ROLLBACK;

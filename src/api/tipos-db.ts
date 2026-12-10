@@ -1334,7 +1334,7 @@ export type Database = {
         Returns: Json;
       };
       rodando_ahora: { Args: { p_lat: number; p_lng: number }; Returns: Json };
-      rutas_cerca: { Args: { p_lat?: number; p_lng?: number }; Returns: Json };
+      rutas_catalogo: { Args: Record<PropertyKey, never>; Returns: Json };
       sair_a_rodar: {
         Args: {
           p_lat: number;
